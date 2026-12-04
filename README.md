@@ -43,6 +43,7 @@ sharia/
 │   ├── installer.iss     # Configuración de Inno Setup
 │   ├── installer-readme.txt # Texto del asistente de instalación
 │   ├── make-wizard.ps1   # Genera las imágenes del instalador
+│   ├── publish-release.ps1 # Publica instalador y ZIP en GitHub
 │   ├── check-models.mjs  # Diagnóstico: qué modelos funcionan con tu clave
 │   ├── stop-server.ps1   # Cierre real del proceso
 │   ├── make-icon.ps1     # Genera el icono .ico
@@ -118,6 +119,14 @@ crear-instalador.bat
 ```
 
 o `npm run build:setup`. Genera `dist\SharIA-Setup.exe` y lo copia a la raíz y al Escritorio. Necesita Inno Setup 6 (`winget install --id JRSoftware.InnoSetup -e --scope user`).
+
+Para publicar el instalador y el ZIP en la Release de GitHub:
+
+```bat
+npm run publish:release
+```
+
+Sube los dos archivos y actualiza las notas con sus SHA-256.
 
 ---
 
