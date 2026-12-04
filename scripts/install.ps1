@@ -1,4 +1,4 @@
-# Instala SharIA como programa del ordenador:
+﻿# Instala SharIA como programa del ordenador:
 #  - compila "SharIA.exe" si hace falta
 #  - genera el icono si falta
 #  - crea los accesos directos "SharIA" y "Detener SharIA" en el escritorio
@@ -44,6 +44,7 @@ New-Shortcut (Join-Path $desktop 'SharIA.lnk') '' 'Abrir SharIA (agente local)'
 New-Shortcut (Join-Path $desktop 'Detener SharIA.lnk') '--stop' 'Detener el servidor de SharIA'
 New-Shortcut (Join-Path $startMenu 'SharIA.lnk') '' 'Abrir SharIA (agente local)'
 New-Shortcut (Join-Path $startMenu 'Ver mi clave.lnk') '--key' 'Ver la clave local de acceso de SharIA'
+New-Shortcut (Join-Path $startMenu 'Usar en el móvil.lnk') '--mobile' 'Usar SharIA desde el celular por Wi-Fi'
 New-Shortcut (Join-Path $startMenu 'Detener SharIA.lnk') '--stop' 'Detener el servidor de SharIA'
 
 Write-Output ''

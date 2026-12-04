@@ -3,7 +3,7 @@
 ; Genera: dist\SharIA-Setup.exe
 
 #define AppName "SharIA"
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 #define AppPublisher "angelmoonblosson-max"
 #define AppURL "https://angelmoonblosson-max.github.io/sharia/"
 #define AppExe "SharIA.exe"
@@ -19,7 +19,7 @@ AppPublisherURL={#AppURL}
 AppSupportURL=https://github.com/angelmoonblosson-max/sharia/issues
 AppUpdatesURL=https://github.com/angelmoonblosson-max/sharia/releases
 AppCopyright=© 2026 {#AppPublisher}
-VersionInfoVersion=1.1.0.0
+VersionInfoVersion=1.2.0.0
 VersionInfoDescription=Instalador de SharIA
 VersionInfoProductName={#AppName}
 VersionInfoCompany={#AppPublisher}
@@ -66,6 +66,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LEEME PRIMERO.txt"; Flags
 [Icons]
 Name: "{autoprograms}\SharIA\SharIA"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Ver mi clave"; Filename: "{app}\{#AppExe}"; Parameters: "--key"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
+Name: "{autoprograms}\SharIA\Usar en el móvil"; Filename: "{app}\{#AppExe}"; Parameters: "--mobile"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Detener SharIA"; Filename: "{app}\{#AppExe}"; Parameters: "--stop"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Configurar clave"; Filename: "{app}\CONFIGURAR.bat"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Desinstalar SharIA"; Filename: "{uninstallexe}"
@@ -77,6 +78,7 @@ Filename: "{app}\{#AppExe}"; Description: "Abrir SharIA ahora"; Flags: nowait po
 
 [UninstallRun]
 Filename: "{app}\{#AppExe}"; Parameters: "--stop"; Flags: runhidden; RunOnceId: "SharIAStop"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SharIA (celular)"""; Flags: runhidden; RunOnceId: "SharIAFirewall"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{group}"

@@ -8,30 +8,36 @@ $assets = Join-Path $root 'assets'
 New-Item -Path $assets -ItemType Directory -Force | Out-Null
 $target = Join-Path $assets 'ia.ico'
 
-function New-IconBitmap([int]$size) {
+function New-IconBitmap([int]$size, [switch]$Square) {
   $bmp = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
   $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
   $g.Clear([System.Drawing.Color]::Transparent)
 
-  # Fondo negro con esquinas redondeadas
-  $pad = [double]$size * 0.045
+  # Fondo negro: cuadrado completo para el celular (iOS/Android recortan
+  # ellos mismos) o con esquinas redondeadas para el icono de Windows.
+  $pad = if ($Square) { 0.0 } else { [double]$size * 0.045 }
   $side = [double]$size - 2 * $pad
-  $radius = [double]$size * 0.22
+  $radius = if ($Square) { 0.0 } else { [double]$size * 0.22 }
   $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-  $path.AddArc($pad, $pad, $radius, $radius, 180, 90)
-  $path.AddArc($pad + $side - $radius, $pad, $radius, $radius, 270, 90)
-  $path.AddArc($pad + $side - $radius, $pad + $side - $radius, $radius, $radius, 0, 90)
-  $path.AddArc($pad, $pad + $side - $radius, $radius, $radius, 90, 90)
+  if ($Square) {
+    $path.AddRectangle((New-Object System.Drawing.RectangleF -ArgumentList 0, 0, $size, $size))
+  }
+  else {
+    $path.AddArc($pad, $pad, $radius, $radius, 180, 90)
+    $path.AddArc($pad + $side - $radius, $pad, $radius, $radius, 270, 90)
+    $path.AddArc($pad + $side - $radius, $pad + $side - $radius, $radius, $radius, 0, 90)
+    $path.AddArc($pad, $pad + $side - $radius, $radius, $radius, 90, 90)
+  }
   $path.CloseFigure()
 
   $bg = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 8, 8, 8))
   $g.FillPath($bg, $path)
   $bg.Dispose()
 
-  # Borde gris muy fino (solo en tamanos grandes)
-  if ($size -ge 48) {
+  # Borde gris muy fino (solo en tamanos grandes y con esquinas redondeadas)
+  if ($size -ge 48 -and -not $Square) {
     $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 58, 58, 58)), ([single]([double]$size * 0.006))
     $g.DrawPath($pen, $path)
     $pen.Dispose()
@@ -105,3 +111,14 @@ $bw.Close()
 $fs.Close()
 
 "icono creado: $target ($((Get-Item $target).Length) bytes)"
+
+# Iconos para el celular (PWA / pantalla de inicio del iPhone).
+$public = Join-Path $root 'public'
+New-Item -Path $public -ItemType Directory -Force | Out-Null
+foreach ($s in @(180, 192, 512)) {
+  $bmp = New-IconBitmap $s -Square
+  $out = Join-Path $public "icon-$s.png"
+  $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
+  $bmp.Dispose()
+  "icono movil: $out"
+}

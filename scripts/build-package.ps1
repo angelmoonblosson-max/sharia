@@ -1,4 +1,4 @@
-# Genera "SharIA.zip": la app completa, lista para descargar y usar en otro PC.
+﻿# Genera "SharIA.zip": la app completa, lista para descargar y usar en otro PC.
 #
 # Incluye:
 #   - SharIA.exe (lanzador nativo, sin consola)
@@ -77,6 +77,7 @@ foreach ($file in @(
   'check-models.mjs',
   'autostart-on.bat',
   'autostart-off.bat',
+  'mobile-on.bat',
   'launcher.cs',
   'launcher.manifest'
 )) {
@@ -147,13 +148,17 @@ SharIA - LEEME PRIMERO
    - Si Windows muestra SmartScreen: "Más información" -> "Ejecutar de todos modos".
 
 4. Opcional: doble clic en "instalar.bat" para crear los accesos directos
-   "SharIA" y "Detener SharIA" en el Escritorio y en el menú Inicio.
+   "SharIA", "Ver mi clave", "Usar en el móvil" y "Detener SharIA".
+
+5. Para usarla en el celular: abre "Usar en el móvil" (o SharIA.exe --mobile),
+   escanea el QR y añádela a la pantalla de inicio. Misma Wi-Fi y PC encendido.
 
 Cómo se usa:
   SharIA.exe            -> Centro de control
   SharIA.exe --chat     -> Chat directamente
   SharIA.exe --key      -> Ver mi clave de acceso
   SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (inicio de sesión)
+  SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR)
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
 
@@ -176,13 +181,17 @@ SharIA - LEEME PRIMERO
    - Si Windows muestra SmartScreen: "Más información" -> "Ejecutar de todos modos".
 
 3. Opcional: doble clic en "instalar.bat" para crear los accesos directos
-   "SharIA" y "Detener SharIA" en el Escritorio y en el menú Inicio.
+   "SharIA", "Ver mi clave", "Usar en el móvil" y "Detener SharIA".
+
+4. Para usarla en el celular: abre "Usar en el móvil" (o SharIA.exe --mobile),
+   escanea el QR y añádela a la pantalla de inicio. Misma Wi-Fi y PC encendido.
 
 Cómo se usa:
   SharIA.exe            -> Centro de control
   SharIA.exe --chat     -> Chat directamente
   SharIA.exe --key      -> Ver mi clave de acceso
   SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (inicio de sesión)
+  SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR)
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
 

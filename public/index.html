@@ -2,8 +2,15 @@
 <html lang="es">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#070707" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="SharIA" />
+<link rel="apple-touch-icon" href="/icon-180.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
 <title>SharIA</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='black'/><g fill='white'><rect x='14' y='18' width='12' height='64' transform='skewX(-14)'/><rect x='44' y='18' width='12' height='64' transform='skewX(-14)'/><rect x='74' y='18' width='12' height='64' transform='skewX(-14)'/></g></svg>" />
 <style>
@@ -1587,6 +1594,44 @@
   .btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
+  /* Aviso para guardar SharIA en la pantalla de inicio del iPhone */
+  .ios-install {
+    display: none;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    z-index: 80;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 12px 12px 14px;
+    background: #fff;
+    color: #000;
+    border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .ios-install.show { display: flex; }
+  .ios-install span { flex: 1; }
+  .ios-install a {
+    flex: 0 0 auto;
+    color: #000;
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ios-install button {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: #000;
+    font-size: 16px;
+    line-height: 1;
+    padding: 4px;
+    cursor: pointer;
+  }
+
   /* ============================ Responsive ========================== */
 
   @media (max-width: 900px) {
@@ -1601,7 +1646,7 @@
     .topbar { padding: 9px 11px; gap: 8px; }
     #messages { padding: 20px 14px 6px; }
     .suggestions { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); max-width: 700px; }
-    .composer-wrap { padding: 4px 14px 10px; }
+    .composer-wrap { padding: 4px 14px calc(10px + env(safe-area-inset-bottom)); }
     .msg.user .bubble { max-width: 86%; }
     .onboard-grid { grid-template-columns: 1fr; }
     .onboard-body { padding: 20px 20px 4px; }
@@ -1729,6 +1774,12 @@
       </div>
     </div>
   </main>
+</div>
+
+<div class="ios-install" id="iosInstall" role="region" aria-label="Instalar SharIA en el iPhone">
+  <span>Para abrirla como app: <b>Compartir → Añadir a pantalla de inicio</b>.</span>
+  <a href="/movil">Ver cómo</a>
+  <button id="iosInstallClose" type="button" aria-label="Cerrar aviso">✕</button>
 </div>
 
 <dialog id="shotDialog" aria-label="Captura de pantalla">
@@ -3363,6 +3414,28 @@
   }
 
   init();
+})();
+</script>
+<script>
+(function () {
+  var ua = navigator.userAgent;
+  var isIOS = /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  var standalone = window.navigator.standalone === true ||
+    window.matchMedia('(display-mode: standalone)').matches;
+  if (!isSafari || standalone) return;
+  try {
+    if (localStorage.getItem('sharia-install-hint') === 'off') return;
+  } catch (error) { }
+  var box = document.getElementById('iosInstall');
+  var close = document.getElementById('iosInstallClose');
+  if (!box || !close) return;
+  box.classList.add('show');
+  close.addEventListener('click', function () {
+    box.classList.remove('show');
+    try { localStorage.setItem('sharia-install-hint', 'off'); } catch (error) { }
+  });
 })();
 </script>
 </body>

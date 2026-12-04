@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------
+﻿// ------------------------------------------------------------------
 //  SharIA - lanzador nativo (SharIA.exe)
 //  Arranca el motor Node si hace falta y abre el Centro de control.
 //  Uso:  SharIA.exe            -> Centro de control
@@ -23,8 +23,8 @@ using Drawing = System.Drawing;
 [assembly: AssemblyDescription("Asistente local con control del PC")]
 [assembly: AssemblyProduct("SharIA")]
 [assembly: AssemblyCompany("SharIA")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 static class MiIA
 {
@@ -52,6 +52,7 @@ static class MiIA
             bool keyOnly = false;
             bool welcome = false;
             bool chat = false;
+            bool mobile = false;
             bool noOpen = false;
             foreach (string arg in args)
             {
@@ -60,6 +61,7 @@ static class MiIA
                     case "--key": keyOnly = true; break;
                     case "--welcome": welcome = true; break;
                     case "--chat": chat = true; break;
+                    case "--mobile": mobile = true; break;
                     case "--no-open": noOpen = true; break;
                 }
             }
@@ -76,8 +78,9 @@ static class MiIA
 
             string target = BaseUrl + (chat ? "" : "panel");
             bool configuredNow = false;
+            bool serverUp = HealthOk();
 
-            if (!HealthOk())
+            if (!serverUp)
             {
                 if (!HasGeminiKey())
                 {
@@ -113,7 +116,30 @@ static class MiIA
                     return 1;
                 }
 
-                if (!ServerRunning()) StartServer();
+                if (!ServerRunning()) StartServer(false);
+                WaitForServer(25000);
+            }
+
+            if (mobile)
+            {
+                // El modo móvil necesita escuchar en toda la red local, no solo
+                // en este equipo. Si ya había un servidor local, se reinicia.
+                if (serverUp || ServerRunning())
+                {
+                    KillServers();
+                    WaitForServerDown(8000);
+                }
+                EnsureFirewallRule();
+                StartServer(true);
+                WaitForServer(25000);
+            }
+            else if (serverUp && IsLanMode())
+            {
+                // Si quedó expuesto para el celular, una apertura normal vuelve
+                // a escuchar solo en este PC.
+                KillServers();
+                WaitForServerDown(8000);
+                StartServer(false);
                 WaitForServer(25000);
             }
 
@@ -125,6 +151,12 @@ static class MiIA
                 Error("SharIA no pudo arrancar.\n\nRevisa este archivo:\n" +
                       Path.Combine(root, "server-live.err") + "\n\n" + LastLogLine());
                 return 1;
+            }
+
+            if (mobile)
+            {
+                OpenUrl(BaseUrl + "movil");
+                return 0;
             }
 
             if (!noOpen) OpenApp(target);
@@ -149,6 +181,22 @@ static class MiIA
             request.Proxy = null;
             using (var response = (HttpWebResponse)request.GetResponse())
                 return (int)response.StatusCode == 200;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>True si el motor está escuchando en toda la red (modo móvil).</summary>
+    static bool IsLanMode()
+    {
+        try
+        {
+            var request = (HttpWebRequest)WebRequest.Create(BaseUrl + "movil/info");
+            request.Timeout = 1500;
+            request.ReadWriteTimeout = 1500;
+            request.Proxy = null;
+            using (var response = (HttpWebResponse)request.GetResponse())
+            using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                return reader.ReadToEnd().IndexOf("\"lan\": true", StringComparison.Ordinal) >= 0;
         }
         catch { return false; }
     }
@@ -209,7 +257,7 @@ static class MiIA
         return false;
     }
 
-    static void StartServer()
+    static void StartServer(bool lan)
     {
         string node = ResolveNode();
         string server = Path.Combine(root, "src", "server.mjs");
@@ -224,7 +272,64 @@ static class MiIA
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
         };
+        // En modo móvil escucha en toda la red local; en modo normal, solo este PC.
+        if (lan) info.EnvironmentVariables["HOST"] = "0.0.0.0";
         Process.Start(info);
+    }
+
+    /// <summary>Abre una regla de firewall para que el celular pueda entrar por Wi-Fi.</summary>
+    static void EnsureFirewallRule()
+    {
+        try
+        {
+            string port = ReadEnv("PORT");
+            if (string.IsNullOrWhiteSpace(port)) port = "8787";
+            const string ruleName = "SharIA (celular)";
+
+            var check = new ProcessStartInfo("netsh", "advfirewall firewall show rule name=\"" + ruleName + "\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using (var process = Process.Start(check))
+            {
+                if (process != null)
+                {
+                    string output = process.StandardOutput.ReadToEnd();
+                    process.WaitForExit();
+                    if (output.IndexOf(ruleName, StringComparison.OrdinalIgnoreCase) >= 0) return;
+                }
+            }
+
+            var add = new ProcessStartInfo(
+                "netsh",
+                "advfirewall firewall add rule name=\"" + ruleName + "\" dir=in action=allow protocol=TCP localport=" +
+                port + " profile=private")
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden,
+            };
+            using (var process = Process.Start(add))
+            {
+                if (process != null) process.WaitForExit();
+            }
+        }
+        catch { }
+    }
+
+    static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Error("No pude abrir el navegador.\n\n" + ex.Message);
+        }
     }
 
     static bool ServerRunning()
@@ -275,7 +380,7 @@ static class MiIA
 
     /* ------------------------------ Detener ------------------------------- */
 
-    static int StopServer()
+    static int KillServers()
     {
         int stopped = 0;
         try
@@ -299,13 +404,25 @@ static class MiIA
                 }
             }
         }
-        catch (Exception ex)
-        {
-            Error("No pude detener SharIA.\n\n" + ex.Message);
-            return 1;
-        }
-
+        catch { }
         Thread.Sleep(600);
+        return stopped;
+    }
+
+    static void WaitForServerDown(int timeoutMs)
+    {
+        int waited = 0;
+        while (waited < timeoutMs)
+        {
+            if (!HealthOk()) return;
+            Thread.Sleep(250);
+            waited += 250;
+        }
+    }
+
+    static int StopServer()
+    {
+        int stopped = KillServers();
         if (HealthOk())
         {
             Error("No pude detener SharIA. Cierra la ventana de Node o reinicia el equipo.");

@@ -1,4 +1,4 @@
-# Publica SharIA en GitHub: crea/actualiza la Release y sube el instalador y el ZIP.
+﻿# Publica SharIA en GitHub: crea/actualiza la Release y sube el instalador y el ZIP.
 #
 # Requisitos:
 #   - git configurado con credenciales de GitHub (git credential fill)
@@ -53,6 +53,12 @@ Instalador recomendado: SharIA-Setup.exe
 
 Alternativa portátil: SharIA.zip
   - Descomprime y ejecuta SharIA.exe, sin instalar.
+
+Novedades de esta versión
+  - SharIA en el celular: Inicio -> SharIA -> Usar en el móvil (o SharIA.exe --mobile).
+  - Escanea el QR desde el iPhone o Android en la misma Wi-Fi.
+  - En iPhone: Safari -> Compartir -> Añadir a pantalla de inicio. En Android: Chrome -> Instalar app.
+  - Se abre el puerto 8787 solo cuando usas el modo móvil; al abrirla normal vuelve a ser local.
 
 Web: https://$owner.github.io/$repo/
 

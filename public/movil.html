@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#070707" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="SharIA" />
+<link rel="apple-touch-icon" href="/icon-180.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<title>SharIA en tu celular</title>
+<style>
+  :root {
+    --ink: #0b0b0b;
+    --muted: #666;
+    --line: #e4e4e4;
+    --white: #fff;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    background:
+      repeating-linear-gradient(0deg, #f7f7f7 0 1px, transparent 1px 9px),
+      #fff;
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  header {
+    background: #0b0b0b;
+    color: #fff;
+    padding: calc(18px + env(safe-area-inset-top)) 22px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  header::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0;
+    margin-top: 74px;
+    height: 3px;
+    background: repeating-linear-gradient(90deg, #fff 0 22px, transparent 22px 44px);
+    opacity: .55;
+  }
+  .mark {
+    width: 44px; height: 44px;
+    display: grid; place-items: center;
+    border: 1px solid #3a3a3a;
+    border-radius: 11px;
+    font-weight: 900;
+    letter-spacing: -2px;
+    font-size: 17px;
+  }
+  header b { display: block; font-size: 19px; letter-spacing: -.02em; }
+  header span { color: #a9a9a9; font-size: 12.5px; }
+  main { width: min(680px, 100%); margin: 0 auto; padding: 26px 18px 42px; }
+  .card {
+    background: rgba(255,255,255,.92);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 26px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.06);
+  }
+  h1 { font-size: clamp(25px, 7vw, 34px); line-height: 1.08; letter-spacing: -.035em; margin: 0 0 10px; }
+  h2 { font-size: 15px; letter-spacing: .09em; text-transform: uppercase; margin: 30px 0 10px; }
+  p { color: var(--muted); font-size: 15px; line-height: 1.55; margin: 0 0 12px; }
+  .qr-wrap { display: grid; place-items: center; margin: 22px 0 14px; }
+  #qr {
+    width: min(300px, 72vw);
+    aspect-ratio: 1;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 10px;
+  }
+  #qr svg { width: 100%; height: 100%; display: block; }
+  .url-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    background: #0b0b0b;
+    color: #fff;
+    border-radius: 13px;
+    padding: 7px 7px 7px 15px;
+  }
+  .url-row a {
+    flex: 1;
+    min-width: 0;
+    align-self: center;
+    color: #fff;
+    text-decoration: none;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: clamp(12px, 3.6vw, 15px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .url-row button {
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 9px;
+    background: #fff;
+    color: #000;
+    font-weight: 800;
+    font-size: 12.5px;
+    padding: 11px 14px;
+    cursor: pointer;
+  }
+  .hint { font-size: 12.5px; color: #8a8a8a; margin-top: 10px; }
+  .steps { padding: 4px 6px 0; }
+  .steps ol { margin: 0; padding-left: 22px; color: #333; font-size: 15px; line-height: 1.65; }
+  .steps li { margin-bottom: 8px; }
+  .steps b { color: #000; }
+  .pill {
+    display: inline-block;
+    background: #0b0b0b;
+    color: #fff;
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 12px;
+    font-weight: 700;
+    vertical-align: 1px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 16px;
+    background: #0b0b0b;
+    color: #fff;
+    text-decoration: none;
+    font-weight: 800;
+    font-size: 15px;
+    border-radius: 13px;
+    padding: 15px 18px;
+  }
+  .note {
+    margin-top: 26px;
+    border: 1px solid var(--line);
+    border-left: 4px solid #0b0b0b;
+    border-radius: 12px;
+    background: rgba(255,255,255,.86);
+    padding: 16px 18px;
+  }
+  .note b { display: block; margin-bottom: 4px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .note p { margin: 0; font-size: 13.5px; }
+  .foot { text-align: center; color: #9a9a9a; font-size: 12px; margin-top: 28px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">///</div>
+  <div>
+    <b>SharIA</b>
+    <span>Tu asistente, también en el celular</span>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="desktopCard">
+    <h1>Llévate SharIA<br />en el celular.</h1>
+    <p>Escanea el código con la cámara de tu iPhone o Android. El celular y este PC tienen que estar en la <b>misma Wi-Fi</b>.</p>
+    <div class="qr-wrap"><div id="qr" aria-label="Código QR con la dirección de SharIA"></div></div>
+    <div class="url-row">
+      <a id="url" href="/">Cargando dirección…</a>
+      <button id="copy" type="button">Copiar enlace</button>
+    </div>
+    <p class="hint">Si el QR no aparece, escribe esa dirección en el navegador del celular.</p>
+    <a class="btn" href="/">Abrir SharIA en este equipo</a>
+  </section>
+
+  <section class="card" id="phoneCard" hidden>
+    <h1>Estás dentro.</h1>
+    <p>Guarda SharIA en tu pantalla de inicio para abrirla como una app, sin buscar la dirección cada vez.</p>
+    <a class="btn" href="/">Abrir SharIA</a>
+  </section>
+
+  <section class="steps">
+    <h2>En iPhone / iPad</h2>
+    <ol>
+      <li>Abre esta página en <b>Safari</b>.</li>
+      <li>Pulsa <span class="pill">Compartir</span> (el cuadro con la flecha hacia arriba).</li>
+      <li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li>
+      <li>Aparecerá el icono de SharIA junto a tus apps.</li>
+    </ol>
+
+    <h2>En Android</h2>
+    <ol>
+      <li>Abre esta página en <b>Chrome</b>.</li>
+      <li>Pulsa el menú <b>⋮</b> y elige <b>Añadir a pantalla de inicio</b> o <b>Instalar app</b>.</li>
+      <li>Confirma. SharIA quedará como una app más.</li>
+    </ol>
+  </section>
+
+  <div class="note">
+    <b>Para que funcione</b>
+    <p>Deja el PC encendido y SharIA abierta con <b>Usar en el móvil</b>. La primera vez el celular te pedirá la clave local: puedes verla en el PC en <b>Inicio → SharIA → Ver mi clave</b>.</p>
+  </div>
+
+  <p class="foot">SharIA · tu IA, en tu red local</p>
+</main>
+
+<script src="/vendor/qrcode.js"></script>
+<script>
+(function () {
+  // Si se abre como app instalada, entra directo al chat en vez de a la guía.
+  var standalone = window.navigator.standalone === true ||
+    window.matchMedia('(display-mode: standalone)').matches;
+  if (standalone) { location.replace('/'); return; }
+
+  const isPhone = !/^(127\.0\.0\.1|localhost|\[::1\])$/i.test(location.hostname);
+  if (isPhone) {
+    document.getElementById('desktopCard').hidden = true;
+    document.getElementById('phoneCard').hidden = false;
+  }
+
+  const urlEl = document.getElementById('url');
+  const qrEl = document.getElementById('qr');
+
+  function paint(url) {
+    urlEl.textContent = url;
+    urlEl.href = url;
+    try {
+      const qr = qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      qrEl.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 6, scalable: true, alt: 'Código QR de SharIA' });
+    } catch (error) {
+      qrEl.textContent = 'No se pudo dibujar el QR. Usa la dirección de abajo.';
+    }
+  }
+
+  fetch('/movil/info', { cache: 'no-store' })
+    .then((response) => response.json())
+    .then((info) => paint(info.url || location.origin))
+    .catch(() => paint(location.origin));
+
+  document.getElementById('copy').addEventListener('click', async function () {
+    const text = urlEl.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      this.textContent = 'Copiado';
+      setTimeout(() => { this.textContent = 'Copiar enlace'; }, 1600);
+    } catch (error) {
+      window.prompt('Copia este enlace:', text);
+    }
+  });
+})();
+</script>
+</body>
+</html>

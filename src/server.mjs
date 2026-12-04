@@ -54,8 +54,47 @@ const agentTools = config.agentEnabled
 
 const indexPath = path.join(config.rootDir, 'public', 'index.html');
 const panelPath = path.join(config.rootDir, 'public', 'panel.html');
+const movilPath = path.join(config.rootDir, 'public', 'movil.html');
+const manifestPath = path.join(config.rootDir, 'public', 'manifest.webmanifest');
+const qrVendorPath = path.join(config.rootDir, 'public', 'vendor', 'qrcode.js');
 const packagePath = path.join(config.rootDir, 'SharIA.zip');
 const setupPath = path.join(config.rootDir, 'SharIA-Setup.exe');
+
+let appVersion = '';
+try {
+  appVersion = JSON.parse(fs.readFileSync(path.join(config.rootDir, 'package.json'), 'utf8')).version ?? '';
+} catch { }
+
+/** Dirección IPv4 de la red local, para el acceso desde el celular. */
+function lanAddress() {
+  const candidates = [];
+  for (const [name, addresses] of Object.entries(os.networkInterfaces())) {
+    if (/virtual|vethernet|vmware|vbox|loopback|bluetooth|docker|wsl/i.test(name)) continue;
+    for (const address of addresses ?? []) {
+      if (address.family !== 'IPv4' || address.internal) continue;
+      if (/^169\.254\./.test(address.address)) continue;
+      let score = 3;
+      if (/^192\.168\./.test(address.address)) score = 0;
+      else if (/^10\./.test(address.address)) score = 1;
+      else if (/^172\.(1[6-9]|2\d|3[01])\./.test(address.address)) score = 2;
+      const nice = /wi-?fi|wlan|ethernet|red inal/i.test(name) ? 0 : 1;
+      candidates.push({ score, nice, address: address.address });
+    }
+  }
+  candidates.sort((a, b) => a.score - b.score || a.nice - b.nice);
+  return candidates[0]?.address ?? '127.0.0.1';
+}
+
+function serveFile(res, file, type, cache = 'public, max-age=86400') {
+  if (!fs.existsSync(file)) throw new ApiError(404, 'Archivo no disponible.', 'not_found');
+  const body = fs.readFileSync(file);
+  res.writeHead(200, {
+    'content-type': type,
+    'content-length': body.length,
+    'cache-control': cache,
+  });
+  res.end(body);
+}
 
 const rateBuckets = new Map();
 const startedAt = Date.now();
@@ -1230,6 +1269,50 @@ async function route(req, res) {
     return;
   }
 
+  if (req.method === 'GET' && (pathname === '/movil' || pathname === '/mobile')) {
+    serveFile(res, movilPath, 'text/html; charset=utf-8', 'no-cache');
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/movil/info') {
+    const address = lanAddress();
+    sendJson(res, 200, {
+      url: `http://${address}:${config.port}`,
+      mobileUrl: `http://${address}:${config.port}/movil`,
+      address,
+      port: config.port,
+      hostname: os.hostname(),
+      version: appVersion,
+      lan: config.host === '0.0.0.0',
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/manifest.webmanifest') {
+    serveFile(res, manifestPath, 'application/manifest+json; charset=utf-8');
+    return;
+  }
+
+  if (req.method === 'GET' && (pathname === '/apple-touch-icon.png' || pathname === '/icon-180.png')) {
+    serveFile(res, path.join(config.rootDir, 'public', 'icon-180.png'), 'image/png');
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/icon-192.png') {
+    serveFile(res, path.join(config.rootDir, 'public', 'icon-192.png'), 'image/png');
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/icon-512.png') {
+    serveFile(res, path.join(config.rootDir, 'public', 'icon-512.png'), 'image/png');
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/vendor/qrcode.js') {
+    serveFile(res, qrVendorPath, 'text/javascript; charset=utf-8');
+    return;
+  }
+
   // Descarga de la app: instalador .exe si existe; si no, el ZIP portátil.
   if ((req.method === 'GET' || req.method === 'HEAD') &&
       (pathname === '/descargar' || pathname === '/download')) {
@@ -1289,6 +1372,7 @@ async function route(req, res) {
         endpoints: {
           'GET /health': 'Estado del servicio (sin autenticación)',
           'GET /panel': 'Centro de control del equipo (interfaz)',
+          'GET /movil': 'Cómo usar SharIA desde el celular (QR e instalación en pantalla de inicio)',
           'GET /descargar': 'Descarga la app completa en un ZIP (solo desde este equipo)',
           'GET /pc/overview': 'Resumen del PC: CPU, memoria, discos y sistema',
           'GET /pc/performance': 'Rendimiento en vivo (CPU y memoria)',
@@ -1525,6 +1609,9 @@ server.listen(config.port, config.host, () => {
   console.log('');
   console.log(`  Servidor:     http://${config.host}:${config.port}`);
   console.log(`  Interfaz web: http://${config.host}:${config.port}/`);
+  if (config.host === '0.0.0.0') {
+    console.log(`  Celular:      http://${lanAddress()}:${config.port}/movil`);
+  }
   console.log(`  Modelo:       ${config.defaultModel}`);
   console.log(`  Clave de API: ${masked}  (completa en .env)`);
   console.log(`  Límite:       ${config.rateLimitPerMin} peticiones/min por IP`);

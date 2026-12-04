@@ -1,4 +1,4 @@
-# Compila "SharIA.exe": un lanzador nativo de Windows (sin consola) que
+﻿# Compila "SharIA.exe": un lanzador nativo de Windows (sin consola) que
 # arranca el motor Node y abre el Centro de control.
 #
 # Uso:

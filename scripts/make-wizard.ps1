@@ -1,4 +1,4 @@
-# Genera las imágenes del asistente de instalación de SharIA.
+﻿# Genera las imágenes del asistente de instalación de SharIA.
 # Se ejecuta solo si faltan assets\wizard.png o assets\wizard-small.png.
 
 $ErrorActionPreference = 'Stop'

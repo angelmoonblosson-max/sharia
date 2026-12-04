@@ -84,6 +84,7 @@ También queda en el menú Inicio: pulsa `Windows`, escribe `SharIA` y aparece.
 "SharIA.exe" --chat     :: Abre directamente el chat
 "SharIA.exe" --key      :: Muestra la clave local de acceso (API_ACCESS_KEY)
 "SharIA.exe" --welcome  :: Muestra la clave y deja el motor listo (lo que se ejecuta al iniciar sesión)
+"SharIA.exe" --mobile   :: Abre SharIA en el celular por Wi-Fi (QR) y deja el motor listo
 "SharIA.exe" --stop     :: Detiene el servidor
 "SharIA.exe" --no-open  :: Arranca el motor sin abrir el navegador (diagnóstico)
 ```
@@ -113,7 +114,7 @@ Usa el compilador de C# que ya trae Windows (.NET Framework 4.x); no descarga na
 2. Sigue el asistente. Por defecto deja activado **Mostrar mi clave al iniciar Windows** (puedes desmarcarlo). SharIA queda lista en segundo plano, sin abrir ventanas.
 3. Al terminar, SharIA se abre y te pide tu clave de Gemini.
 
-Crea los accesos **SharIA**, **Ver mi clave**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.
+Crea los accesos **SharIA**, **Ver mi clave**, **Usar en el móvil**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.
 
 **Crear o actualizar el instalador** después de cambiar la app:
 
@@ -152,6 +153,22 @@ crear-paquete.bat
 ```
 
 o `npm run build:zip`. Genera `SharIA.zip` (unos 120 MB) y lo copia al Escritorio.
+
+---
+
+## 0.3 Usar SharIA en el celular (iPhone / Android)
+
+SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instalar nada en el teléfono.
+
+1. En el PC, abre **Inicio → SharIA → Usar en el móvil** (o ejecuta `SharIA.exe --mobile`).
+2. Windows puede pedir permiso para abrir el puerto 8787 la primera vez. Acepta.
+3. Se abre una página con un **código QR**. Escanéalo con la cámara del celular.
+4. En **iPhone/iPad**: Safari → **Compartir** → **Añadir a pantalla de inicio**. En **Android**: Chrome → menú **⋮** → **Instalar app** o **Añadir a pantalla de inicio**.
+5. La primera vez el celular pide la clave local. Puedes verla en el PC en **Inicio → SharIA → Ver mi clave**.
+
+- Los dos tienen que estar en la **misma Wi-Fi** y el PC encendido con SharIA abierta.
+- `--mobile` reinicia el motor escuchando en la red local (`0.0.0.0`). Al detener SharIA o abrirla de forma normal, vuelve a escuchar solo en este PC.
+- No la uses en una **Wi-Fi pública**: quien tenga la clave podría controlar el PC. En casa, deja la red como *Privada*.
 
 ---
 
@@ -366,6 +383,9 @@ Devuelve `{ "path": "uploads/20261124…-informe.pdf", "name": "informe.pdf", "s
 
 ### `GET /panel`
 Centro de control del equipo. Página independiente del chat con módulos de **Inicio** (resumen real del PC), **Rendimiento**, **Archivos**, **Componentes**, **Procesos**, **Red**, **Pantalla** y **La IA**. Usa la misma clave local del chat para los endpoints `/pc/*`; si falta, muestra una pantalla para pegarla.
+
+### `GET /movil` y `GET /movil/info`
+Página para usar SharIA desde el celular: muestra la dirección de la red local y un **código QR**, con instrucciones para añadirla a la pantalla de inicio en iPhone/iPad y Android. `/movil/info` devuelve la URL LAN, la IP, el puerto y si el motor está escuchando en toda la red (`lan`). Solo tiene sentido con `HOST=0.0.0.0` (lo activa `SharIA.exe --mobile`).
 
 ### Endpoints `/pc/*` (centro de control)
 Todos requieren `x-api-key` (`401` sin clave).

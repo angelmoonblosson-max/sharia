@@ -1,4 +1,4 @@
-# Compila "SharIA-Setup.exe": un único instalador para Windows.
+﻿# Compila "SharIA-Setup.exe": un único instalador para Windows.
 #
 # Incluye la app completa, Node.js y ffmpeg. Crea los accesos directos y
 # el desinstalador. No necesita administrador.
