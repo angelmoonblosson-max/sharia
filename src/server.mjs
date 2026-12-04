@@ -1247,7 +1247,7 @@ async function route(req, res) {
     res.writeHead(200, {
       'content-type': 'application/zip',
       'content-length': stat.size,
-      'content-disposition': 'attachment; filename="SharIA.zip"; filename*=UTF-8\'\'Mi%20IA.zip',
+      'content-disposition': 'attachment; filename="SharIA.zip"; filename*=UTF-8\'\'SharIA.zip',
       'cache-control': 'no-store',
     });
     if (req.method === 'HEAD') {

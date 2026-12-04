@@ -153,7 +153,7 @@ async function serverIsUp() {
 }
 
 async function main() {
-  console.log('\n\x1b[1mProbando mi-api-ia\x1b[0m\n');
+  console.log('\n\x1b[1mProbando SharIA\x1b[0m\n');
 
   if (!KEY) {
     console.error('No hay API_ACCESS_KEY en .env');
