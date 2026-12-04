@@ -1,0 +1,129 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const envPath = path.join(rootDir, '.env');
+
+/** Parser .env mínimo, sin dependencias. No sobrescribe variables ya presentes. */
+function loadEnvFile(file) {
+  if (!fs.existsSync(file)) return;
+  const raw = fs.readFileSync(file, 'utf8');
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let value = trimmed.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+
+loadEnvFile(envPath);
+
+const int = (name, fallback, min = 0) => {
+  const n = Number.parseInt(process.env[name] ?? '', 10);
+  return Number.isFinite(n) && n >= min ? n : fallback;
+};
+
+const thinkingBudget = Number.parseInt(process.env.THINKING_BUDGET ?? '0', 10);
+
+const str = (name, fallback) => (process.env[name] ?? '').trim() || fallback;
+
+const bool = (name, fallback) => {
+  const raw = (process.env[name] ?? '').trim().toLowerCase();
+  if (!raw) return fallback;
+  return ['1', 'true', 'si', 'sí', 'yes', 'on'].includes(raw);
+};
+
+export const config = {
+  rootDir,
+  envPath,
+  host: str('HOST', '127.0.0.1'),
+  port: int('PORT', 8787, 1),
+  geminiApiKey: str('GEMINI_API_KEY', ''),
+  geminiBaseUrl: str('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+  accessKey: str('API_ACCESS_KEY', ''),
+  defaultModel: str('DEFAULT_MODEL', 'gemini-2.5-flash'),
+  // Modelo ligero para charla y preguntas simples (menos latencia).
+  fastModel: str('FAST_MODEL', 'gemini-3.5-flash-lite'),
+  // 0 = sin razonamiento interno, -1 = dinámico (más lento, más "pensado")
+  defaultThinkingBudget: Number.isFinite(thinkingBudget) ? thinkingBudget : 0,
+  fallbackModels: str('FALLBACK_MODELS', '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
+  rateLimitPerMin: int('RATE_LIMIT_PER_MIN', 60, 1),
+  requestTimeoutMs: int('REQUEST_TIMEOUT_MS', 120_000, 1_000),
+  maxBodyBytes: int('MAX_BODY_BYTES', 1_048_576, 1_024),
+  sessionTtlMs: int('SESSION_TTL_MIN', 60, 1) * 60_000,
+  maxSessions: int('MAX_SESSIONS', 200, 1),
+  corsOrigin: str('CORS_ORIGIN', '*'),
+
+  /* --- Agente local (control del PC, confinado a una carpeta) --- */
+  agentEnabled: bool('AGENT_ENABLED', true),
+  agentWorkdir: path.resolve(str('AGENT_WORKDIR', path.join(os.homedir(), 'IA'))),
+  // true = actúa sin pedir permiso; false = cada acción requiere autorización.
+  agentAutoApprove: bool('AGENT_AUTO_APPROVE', false),
+  agentAllowShell: bool('AGENT_ALLOW_SHELL', true),
+  agentAllowInput: bool('AGENT_ALLOW_INPUT', true),
+  agentMaxSteps: int('AGENT_MAX_STEPS', 24, 1),
+  agentThinkingBudget: int('AGENT_THINKING_BUDGET', 0, -1),
+  // Las herramientas de solo lectura no piden permiso aunque estés en modo Preguntar.
+  agentAutoLowRisk: bool('AGENT_AUTO_LOW_RISK', true),
+  agentApprovalTimeoutMs: int('AGENT_APPROVAL_TIMEOUT_MIN', 10, 1) * 60_000,
+  uploadMaxBytes: int('UPLOAD_MAX_BYTES', 25 * 1024 * 1024, 1_024),
+};
+
+/**
+ * Deja el archivo .env listo para usar. Si falta la clave de acceso de la API,
+ * genera una aleatoria y la guarda (así la API nunca queda abierta por defecto).
+ */
+export function ensureEnvFile() {
+  const generatedKey = `sk-local-${randomBytes(24).toString('base64url')}`;
+  const geminiKey = process.env.GEMINI_API_KEY || '';
+
+  if (!fs.existsSync(envPath)) {
+    const content = [
+      '# Archivo de secretos. NO lo compartas ni lo subas a un repositorio.',
+      `GEMINI_API_KEY=${geminiKey}`,
+      `API_ACCESS_KEY=${generatedKey}`,
+      'HOST=127.0.0.1',
+      'PORT=8787',
+      'DEFAULT_MODEL=gemini-2.5-flash',
+      'RATE_LIMIT_PER_MIN=60',
+      'REQUEST_TIMEOUT_MS=120000',
+      'MAX_BODY_BYTES=1048576',
+      'SESSION_TTL_MIN=60',
+      'MAX_SESSIONS=200',
+      'CORS_ORIGIN=*',
+      '# Agente local: trabaja SOLO dentro de esta carpeta.',
+      `AGENT_WORKDIR=${path.join(os.homedir(), 'IA')}`,
+      'AGENT_ENABLED=true',
+      'AGENT_AUTO_APPROVE=false',
+      'AGENT_ALLOW_SHELL=true',
+      'AGENT_MAX_STEPS=10',
+      '',
+    ].join('\n');
+    fs.writeFileSync(envPath, content, { mode: 0o600 });
+    process.env.API_ACCESS_KEY ||= generatedKey;
+    return { created: true, geminiKey };
+  }
+
+  if (!process.env.API_ACCESS_KEY) {
+    fs.appendFileSync(envPath, `\nAPI_ACCESS_KEY=${generatedKey}\n`);
+    process.env.API_ACCESS_KEY = generatedKey;
+    return { created: false, geminiKey, accessKeyGenerated: true };
+  }
+
+  return { created: false, geminiKey };
+}

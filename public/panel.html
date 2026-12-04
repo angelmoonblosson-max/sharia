@@ -1,0 +1,2115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SharIA · Centro de control</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #050505;
+    --panel: #0c0c0c;
+    --panel-2: #111111;
+    --line: #232323;
+    --line-soft: #191919;
+    --text: #f5f5f5;
+    --muted: #8f8f8f;
+    --dim: #5d5d5d;
+    --white: #ffffff;
+    --danger: #ff7a7a;
+    --ok: #8ff0b4;
+    --radius: 18px;
+    --rail: 236px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 700px at 78% -12%, rgba(255,255,255,.07), transparent 60%),
+      radial-gradient(900px 600px at -10% 100%, rgba(255,255,255,.035), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  ::selection { background: #fff; color: #000; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a2a2a; border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3c3c3c; background-clip: padding-box; }
+
+  .app { display: flex; height: 100vh; }
+
+  /* ------------------------------- Rail ------------------------------ */
+  .rail {
+    width: var(--rail);
+    flex: 0 0 var(--rail);
+    border-right: 1px solid var(--line);
+    background: linear-gradient(180deg, #080808, #050505 55%);
+    display: flex;
+    flex-direction: column;
+    padding: 22px 14px 16px;
+    gap: 8px;
+    position: relative;
+    z-index: 5;
+  }
+  .rail::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.018) 0 1px, transparent 1px 11px);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px 22px;
+    position: relative;
+    z-index: 1;
+  }
+  .brand-mark {
+    width: 40px; height: 40px;
+    border: 1px solid #3a3a3a;
+    background: #fff;
+    color: #000;
+    display: grid;
+    place-items: center;
+    font-weight: 900;
+    font-size: 15px;
+    letter-spacing: -1px;
+    border-radius: 12px;
+    transform: skewX(-8deg);
+    flex: 0 0 auto;
+  }
+  .brand-copy { min-width: 0; }
+  .brand-copy b { display: block; font-size: 15px; letter-spacing: .12em; }
+  .brand-copy span { display: block; color: var(--dim); font-size: 10px; letter-spacing: .26em; text-transform: uppercase; margin-top: 3px; }
+
+  .nav { display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 1; flex: 1; }
+  .nav-label {
+    color: var(--dim);
+    font-size: 10px;
+    letter-spacing: .24em;
+    text-transform: uppercase;
+    padding: 14px 12px 7px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--muted);
+    text-align: left;
+    transition: background .16s ease, color .16s ease, border-color .16s ease;
+    position: relative;
+  }
+  .nav-item svg { width: 18px; height: 18px; flex: 0 0 auto; opacity: .9; }
+  .nav-item span { font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .nav-item:hover { background: #101010; color: var(--text); }
+  .nav-item.active {
+    background: #fff;
+    color: #000;
+    border-color: #fff;
+  }
+  .nav-item.active svg { opacity: 1; }
+  .nav-badge {
+    margin-left: auto;
+    font-size: 9px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    padding: 2px 7px;
+    opacity: .55;
+  }
+  .rail-foot {
+    position: relative;
+    z-index: 1;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rail-action {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 10px;
+    font-size: 12px;
+  }
+  .rail-action:hover { color: var(--text); border-color: var(--line); background: #0f0f0f; }
+  .rail-action svg { width: 16px; height: 16px; }
+
+  /* ------------------------------ Stage ------------------------------ */
+  .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100vh; }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 22px 30px 16px;
+    border-bottom: 1px solid var(--line-soft);
+    flex: 0 0 auto;
+    background: rgba(5,5,5,.7);
+    backdrop-filter: blur(8px);
+  }
+  .topbar h1 { margin: 0; font-size: 21px; letter-spacing: -.02em; font-weight: 650; }
+  .topbar p { margin: 4px 0 0; color: var(--dim); font-size: 12px; }
+  .top-actions { display: flex; align-items: center; gap: 16px; }
+  .clock { text-align: right; line-height: 1.1; }
+  .clock b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .clock span { color: var(--dim); font-size: 11px; text-transform: capitalize; }
+  .status {
+    display: inline-flex; align-items: center; gap: 7px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .status i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px rgba(143,240,180,.65); }
+  .status.offline i { background: var(--danger); box-shadow: 0 0 10px rgba(255,122,122,.6); }
+
+  .views { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 26px 30px 40px; scroll-behavior: smooth; }
+  .view { display: none; animation: fadeUp .28s ease both; }
+  .view.active { display: block; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* ------------------------------ Shared ----------------------------- */
+  .eyebrow { color: var(--dim); font-size: 10px; letter-spacing: .26em; text-transform: uppercase; margin: 0 0 8px; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .dim { color: var(--dim); }
+  .grid { display: grid; gap: 16px; }
+  .card {
+    background: linear-gradient(180deg, #101010, #0b0b0b);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.35);
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.14), transparent);
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    .card:hover {
+      border-color: #303030;
+      box-shadow: 0 22px 60px rgba(0,0,0,.45);
+    }
+    .stat:hover { transform: translateY(-2px); }
+  }
+  button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+    outline: 2px solid rgba(255,255,255,.75);
+    outline-offset: 2px;
+  }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .card-head h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .01em; }
+  .card-head p { margin: 4px 0 0; color: var(--dim); font-size: 11px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid var(--line);
+    background: #121212;
+    color: var(--text);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background .16s ease, border-color .16s ease, transform .16s ease;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #1a1a1a; border-color: #3a3a3a; transform: translateY(-1px); }
+  .btn.light { background: #fff; color: #000; border-color: #fff; }
+  .btn.light:hover { background: #e8e8e8; }
+  .btn.ghost { background: transparent; }
+  .btn.danger { border-color: rgba(255,122,122,.4); color: var(--danger); background: rgba(255,122,122,.06); }
+  .btn.danger:hover { background: rgba(255,122,122,.14); }
+  .btn.small { padding: 6px 10px; font-size: 11px; border-radius: 8px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  .icon-btn {
+    width: 34px; height: 34px;
+    display: inline-grid; place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #0e0e0e;
+    color: var(--muted);
+    flex: 0 0 auto;
+  }
+  .icon-btn:hover { color: #fff; border-color: #3a3a3a; background: #161616; }
+  .icon-btn svg { width: 16px; height: 16px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .bar { height: 6px; background: #1d1d1d; border-radius: 999px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: #fff; border-radius: 999px; transition: width .5s ease; }
+  .bar.soft > i { background: #8d8d8d; }
+  .bar.danger > i { background: var(--danger); }
+
+  /* ------------------------------- Hero ------------------------------ */
+  .hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 30px;
+    padding: 8px 4px 26px;
+  }
+  .hero h2 { margin: 0; font-size: clamp(30px, 4vw, 46px); line-height: .98; letter-spacing: -.045em; font-weight: 750; max-width: 720px; }
+  .hero h2 em {
+    font-style: normal;
+    background: linear-gradient(100deg, #8c8c8c, #3f3f3f);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero p { margin: 12px 0 0; color: var(--muted); max-width: 560px; }
+  .hero-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .hero-orbit {
+    width: 150px; height: 150px;
+    position: relative;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+  }
+  .orbit-ring {
+    position: absolute; inset: 0;
+    border: 1px solid #2c2c2c;
+    border-radius: 50%;
+    animation: spin 18s linear infinite;
+  }
+  .orbit-ring::before, .orbit-ring::after {
+    content: ""; position: absolute; border-radius: 50%;
+  }
+  .orbit-ring::before { inset: 14%; border: 1px dashed #262626; }
+  .orbit-ring::after {
+    width: 9px; height: 9px; background: #fff; top: 6px; left: 50%;
+    box-shadow: 0 0 18px rgba(255,255,255,.7);
+  }
+  .orbit-core {
+    width: 76px; height: 76px;
+    border-radius: 50%;
+    background: #fff;
+    color: #000;
+    display: grid; place-items: center;
+    font-weight: 900; letter-spacing: -2px; font-size: 17px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ------------------------------- Stats ----------------------------- */
+  .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
+  .stat { padding: 18px; min-height: 148px; display: flex; flex-direction: column; justify-content: space-between; }
+  .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .stat-value { font-size: 30px; font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat-value small { font-size: 13px; color: var(--dim); font-weight: 500; letter-spacing: 0; }
+  .stat-sub { color: var(--dim); font-size: 11px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ring {
+    --p: 0;
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background: conic-gradient(#fff calc(var(--p) * 1%), #232323 0);
+    display: grid; place-items: center;
+    position: relative;
+    flex: 0 0 auto;
+  }
+  .ring::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #0c0c0c; }
+  .ring b { position: relative; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ring.ram { background: conic-gradient(#bdbdbd calc(var(--p) * 1%), #232323 0); }
+
+  /* ------------------------------- Main grid -------------------------- */
+  .main-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .span-7 { grid-column: span 7; }
+  .span-5 { grid-column: span 5; }
+  .span-6 { grid-column: span 6; }
+  .span-4 { grid-column: span 4; }
+  .span-8 { grid-column: span 8; }
+  .span-12 { grid-column: span 12; }
+
+  .chart-wrap { position: relative; }
+  .chart-wrap canvas { display: block; width: 100%; height: 190px; }
+  #perfChart { height: 250px; }
+  .chart-legend { display: flex; gap: 18px; margin-top: 10px; color: var(--dim); font-size: 11px; }
+  .chart-legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .chart-legend i { width: 16px; height: 2px; background: #fff; border-radius: 2px; }
+  .chart-legend i.gray { background: #6d6d6d; }
+  .chart-now { position: absolute; top: 0; right: 4px; text-align: right; }
+  .chart-now b { font-size: 26px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .chart-now span { display: block; color: var(--dim); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; }
+
+  .assistant-tile {
+    background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,.05) 0 1px, transparent 1px 12px),
+      linear-gradient(150deg, #161616, #080808);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .assistant-tile h3 { margin: 0; font-size: 24px; letter-spacing: -.03em; line-height: 1.05; }
+  .assistant-tile p { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+  .ai-mark { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font-size: 10px; letter-spacing: .24em; text-transform: uppercase; }
+  .ai-mark i { width: 8px; height: 8px; background: #fff; transform: skewX(-16deg); display: inline-block; }
+  .ask-row { display: flex; gap: 8px; }
+  .ask-row input {
+    flex: 1; min-width: 0;
+    background: #0a0a0a;
+    border: 1px solid #2a2a2a;
+    border-radius: 10px;
+    padding: 10px 12px;
+    outline: none;
+  }
+  .ask-row input:focus { border-color: #5a5a5a; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid #2a2a2a;
+    background: rgba(255,255,255,.02);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-size: 10.5px;
+    transition: all .15s ease;
+  }
+  .chip:hover { color: #000; background: #fff; border-color: #fff; }
+
+  /* ------------------------------- Tables ---------------------------- */
+  .table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .table th {
+    text-align: left;
+    color: var(--dim);
+    font-size: 9.5px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    font-weight: 600;
+    padding: 0 10px 9px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .table td { padding: 9px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  .table tbody tr:last-child td { border-bottom: 0; }
+  .table tbody tr:hover { background: #121212; }
+  .table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .table .name { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .table .name b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #777; flex: 0 0 auto; }
+  .mini-bar { width: 74px; height: 5px; background: #202020; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; }
+  .mini-bar i { display: block; height: 100%; background: #fff; }
+
+  .storage-row { display: grid; gap: 5px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .storage-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .storage-line { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+  .storage-line span { color: var(--dim); }
+  .storage-line b { font-variant-numeric: tabular-nums; font-weight: 500; }
+
+  /* ------------------------------- Files ----------------------------- */
+  .files-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .path-input {
+    flex: 1; min-width: 180px;
+    background: #0a0a0a;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 11px;
+    font-size: 12px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    outline: none;
+  }
+  .path-input:focus { border-color: #4a4a4a; }
+  .search-input {
+    background: #0a0a0a; border: 1px solid var(--line); border-radius: 9px;
+    padding: 8px 11px; font-size: 12px; outline: none; width: 170px;
+  }
+  .search-input:focus { border-color: #4a4a4a; }
+  .quick-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; }
+  .quick-row .chip { white-space: nowrap; }
+  .quick-row .chip.on { background: #fff; color: #000; border-color: #fff; }
+  .files-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+  .file-list { max-height: calc(100vh - 292px); min-height: 340px; overflow: auto; border: 1px solid var(--line-soft); border-radius: 12px; }
+  .file-row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) 96px 132px;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 12px;
+    border-bottom: 1px solid #141414;
+    cursor: default;
+    font-size: 12px;
+  }
+  .file-row:last-child { border-bottom: 0; }
+  .file-row:hover { background: #111; }
+  .file-row.selected { background: #1a1a1a; }
+  .file-row .ficon { color: var(--muted); display: grid; place-items: center; }
+  .file-row .ficon svg { width: 15px; height: 15px; }
+  .file-row .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-row.hidden-entry .fname { color: #6a6a6a; }
+  .file-row .fsize, .file-row .fdate { color: var(--dim); text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .empty { padding: 34px 16px; text-align: center; color: var(--dim); font-size: 12px; }
+
+  .preview-pane { min-height: 340px; display: flex; flex-direction: column; }
+  .preview-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line-soft); padding-bottom: 12px; margin-bottom: 12px; }
+  .preview-head h4 { margin: 0; font-size: 13px; word-break: break-all; }
+  .preview-head p { margin: 5px 0 0; color: var(--dim); font-size: 10.5px; }
+  .preview-body { flex: 1; min-height: 0; overflow: auto; border-radius: 10px; background: #080808; border: 1px solid var(--line-soft); }
+  .preview-body pre { margin: 0; padding: 14px; font-family: "Cascadia Code", Consolas, monospace; font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; color: #d8d8d8; }
+  .preview-body img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  .preview-body audio, .preview-body video { width: 100%; display: block; margin: 10px 0; }
+  .preview-placeholder { display: grid; place-items: center; height: 100%; min-height: 220px; padding: 24px; text-align: center; color: var(--dim); font-size: 12px; }
+  .preview-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 12px; }
+
+  /* ----------------------------- Components -------------------------- */
+  .component-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .spec-list { display: grid; gap: 9px; }
+  .spec-row { display: flex; justify-content: space-between; gap: 16px; font-size: 12px; padding-bottom: 8px; border-bottom: 1px solid #151515; }
+  .spec-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .spec-row span { color: var(--dim); flex: 0 0 auto; }
+  .spec-row b { font-weight: 500; text-align: right; word-break: break-word; }
+  .gpu-card { background: linear-gradient(140deg, #141414, #090909); }
+  .tag { display: inline-block; border: 1px solid #2f2f2f; color: var(--muted); border-radius: 6px; padding: 1px 6px; font-size: 10px; }
+
+  /* ----------------------------- Processes --------------------------- */
+  .proc-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .proc-toolbar .spacer { flex: 1; }
+  .sort-group { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .sort-group button { border: 0; background: transparent; color: var(--muted); padding: 7px 11px; font-size: 11px; }
+  .sort-group button.on { background: #fff; color: #000; }
+  .proc-table td { padding-top: 8px; padding-bottom: 8px; }
+  .kill-btn { border: 1px solid transparent; background: transparent; color: var(--dim); width: 26px; height: 26px; border-radius: 7px; font-size: 14px; line-height: 1; }
+  .kill-btn:hover { color: var(--danger); border-color: rgba(255,122,122,.35); background: rgba(255,122,122,.08); }
+  .path-cell { color: var(--dim); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 360px; }
+
+  /* ------------------------------ Network ---------------------------- */
+  .network-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adapter { display: grid; gap: 10px; }
+  .adapter-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .adapter-top h4 { margin: 0; font-size: 13px; }
+  .ip-big { font-family: "Cascadia Code", Consolas, monospace; font-size: 20px; letter-spacing: -.02em; }
+  .net-row { display: flex; justify-content: space-between; gap: 14px; font-size: 11.5px; color: var(--dim); }
+  .net-row b { color: var(--text); font-weight: 500; text-align: right; word-break: break-all; }
+
+  /* ------------------------------- Screen ---------------------------- */
+  .screen-frame { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #000; display: grid; place-items: center; min-height: 320px; }
+  .screen-frame img { display: block; width: 100%; height: auto; }
+  .screen-loading { color: var(--dim); padding: 60px; font-size: 12px; }
+
+  /* ----------------------------- Assistant --------------------------- */
+  .assistant-hero {
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 34px;
+    background:
+      radial-gradient(640px 320px at 86% 0%, rgba(255,255,255,.09), transparent 65%),
+      repeating-linear-gradient(135deg, rgba(255,255,255,.03) 0 1px, transparent 1px 14px),
+      #0b0b0b;
+  }
+  .assistant-hero h2 { margin: 0; font-size: clamp(30px, 4vw, 48px); letter-spacing: -.045em; line-height: 1; max-width: 720px; }
+  .assistant-hero h2 em { color: #6f6f6f; font-style: normal; }
+  .assistant-hero p { color: var(--muted); max-width: 620px; margin: 12px 0 22px; }
+  .assistant-form { display: flex; gap: 10px; max-width: 780px; }
+  .assistant-form textarea {
+    flex: 1; min-height: 54px; max-height: 180px; resize: vertical;
+    background: #080808; border: 1px solid #2c2c2c; border-radius: 12px;
+    padding: 13px 14px; outline: none; line-height: 1.45;
+  }
+  .assistant-form textarea:focus { border-color: #5a5a5a; }
+  .suggestions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
+  .suggestion {
+    text-align: left; background: #0e0e0e; border: 1px solid #232323; border-radius: 12px; padding: 13px;
+    display: flex; flex-direction: column; gap: 6px; transition: all .16s ease;
+  }
+  .suggestion:hover { background: #151515; border-color: #3a3a3a; transform: translateY(-1px); }
+  .suggestion b { font-size: 12px; font-weight: 550; }
+  .suggestion span { color: var(--dim); font-size: 10.5px; }
+
+  /* ------------------------------ Dialogs ---------------------------- */
+  dialog {
+    border: 1px solid #2d2d2d;
+    border-radius: 18px;
+    background: #0d0d0d;
+    color: var(--text);
+    padding: 0;
+    width: min(440px, calc(100vw - 40px));
+    box-shadow: 0 40px 120px rgba(0,0,0,.7);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.68); backdrop-filter: blur(4px); }
+  .dialog-body { padding: 24px; }
+  .dialog-body h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: -.02em; }
+  .dialog-body p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+
+  /* -------------------------------- Gate ----------------------------- */
+  .gate { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(3,3,3,.88); backdrop-filter: blur(10px); }
+  .gate[hidden] { display: none; }
+  .gate-card { width: min(400px, calc(100vw - 36px)); background: #0c0c0c; border: 1px solid #292929; border-radius: 20px; padding: 30px; text-align: center; }
+  .gate-logo { width: 52px; height: 52px; margin: 0 auto 18px; border-radius: 14px; background: #fff; color: #000; display: grid; place-items: center; font-weight: 900; font-size: 18px; transform: skewX(-8deg); }
+  .gate-card h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: -.03em; }
+  .gate-card p { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0 0 18px; }
+  .gate-card input { width: 100%; background: #070707; border: 1px solid #2d2d2d; border-radius: 10px; padding: 11px 12px; outline: none; margin-bottom: 10px; }
+  .gate-card input:focus { border-color: #5a5a5a; }
+  .gate-card .btn { width: 100%; }
+  .gate-error { color: var(--danger) !important; font-size: 11px !important; margin: 10px 0 0 !important; min-height: 14px; }
+
+  /* -------------------------------- Toast ---------------------------- */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 60;
+    background: #fff; color: #000; border-radius: 12px; padding: 11px 16px;
+    font-size: 12px; font-weight: 500;
+    box-shadow: 0 18px 60px rgba(0,0,0,.5);
+    transform: translateY(14px); opacity: 0; pointer-events: none;
+    transition: all .22s ease; max-width: 340px;
+  }
+  .toast.show { transform: none; opacity: 1; }
+  .toast.error { background: #2a1010; color: #ffb4b4; border: 1px solid #5a2222; }
+
+  /* ----------------------------- Responsive -------------------------- */
+  @media (max-width: 1180px) {
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .component-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .suggestions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .files-grid { grid-template-columns: 1fr; }
+    .file-list { max-height: 420px; }
+  }
+  @media (max-width: 980px) {
+    :root { --rail: 74px; }
+    .brand { padding: 4px 2px 20px; justify-content: center; }
+    .brand-copy { display: none; }
+    .nav-label, .nav-item span, .nav-badge, .rail-action span { display: none; }
+    .nav-item { justify-content: center; padding: 12px; }
+    .rail-action { justify-content: center; }
+    .span-7, .span-5, .span-6, .span-4, .span-8 { grid-column: span 12; }
+    .network-grid { grid-template-columns: 1fr; }
+    .hero-orbit { display: none; }
+  }
+  @media (max-width: 720px) {
+    .app { flex-direction: column; }
+    .rail { width: 100%; flex: 0 0 auto; flex-direction: row; padding: 8px 10px; gap: 4px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; align-items: center; }
+    .brand { padding: 0 8px 0 2px; }
+    .brand-mark { width: 32px; height: 32px; font-size: 12px; border-radius: 9px; }
+    .nav { flex-direction: row; flex: 1; gap: 2px; }
+    .nav-item { width: 42px; padding: 9px; }
+    .rail-foot { border-top: 0; padding-top: 0; flex-direction: row; }
+    .stage { height: auto; flex: 1; min-height: 0; }
+    .topbar { padding: 14px 16px; }
+    .topbar p, .clock span, .status span { display: none; }
+    .clock b { font-size: 17px; }
+    .views { padding: 18px 16px 30px; }
+    .stats-grid, .component-grid, .suggestions { grid-template-columns: 1fr; }
+    .file-row { grid-template-columns: 22px minmax(0,1fr) 78px; }
+    .file-row .fdate { display: none; }
+    .assistant-form { flex-direction: column; }
+    .assistant-hero { padding: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark">///</div>
+      <div class="brand-copy"><b>SharIA</b><span>Centro de control</span></div>
+    </div>
+    <nav class="nav" aria-label="Secciones del equipo">
+      <div class="nav-label">Equipo</div>
+      <button class="nav-item active" data-view="home" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+        <span>Inicio</span>
+      </button>
+      <button class="nav-item" data-view="performance" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>
+        <span>Rendimiento</span>
+      </button>
+      <button class="nav-item" data-view="files" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>Archivos</span>
+      </button>
+      <button class="nav-item" data-view="components" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
+        <span>Componentes</span>
+      </button>
+      <button class="nav-item" data-view="processes" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h9"/><circle cx="19" cy="18" r="2"/></svg>
+        <span>Procesos</span>
+      </button>
+      <button class="nav-item" data-view="network" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg>
+        <span>Red</span>
+      </button>
+      <button class="nav-item" data-view="screen" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+        <span>Pantalla</span>
+      </button>
+      <div class="nav-label">Asistente</div>
+      <button class="nav-item" data-view="assistant" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9z"/></svg>
+        <span>La IA</span>
+        <span class="nav-badge">Chat</span>
+      </button>
+    </nav>
+    <div class="rail-foot">
+      <button class="rail-action" id="lockBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        <span>Bloquear PC</span>
+      </button>
+      <a class="rail-action" href="/descargar" download data-download title="Descargar la app completa en un ZIP">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+        <span>Descargar app</span>
+      </a>
+      <a class="rail-action" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-6a8 8 0 0 1 8-11h2a8 8 0 0 1 8 6z"/></svg>
+        <span>Volver al chat</span>
+      </a>
+    </div>
+  </aside>
+
+  <div class="stage">
+    <header class="topbar">
+      <div>
+        <h1 id="viewTitle">Centro de control</h1>
+        <p id="viewSub">Todo tu equipo, de un vistazo.</p>
+      </div>
+      <div class="top-actions">
+        <a class="btn ghost" href="/descargar" download data-download title="Descargar la app completa en un ZIP">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+          Descargar app
+        </a>
+        <div class="status" id="statusPill"><i></i><span>En línea</span></div>
+        <div class="clock"><b id="clockTime">--:--</b><span id="clockDate">—</span></div>
+        <a class="btn light" href="/">Abrir la IA <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+
+    <main class="views" id="views">
+      <!-- Inicio -->
+      <section class="view active" data-view="home">
+        <div class="hero">
+          <div>
+            <p class="eyebrow">Tu equipo, ahora</p>
+            <h2>Todo tu PC.<br /><em>Y la IA dentro.</em></h2>
+            <p id="heroSummary">Leyendo los datos reales del sistema…</p>
+            <div class="hero-actions">
+              <button class="btn light" data-go="assistant" type="button">Pedir algo a la IA</button>
+              <button class="btn" data-go="performance" type="button">Ver rendimiento</button>
+              <button class="btn ghost" id="refreshHome" type="button">Actualizar</button>
+            </div>
+          </div>
+          <div class="hero-orbit" aria-hidden="true"><div class="orbit-ring"></div><div class="orbit-core">///</div></div>
+        </div>
+
+        <div class="grid stats-grid">
+          <article class="card stat">
+            <div class="stat-top"><span class="eyebrow">Procesador</span><span class="pill" id="cpuThreads">—</span></div>
+            <div style="display:flex;align-items:center;gap:14px;min-width:0">
+              <div class="ring" id="cpuRing" style="--p:0"><b id="cpuPct">—</b></div>
+              <div style="min-width:0">
+                <div class="stat-value" id="cpuCores">—</div>
+                <div class="stat-sub" id="cpuModel">—</div>
+              </div>
+            </div>
+          </article>
+          <article class="card stat">
+            <div class="stat-top"><span class="eyebrow">Memoria</span><span class="pill" id="ramPct">—</span></div>
+            <div class="stat-value" id="ramValue">—</div>
+            <div class="stat-sub" id="ramSub">—</div>
+            <div class="bar" style="margin-top:12px"><i id="ramBar" style="width:0%"></i></div>
+          </article>
+          <article class="card stat">
+            <div class="stat-top"><span class="eyebrow">Almacenamiento</span><span class="pill" id="diskName">—</span></div>
+            <div class="stat-value" id="diskValue">—</div>
+            <div class="stat-sub" id="diskSub">—</div>
+            <div class="bar" style="margin-top:12px"><i id="diskBar" style="width:0%"></i></div>
+          </article>
+          <article class="card stat">
+            <div class="stat-top"><span class="eyebrow">Red</span><span class="pill" id="netType">—</span></div>
+            <div class="stat-value" id="netValue" style="font-size:23px">—</div>
+            <div class="stat-sub" id="netSub">—</div>
+            <div class="stat-sub" id="netExtra" style="margin-top:10px">—</div>
+          </article>
+        </div>
+
+        <div class="grid main-grid">
+          <article class="card span-7">
+            <div class="card-head">
+              <div><h3>Rendimiento en vivo</h3><p>CPU y memoria · últimas 3 minutos</p></div>
+              <span class="pill">actualiza cada 2 s</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="homeChart" aria-label="Gráfico de CPU y memoria"></canvas>
+              <div class="chart-now"><b id="chartCpu">—</b><span>CPU ahora</span></div>
+            </div>
+            <div class="chart-legend"><span><i></i>CPU</span><span><i class="gray"></i>Memoria</span></div>
+          </article>
+
+          <article class="card assistant-tile span-5">
+            <div>
+              <div class="ai-mark"><i></i><i></i><i></i> Asistente local</div>
+              <h3>¿Qué miramos hoy?</h3>
+              <p>La IA puede leer este mismo equipo, ordenar archivos, abrir programas, generar imágenes o montar un vídeo.</p>
+            </div>
+            <div>
+              <div class="ask-row">
+                <input id="quickAsk" type="text" placeholder="Pídele algo a la IA…" aria-label="Petición para la IA" />
+                <button class="btn light" id="quickAskBtn" type="button">Abrir</button>
+              </div>
+              <div class="chips" style="margin-top:10px">
+                <button class="chip" type="button" data-prompt="Analiza el rendimiento de mi PC y dime qué está consumiendo más recursos.">Analizar el PC</button>
+                <button class="chip" type="button" data-prompt="Ordena mi carpeta de trabajo y muéstrame qué cambiaste.">Ordenar archivos</button>
+                <button class="chip" type="button" data-prompt="Crea una imagen minimalista en blanco y negro de mi equipo.">Crear imagen</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card span-7">
+            <div class="card-head">
+              <div><h3>Procesos con más actividad</h3><p>Ordenados por uso de CPU</p></div>
+              <button class="btn small ghost" data-go="processes" type="button">Ver todos</button>
+            </div>
+            <table class="table">
+              <thead><tr><th>Proceso</th><th class="num">CPU</th><th class="num">Memoria</th></tr></thead>
+              <tbody id="homeProcBody"><tr><td colspan="3" class="dim">Cargando…</td></tr></tbody>
+            </table>
+          </article>
+
+          <article class="card span-5">
+            <div class="card-head">
+              <div><h3>Almacenamiento</h3><p>Unidades del sistema</p></div>
+              <button class="btn small ghost" data-go="files" type="button">Explorar</button>
+            </div>
+            <div id="homeVolumes"><div class="dim">Cargando…</div></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Rendimiento -->
+      <section class="view" data-view="performance">
+        <div class="grid stats-grid">
+          <article class="card stat">
+            <div class="stat-top"><span class="eyebrow">CPU</span><span class="pill" id="perfCpuThreads">—</span></div>
+            <div style="display:flex;align-items:center;gap:14px">
+              <div class="ring" id="perfCpuRing" style="--p:0"><b id="perfCpuPct">—</b></div>
+              <div><div class="stat-value" id="perfCpuValue">—</div><div class="stat-sub" id="perfCpuModel">—</div></div>
+            </div>
+          </article>
+          <article class="card stat">
+            <div class="stat-top"><span class="eyebrow">Memoria</span><span class="pill" id="perfRamPct">—</span></div>
+            <div class="stat-value" id="perfRamValue">—</div>
+            <div class="stat-sub" id="perfRamSub">—</div>
+            <div class="bar" style="margin-top:12px"><i id="perfRamBar" style="width:0%"></i></div>
+          </article>
+          <article class="card stat">
+            <div class="stat-top"><span class="eyebrow">Encendido</span><span class="pill">uptime</span></div>
+            <div class="stat-value" id="uptimeValue">—</div>
+            <div class="stat-sub" id="uptimeSub">—</div>
+          </article>
+          <article class="card stat">
+            <div class="stat-top"><span class="eyebrow">Procesos</span><span class="pill">activos</span></div>
+            <div class="stat-value" id="procCountValue">—</div>
+            <div class="stat-sub">en este momento en el equipo</div>
+          </article>
+        </div>
+
+        <article class="card" style="margin-bottom:16px">
+          <div class="card-head">
+            <div><h3>Histórico de carga</h3><p>CPU y memoria en los últimos 3 minutos</p></div>
+            <span class="pill" id="perfUpdated">—</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="perfChart" aria-label="Gráfico ampliado de rendimiento"></canvas>
+          </div>
+          <div class="chart-legend"><span><i></i>CPU</span><span><i class="gray"></i>Memoria</span></div>
+        </article>
+
+        <div class="grid main-grid">
+          <article class="card span-5">
+            <div class="card-head"><div><h3>Núcleos</h3><p>Carga individual de cada hilo</p></div></div>
+            <div id="coreBars"><div class="dim">Cargando…</div></div>
+          </article>
+          <article class="card span-7">
+            <div class="card-head">
+              <div><h3>Más activos</h3><p>Top de procesos por CPU</p></div>
+              <button class="btn small ghost" data-go="processes" type="button">Abrir procesos</button>
+            </div>
+            <table class="table">
+              <thead><tr><th>Proceso</th><th class="num">CPU</th><th class="num">Memoria</th></tr></thead>
+              <tbody id="perfProcBody"><tr><td colspan="3" class="dim">Cargando…</td></tr></tbody>
+            </table>
+          </article>
+        </div>
+      </section>
+
+      <!-- Archivos -->
+      <section class="view" data-view="files">
+        <div class="files-toolbar">
+          <button class="icon-btn" id="fileBack" type="button" title="Atrás" aria-label="Atrás">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button class="icon-btn" id="fileUp" type="button" title="Subir" aria-label="Subir">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          </button>
+          <button class="icon-btn" id="fileRefresh" type="button" title="Actualizar" aria-label="Actualizar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
+          </button>
+          <input class="path-input" id="filePath" type="text" spellcheck="false" aria-label="Ruta actual" />
+          <input class="search-input" id="fileSearch" type="search" placeholder="Buscar aquí…" aria-label="Buscar archivo" />
+        </div>
+        <div class="quick-row" id="quickRow"></div>
+        <div class="files-grid">
+          <article class="card" style="padding:10px">
+            <div class="card-head" style="padding:8px 8px 4px;margin-bottom:4px">
+              <div><h3>Contenido</h3><p id="fileCount">—</p></div>
+              <span class="pill" id="fileBadge">solo lectura</span>
+            </div>
+            <div class="file-list" id="fileList"><div class="empty">Cargando archivos…</div></div>
+          </article>
+          <article class="card preview-pane">
+            <div class="preview-head">
+              <div style="min-width:0"><h4 id="previewName">Vista previa</h4><p id="previewMeta">Selecciona un archivo a la izquierda.</p></div>
+            </div>
+            <div class="preview-body" id="previewBody"><div class="preview-placeholder">Aquí verás texto, imágenes, audio o vídeo sin abrir nada.</div></div>
+            <div class="preview-actions" id="previewActions" hidden>
+              <button class="btn small" id="previewOpen" type="button">Abrir</button>
+              <button class="btn small ghost" id="previewReveal" type="button">Mostrar en Explorer</button>
+              <button class="btn small ghost" id="previewCopy" type="button">Copiar ruta</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Componentes -->
+      <section class="view" data-view="components">
+        <div class="grid component-grid" id="componentsGrid">
+          <article class="card"><div class="dim">Leyendo componentes del equipo…</div></article>
+        </div>
+      </section>
+
+      <!-- Procesos -->
+      <section class="view" data-view="processes">
+        <article class="card">
+          <div class="proc-toolbar">
+            <div class="sort-group" role="group" aria-label="Ordenar procesos">
+              <button type="button" data-sort="cpu" class="on">CPU</button>
+              <button type="button" data-sort="memory">Memoria</button>
+            </div>
+            <input class="search-input" id="procSearch" type="search" placeholder="Filtrar proceso…" aria-label="Filtrar procesos" />
+            <button class="btn small ghost" id="procRefresh" type="button">Actualizar</button>
+            <div class="spacer"></div>
+            <span class="pill" id="procTotal">—</span>
+          </div>
+          <div style="overflow:auto">
+            <table class="table proc-table">
+              <thead><tr><th>Proceso</th><th class="num">PID</th><th class="num">CPU</th><th class="num">Memoria</th><th class="num"></th></tr></thead>
+              <tbody id="procBody"><tr><td colspan="5" class="dim">Cargando procesos…</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- Red -->
+      <section class="view" data-view="network">
+        <div class="grid network-grid" id="networkGrid">
+          <article class="card"><div class="dim">Consultando la red…</div></article>
+        </div>
+      </section>
+
+      <!-- Pantalla -->
+      <section class="view" data-view="screen">
+        <article class="card">
+          <div class="card-head">
+            <div><h3>Lo que se ve ahora en tu pantalla</h3><p id="screenMeta">Pulsa actualizar para tomar una captura nueva.</p></div>
+            <button class="btn small" id="screenRefresh" type="button">Actualizar captura</button>
+          </div>
+          <div class="screen-frame" id="screenFrame"><div class="screen-loading">Cargando captura…</div></div>
+        </article>
+      </section>
+
+      <!-- Asistente -->
+      <section class="view" data-view="assistant">
+        <div class="assistant-hero">
+          <div class="ai-mark"><i></i><i></i><i></i> Asistente local</div>
+          <h2>Dime qué quieres hacer.<br /><em>Yo lo hago en tu PC.</em></h2>
+          <p>Esta IA no solo habla: controla el ratón y el teclado, abre programas, lee archivos, busca en internet, genera imágenes, música y vídeo. Si algo no existe, lo construye.</p>
+          <div class="assistant-form">
+            <textarea id="assistantPrompt" placeholder="Ej: revisa el rendimiento, limpia mi carpeta de descargas y hazme un resumen…" aria-label="Petición para la IA"></textarea>
+            <button class="btn light" id="assistantGo" type="button">Abrir el chat</button>
+          </div>
+          <div class="suggestions">
+            <button class="suggestion" type="button" data-prompt="Haz un diagnóstico completo de mi PC: CPU, memoria, discos y procesos pesados."><b>Diagnóstico del PC</b><span>Rendimiento y componentes</span></button>
+            <button class="suggestion" type="button" data-prompt="Organiza mi carpeta de trabajo por tipo de archivo y dime qué moviste."><b>Ordenar archivos</b><span>Sin romper nada</span></button>
+            <button class="suggestion" type="button" data-prompt="Crea una imagen abstracta en blanco y negro inspirada en mi equipo."><b>Crear una imagen</b><span>Gemini o motor local</span></button>
+            <button class="suggestion" type="button" data-prompt="Monta un vídeo corto de 8 segundos sobre mi equipo, con narración y música."><b>Montar un vídeo</b><span>Escenas, voz y música</span></button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<dialog id="confirmDialog" aria-labelledby="confirmTitle">
+  <div class="dialog-body">
+    <h2 id="confirmTitle">¿Continuar?</h2>
+    <p id="confirmText"></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" id="confirmNo" type="button">Cancelar</button>
+      <button class="btn danger" id="confirmYes" type="button">Continuar</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="gate" id="gate" hidden>
+  <div class="gate-card">
+    <div class="gate-logo">///</div>
+    <h2>Conecta el centro de control</h2>
+    <p>Usa la misma clave local de tu IA. Se guarda solo en este equipo, igual que en el chat.</p>
+    <input id="gateKey" type="password" placeholder="sk-local-…" autocomplete="off" />
+    <button class="btn light" id="gateBtn" type="button">Entrar</button>
+    <p class="gate-error" id="gateError"></p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+  const storage = {
+    get(key, fallback = '') {
+      try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+    },
+    set(key, value) {
+      try { localStorage.setItem(key, value); } catch { /* sin almacenamiento */ }
+    },
+  };
+
+  const state = {
+    key: storage.get('mi-api-key'),
+    view: 'home',
+    overview: null,
+    network: null,
+    perf: null,
+    history: [],
+    files: { data: null, selected: null, filter: '', previous: null, loading: false },
+    procSort: 'cpu',
+    procList: [],
+    procFilter: '',
+    timers: {},
+    toastTimer: null,
+  };
+
+  const VIEWS = {
+    home: { title: 'Centro de control', sub: 'Todo tu equipo, de un vistazo.' },
+    performance: { title: 'Rendimiento', sub: 'CPU, memoria y procesos en tiempo real.' },
+    files: { title: 'Archivos', sub: 'Explora tu PC y previsualiza sin abrir nada.' },
+    components: { title: 'Componentes', sub: 'Especificaciones reales de tu equipo.' },
+    processes: { title: 'Procesos', sub: 'Qué se está ejecutando y cuánto consume.' },
+    network: { title: 'Red', sub: 'Adaptadores, IP y conexiones activas.' },
+    screen: { title: 'Pantalla', sub: 'Una captura real de lo que ves ahora.' },
+    assistant: { title: 'La IA', sub: 'Tu asistente local, con control del equipo.' },
+  };
+
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[char]));
+
+  function fmtBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const index = Math.min(units.length - 1, Math.floor(Math.log(value) / Math.log(1024)));
+    const size = value / 1024 ** index;
+    return `${size >= 100 || index === 0 ? Math.round(size) : size.toFixed(1)} ${units[index]}`;
+  }
+
+  function fmtDuration(seconds) {
+    const total = Math.max(0, Math.round(Number(seconds) || 0));
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    if (days > 0) return `${days} d ${hours} h`;
+    if (hours > 0) return `${hours} h ${minutes} min`;
+    return `${minutes} min`;
+  }
+
+  function fmtDate(ms) {
+    if (!ms) return '—';
+    const date = new Date(Number(ms));
+    if (Number.isNaN(date.getTime())) return '—';
+    const now = new Date();
+    if (date.toDateString() === now.toDateString()) {
+      return date.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+    return date.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' });
+  }
+
+  function clampPercent(value) {
+    return Math.max(0, Math.min(100, Number(value) || 0));
+  }
+
+  function toast(message, kind = 'ok') {
+    const node = $('#toast');
+    node.textContent = message;
+    node.classList.toggle('error', kind === 'error');
+    node.classList.add('show');
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => node.classList.remove('show'), 3600);
+  }
+
+  function setStatus(online, label) {
+    const pill = $('#statusPill');
+    pill.classList.toggle('offline', !online);
+    const text = pill.querySelector('span');
+    if (text) text.textContent = label ?? (online ? 'En línea' : 'Sin conexión');
+  }
+
+  async function api(pathname, options = {}) {
+    let response;
+    try {
+      response = await fetch(pathname, {
+        method: options.method ?? 'GET',
+        headers: {
+          ...(options.body ? { 'content-type': 'application/json' } : {}),
+          'x-api-key': state.key,
+        },
+        body: options.body ? JSON.stringify(options.body) : undefined,
+      });
+    } catch {
+      setStatus(false, 'Servidor caído');
+      throw new Error('No pude conectar con el servidor de la IA.');
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      setStatus(false, 'Clave no válida');
+      showGate('La clave no es válida. Revisa la que usa el chat.');
+      const error = new Error('Clave no válida.');
+      error.status = 401;
+      throw error;
+    }
+    if (!response.ok) {
+      const error = new Error(data.error?.message || `Error ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    setStatus(true, 'En línea');
+    return data;
+  }
+
+  /* ------------------------------ Reloj ------------------------------ */
+
+  function startClock() {
+    const tick = () => {
+      const now = new Date();
+      $('#clockTime').textContent = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      $('#clockDate').textContent = now.toLocaleDateString('es-ES', { weekday: 'long', day: '2-digit', month: 'long' });
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  /* --------------------------- Autenticación ------------------------- */
+
+  function showGate(message = '') {
+    const gate = $('#gate');
+    gate.hidden = false;
+    $('#gateError').textContent = message;
+    setTimeout(() => $('#gateKey').focus(), 60);
+  }
+
+  function hideGate() {
+    $('#gate').hidden = true;
+    $('#gateError').textContent = '';
+  }
+
+  async function submitGate() {
+    const key = $('#gateKey').value.trim();
+    if (!key) {
+      $('#gateError').textContent = 'Escribe la clave local.';
+      return;
+    }
+    const button = $('#gateBtn');
+    button.disabled = true;
+    button.textContent = 'Comprobando…';
+    try {
+      const response = await fetch('/v1/models', { headers: { 'x-api-key': key } });
+      if (!response.ok) throw new Error('Esa clave no funciona.');
+      storage.set('mi-api-key', key);
+      state.key = key;
+      hideGate();
+      await boot();
+    } catch (error) {
+      $('#gateError').textContent = error.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Entrar';
+    }
+  }
+
+  /* ------------------------------ Arranque --------------------------- */
+
+  async function boot() {
+    clearInterval(state.timers.perf);
+    clearInterval(state.timers.proc);
+    setStatus(false, 'Conectando…');
+    try {
+      await loadOverview();
+    } catch (error) {
+      if (error.status !== 401) toast(error.message, 'error');
+      return;
+    }
+    startPolling();
+    refreshPerformance().catch(() => {});
+    refreshTopProcesses().catch(() => {});
+    loadNetwork().catch(() => {});
+    const initial = location.hash.replace('#', '');
+    if (VIEWS[initial] && initial !== 'home') switchView(initial);
+  }
+
+  function startPolling() {
+    state.timers.perf = setInterval(() => {
+      if (document.hidden) return;
+      if (state.view === 'home' || state.view === 'performance') refreshPerformance().catch(() => {});
+    }, 2000);
+
+    state.timers.proc = setInterval(() => {
+      if (document.hidden) return;
+      if (state.view === 'processes') {
+        refreshProcesses().catch(() => {});
+      } else if (state.view === 'home') {
+        state.procTick = (state.procTick ?? 0) + 1;
+        if (state.procTick % 3 === 0) refreshTopProcesses().catch(() => {});
+      }
+    }, 3000);
+  }
+
+  /* ------------------------------- Vistas ---------------------------- */
+
+  function switchView(name) {
+    if (!VIEWS[name]) return;
+    state.view = name;
+    $$('.view').forEach((view) => view.classList.toggle('active', view.dataset.view === name));
+    $$('.nav-item').forEach((item) => item.classList.toggle('active', item.dataset.view === name));
+    $('#viewTitle').textContent = VIEWS[name].title;
+    $('#viewSub').textContent = VIEWS[name].sub;
+    history.replaceState(null, '', `#${name}`);
+
+    if (name === 'home') {
+      requestAnimationFrame(drawCharts);
+      refreshTopProcesses().catch(() => {});
+    }
+    if (name === 'performance') {
+      refreshPerformance().catch(() => {});
+      refreshPerfProcesses().catch(() => {});
+      requestAnimationFrame(drawCharts);
+    }
+    if (name === 'processes') refreshProcesses().catch(() => {});
+    if (name === 'components') loadComponents().catch(() => {});
+    if (name === 'network') loadNetwork().catch(() => {});
+    if (name === 'screen') loadScreenshot().catch(() => {});
+    if (name === 'files' && !state.files.data) {
+      const start = state.overview?.locations?.[0]?.path;
+      loadFiles(start).catch((error) => toast(error.message, 'error'));
+    }
+    if (name === 'assistant') setTimeout(() => $('#assistantPrompt')?.focus(), 120);
+  }
+
+  function openChat(prompt = '') {
+    const url = new URL('/', location.origin);
+    const clean = String(prompt ?? '').trim();
+    if (clean) url.searchParams.set('prompt', clean);
+    location.href = `${url.pathname}${url.search}`;
+  }
+
+  /* ------------------------------ Resumen ---------------------------- */
+
+  async function loadOverview() {
+    const data = await api('/pc/overview');
+    state.overview = data;
+    renderOverview(data);
+  }
+
+  function renderOverview(data) {
+    const firstName = String(data.user || '').split(/[._\s-]/)[0];
+    $('#heroSummary').textContent =
+      `${data.os.caption || 'Windows'} · ${data.cpu.model.trim()} · ${fmtBytes(data.memory.total)} de RAM · ${data.host}`;
+    if (firstName) {
+      const title = $('.hero h2');
+      if (title) title.innerHTML = `Hola, ${esc(firstName)}.<br /><em>Este es tu PC.</em>`;
+    }
+
+    $('#cpuThreads').textContent = `${data.cpu.cores} núcleos · ${data.cpu.threads} hilos`;
+    $('#cpuCores').innerHTML = `${data.cpu.cores} <small>núcleos</small>`;
+    $('#cpuModel').textContent = data.cpu.model.trim();
+    updateRing($('#cpuRing'), $('#cpuPct'), data.cpu.percent);
+
+    renderMemory(data.memory);
+    renderDiskStat(data.volumes);
+    renderVolumes(data.volumes);
+    renderHomeProcesses([]);
+  }
+
+  function updateRing(ring, label, percent) {
+    if (!ring) return;
+    const value = clampPercent(percent);
+    ring.style.setProperty('--p', value.toFixed(1));
+    if (label) label.textContent = `${Math.round(value)}%`;
+  }
+
+  function renderMemory(memory) {
+    $('#ramPct').textContent = `${Math.round(memory.percent)}%`;
+    $('#ramValue').innerHTML = `${fmtBytes(memory.used)} <small>en uso</small>`;
+    $('#ramSub').textContent = `de ${fmtBytes(memory.total)} · ${fmtBytes(memory.free)} libres`;
+    $('#ramBar').style.width = `${clampPercent(memory.percent)}%`;
+    $('#ramBar').parentElement.classList.toggle('danger', memory.percent > 88);
+  }
+
+  function renderDiskStat(volumes) {
+    const volume = (volumes ?? []).find((item) => item.id?.startsWith('C:')) ?? (volumes ?? [])[0];
+    if (!volume) {
+      $('#diskName').textContent = '—';
+      $('#diskValue').textContent = '—';
+      $('#diskSub').textContent = 'Sin unidades';
+      return;
+    }
+    const used = Math.max(0, volume.total - volume.free);
+    const percent = volume.total > 0 ? (used / volume.total) * 100 : 0;
+    $('#diskName').textContent = `${volume.id}${volume.label ? ` · ${volume.label}` : ''}`;
+    $('#diskValue').innerHTML = `${fmtBytes(volume.free)} <small>libres</small>`;
+    $('#diskSub').textContent = `de ${fmtBytes(volume.total)} · ${Math.round(percent)}% usado`;
+    $('#diskBar').style.width = `${clampPercent(percent)}%`;
+    $('#diskBar').parentElement.classList.toggle('danger', percent > 92);
+  }
+
+  function renderVolumes(volumes) {
+    const container = $('#homeVolumes');
+    if (!volumes?.length) {
+      container.innerHTML = '<div class="dim">No encontré unidades.</div>';
+      return;
+    }
+    container.innerHTML = volumes.map((volume) => {
+      const used = Math.max(0, volume.total - volume.free);
+      const percent = volume.total > 0 ? (used / volume.total) * 100 : 0;
+      return `
+        <div class="storage-row">
+          <div class="storage-line"><b>${esc(volume.id)} ${esc(volume.label || '')}</b><span>${fmtBytes(volume.free)} libres de ${fmtBytes(volume.total)}</span></div>
+          <div class="bar ${percent > 92 ? 'danger' : ''}"><i style="width:${clampPercent(percent)}%"></i></div>
+        </div>`;
+    }).join('');
+  }
+
+  /* ----------------------------- Confirmar --------------------------- */
+
+  function askConfirm({ title, text, confirmLabel = 'Continuar', danger = false }) {
+    const dialog = $('#confirmDialog');
+    $('#confirmTitle').textContent = title;
+    $('#confirmText').textContent = text;
+    const yes = $('#confirmYes');
+    yes.textContent = confirmLabel;
+    yes.classList.toggle('danger', danger);
+    $('#confirmYes').onclick = () => dialog.close('yes');
+    $('#confirmNo').onclick = () => dialog.close('no');
+    dialog.returnValue = '';
+    dialog.showModal();
+    return new Promise((resolve) => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
+    });
+  }
+
+  async function lockPc() {
+    const ok = await askConfirm({
+      title: 'Bloquear el equipo',
+      text: 'Se bloqueará Windows y tendrás que volver a entrar. ¿Continuar?',
+      confirmLabel: 'Bloquear',
+    });
+    if (!ok) return;
+    try {
+      await api('/pc/lock', { method: 'POST', body: {} });
+      toast('Equipo bloqueado');
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  }
+
+  /* ---------------------------- Rendimiento -------------------------- */
+
+  async function refreshPerformance() {
+    const perf = await api('/pc/performance');
+    state.perf = perf;
+    state.history.push({ cpu: perf.cpu.percent, ram: perf.memory.percent, time: perf.time });
+    if (state.history.length > 120) state.history.splice(0, state.history.length - 120);
+    renderPerformance(perf);
+    drawCharts();
+  }
+
+  function renderPerformance(perf) {
+    updateRing($('#cpuRing'), $('#cpuPct'), perf.cpu.percent);
+    updateRing($('#perfCpuRing'), $('#perfCpuPct'), perf.cpu.percent);
+    $('#chartCpu').textContent = `${Math.round(perf.cpu.percent)}%`;
+
+    $('#perfCpuThreads').textContent = `${perf.cpu.threads} hilos`;
+    $('#perfCpuValue').innerHTML = `${Math.round(perf.cpu.percent)}% <small>ahora</small>`;
+    $('#perfCpuModel').textContent = perf.cpu.model.trim();
+    $('#cpuThreads').textContent = `${state.overview?.cpu?.cores ?? perf.cpu.threads} núcleos · ${perf.cpu.threads} hilos`;
+
+    renderMemory(perf.memory);
+    $('#perfRamPct').textContent = `${Math.round(perf.memory.percent)}%`;
+    $('#perfRamValue').innerHTML = `${fmtBytes(perf.memory.used)} <small>en uso</small>`;
+    $('#perfRamSub').textContent = `de ${fmtBytes(perf.memory.total)} · ${fmtBytes(perf.memory.free)} libres`;
+    $('#perfRamBar').style.width = `${clampPercent(perf.memory.percent)}%`;
+
+    $('#uptimeValue').textContent = fmtDuration(perf.uptimeSeconds);
+    $('#uptimeSub').textContent = `desde el ${new Date(Date.now() - perf.uptimeSeconds * 1000).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}`;
+    $('#perfUpdated').textContent = `actualizado ${new Date(perf.time).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+
+    renderCoreBars(perf.cpu.perCore);
+  }
+
+  function renderCoreBars(cores) {
+    const container = $('#coreBars');
+    if (!cores?.length) {
+      container.innerHTML = '<div class="dim">Sin datos de núcleos.</div>';
+      return;
+    }
+    container.innerHTML = cores.map((value, index) => `
+      <div class="storage-row">
+        <div class="storage-line"><b>Núcleo ${index + 1}</b><span>${value.toFixed(0)}%</span></div>
+        <div class="bar"><i style="width:${clampPercent(value)}%"></i></div>
+      </div>`).join('');
+  }
+
+  /* ------------------------------ Gráficos --------------------------- */
+
+  function drawCharts() {
+    const entries = state.history;
+    if (state.view === 'home') drawSeries($('#homeChart'), entries);
+    if (state.view === 'performance') drawSeries($('#perfChart'), entries);
+  }
+
+  function drawSeries(canvas, entries) {
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const width = rect.width;
+    const height = rect.height;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const left = 6;
+    const right = width - 6;
+    const top = 12;
+    const bottom = height - 22;
+
+    ctx.strokeStyle = '#1b1b1b';
+    ctx.lineWidth = 1;
+    ctx.font = '10px "Segoe UI", sans-serif';
+    ctx.fillStyle = '#4d4d4d';
+    for (let i = 0; i <= 4; i += 1) {
+      const y = top + ((bottom - top) * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(left, y);
+      ctx.lineTo(right, y);
+      ctx.stroke();
+      if (i < 4) ctx.fillText(`${100 - i * 25}%`, left + 3, y - 3);
+    }
+    ctx.fillText('hace 3 min', left, height - 5);
+    ctx.textAlign = 'right';
+    ctx.fillText('ahora', right, height - 5);
+    ctx.textAlign = 'left';
+
+    if (!entries.length) return;
+    const points = entries.slice(-90);
+
+    const plot = (key, color, lineWidth, fill) => {
+      const coords = points.map((point, index) => ({
+        x: left + ((right - left) * index) / Math.max(1, points.length - 1),
+        y: top + (bottom - top) * (1 - clampPercent(point[key]) / 100),
+      }));
+
+      if (coords.length > 1 && fill) {
+        const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+        gradient.addColorStop(0, 'rgba(255,255,255,.16)');
+        gradient.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.beginPath();
+        ctx.moveTo(coords[0].x, bottom);
+        for (const point of coords) ctx.lineTo(point.x, point.y);
+        ctx.lineTo(coords[coords.length - 1].x, bottom);
+        ctx.closePath();
+        ctx.fillStyle = gradient;
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      coords.forEach((point, index) => {
+        if (index === 0) ctx.moveTo(point.x, point.y);
+        else ctx.lineTo(point.x, point.y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      const last = coords[coords.length - 1];
+      if (last) {
+        ctx.beginPath();
+        ctx.arc(last.x, last.y, lineWidth + 1.2, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+    };
+
+    plot('ram', '#666666', 1.3, false);
+    plot('cpu', '#ffffff', 1.9, true);
+  }
+
+  /* ------------------------------ Procesos --------------------------- */
+
+  async function refreshTopProcesses() {
+    const data = await api('/pc/processes?sort=cpu&limit=6');
+    renderHomeProcesses(data.processes ?? []);
+    if (data.total) $('#procCountValue').textContent = data.total;
+  }
+
+  function renderHomeProcesses(list) {
+    const body = $('#homeProcBody');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="3" class="dim">Midiendo actividad…</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map((process) => `
+      <tr>
+        <td><div class="name"><span class="dot" style="background:${process.percent > 15 ? '#fff' : '#6a6a6a'}"></span><b title="${esc(process.name)}">${esc(process.name)}</b></div></td>
+        <td class="num">${process.percent.toFixed(1)}%</td>
+        <td class="num">${fmtBytes(process.memory)}</td>
+      </tr>`).join('');
+  }
+
+  async function refreshPerfProcesses() {
+    const data = await api('/pc/processes?sort=cpu&limit=8');
+    const body = $('#perfProcBody');
+    const list = data.processes ?? [];
+    body.innerHTML = list.length
+      ? list.map((process) => `
+        <tr>
+          <td><div class="name"><span class="dot"></span><b title="${esc(process.name)}">${esc(process.name)}</b></div></td>
+          <td class="num">${process.percent.toFixed(1)}%</td>
+          <td class="num">${fmtBytes(process.memory)}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="3" class="dim">Sin datos.</td></tr>';
+    if (data.total) $('#procCountValue').textContent = data.total;
+  }
+
+  async function refreshProcesses() {
+    const data = await api(`/pc/processes?sort=${state.procSort}&limit=80`);
+    state.procList = data.processes ?? [];
+    $('#procTotal').textContent = `${data.total ?? state.procList.length} procesos`;
+    if (data.total) $('#procCountValue').textContent = data.total;
+    renderProcesses();
+  }
+
+  function renderProcesses() {
+    const body = $('#procBody');
+    const filter = state.procFilter.trim().toLowerCase();
+    const list = filter
+      ? state.procList.filter((process) => process.name.toLowerCase().includes(filter) || String(process.pid).includes(filter))
+      : state.procList;
+
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="5" class="dim">Ningún proceso coincide.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = list.map((process) => `
+      <tr>
+        <td>
+          <div class="name">
+            <span class="dot" style="background:${process.percent > 15 ? '#fff' : '#6a6a6a'}"></span>
+            <div style="min-width:0">
+              <b title="${esc(process.name)}">${esc(process.name)}</b>
+              ${process.path ? `<div class="path-cell" title="${esc(process.path)}">${esc(process.path)}</div>` : ''}
+            </div>
+          </div>
+        </td>
+        <td class="num">${process.pid}</td>
+        <td class="num"><span class="mini-bar"><i style="width:${clampPercent(process.percent)}%"></i></span> ${process.percent.toFixed(1)}%</td>
+        <td class="num">${fmtBytes(process.memory)}</td>
+        <td class="num"><button class="kill-btn" type="button" data-kill="${process.pid}" data-name="${esc(process.name)}" title="Cerrar proceso" aria-label="Cerrar ${esc(process.name)}">×</button></td>
+      </tr>`).join('');
+  }
+
+  async function killProcess(pid, name) {
+    const ok = await askConfirm({
+      title: 'Cerrar proceso',
+      text: `¿Seguro que quieres cerrar «${name}» (PID ${pid})? Si tiene datos sin guardar, se perderán.`,
+      confirmLabel: 'Cerrar proceso',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api('/pc/kill', { method: 'POST', body: { pid: Number(pid) } });
+      toast(`Proceso «${name}» cerrado`);
+      refreshProcesses().catch(() => {});
+      refreshTopProcesses().catch(() => {});
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  }
+
+  /* ------------------------------ Archivos --------------------------- */
+
+  const FOLDER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const FILE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>';
+
+  async function loadFiles(dir, options = {}) {
+    const target = dir || state.overview?.locations?.[0]?.path || 'C:\\';
+    try {
+      const data = await api(`/pc/files?dir=${encodeURIComponent(target)}`);
+      if (options.remember !== false && state.files.data?.path) {
+        state.files.previous = state.files.data.path;
+      }
+      state.files.data = data;
+      state.files.filter = '';
+      state.files.selected = null;
+      $('#fileSearch').value = '';
+      $('#filePath').value = data.path;
+      renderQuickRow(data.roots);
+      renderFiles();
+      resetPreview();
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  }
+
+  function renderQuickRow(roots) {
+    const current = (state.files.data?.path ?? '').toLowerCase();
+    const list = (roots ?? []).slice(0, 18);
+    $('#quickRow').innerHTML = list.map((root) => {
+      const active = root.path.toLowerCase() === current;
+      return `<button class="chip ${active ? 'on' : ''}" type="button" data-root="${esc(root.path)}">${esc(root.label)}</button>`;
+    }).join('');
+  }
+
+  function renderFiles() {
+    const data = state.files.data;
+    if (!data) return;
+    const filter = state.files.filter.trim().toLowerCase();
+    const entries = filter
+      ? data.entries.filter((entry) => entry.name.toLowerCase().includes(filter))
+      : data.entries;
+    state.files.visible = entries;
+
+    $('#fileCount').textContent = `${entries.length} elemento${entries.length === 1 ? '' : 's'}${data.truncated ? ' (vista parcial)' : ''}`;
+    $('#fileBadge').textContent = data.truncated ? 'vista parcial' : 'solo lectura';
+
+    if (!entries.length) {
+      $('#fileList').innerHTML = `<div class="empty">${filter ? 'Nada coincide con la búsqueda.' : 'Esta carpeta está vacía.'}</div>`;
+      return;
+    }
+
+    $('#fileList').innerHTML = entries.map((entry, index) => `
+      <div class="file-row ${entry.dir ? 'is-dir' : ''} ${entry.hidden ? 'hidden-entry' : ''}" data-index="${index}" title="${esc(entry.path)}">
+        <span class="ficon">${entry.dir ? FOLDER_ICON : FILE_ICON}</span>
+        <span class="fname">${esc(entry.name)}</span>
+        <span class="fsize">${entry.dir ? 'Carpeta' : fmtBytes(entry.size)}</span>
+        <span class="fdate">${fmtDate(entry.modified)}</span>
+      </div>`).join('');
+  }
+
+  function resetPreview() {
+    state.files.selected = null;
+    $('#previewName').textContent = 'Vista previa';
+    $('#previewMeta').textContent = 'Selecciona un archivo a la izquierda.';
+    $('#previewBody').innerHTML = '<div class="preview-placeholder">Aquí verás texto, imágenes, audio o vídeo sin abrir nada.</div>';
+    $('#previewActions').hidden = true;
+  }
+
+  function selectEntry(entry, row) {
+    state.files.selected = entry;
+    $$('.file-row', $('#fileList')).forEach((item) => item.classList.toggle('selected', item === row));
+    previewEntry(entry);
+  }
+
+  async function previewEntry(entry) {
+    $('#previewName').textContent = entry.name;
+    $('#previewMeta').textContent = entry.dir
+      ? 'Carpeta · doble clic para entrar'
+      : `${fmtBytes(entry.size)} · ${fmtDate(entry.modified)} · ${entry.extension || 'archivo'}`;
+    $('#previewActions').hidden = false;
+
+    const body = $('#previewBody');
+    if (entry.dir) {
+      body.innerHTML = `<div class="preview-placeholder"><div><div style="font-size:28px;margin-bottom:10px">▸</div>Es una carpeta.<br />Doble clic para abrirla o usa «Abrir».</div></div>`;
+      return;
+    }
+
+    body.innerHTML = '<div class="preview-placeholder">Leyendo archivo…</div>';
+    try {
+      const data = await api(`/pc/preview?file=${encodeURIComponent(entry.path)}`);
+      if (state.files.selected?.path !== entry.path) return;
+      $('#previewMeta').textContent = `${fmtBytes(data.size)} · ${fmtDate(data.modified)} · ${data.extension || 'archivo'}`;
+
+      if (data.type === 'text') {
+        body.innerHTML = '<pre></pre>';
+        body.querySelector('pre').textContent = data.text;
+        return;
+      }
+      if (data.type === 'image') {
+        body.innerHTML = '';
+        const image = new Image();
+        image.alt = data.name;
+        image.src = data.dataUrl;
+        body.appendChild(image);
+        return;
+      }
+      if (data.type === 'media') {
+        body.innerHTML = '';
+        const media = document.createElement(data.mime.startsWith('video/') ? 'video' : 'audio');
+        media.controls = true;
+        media.src = data.dataUrl;
+        body.appendChild(media);
+        return;
+      }
+      body.innerHTML = `<div class="preview-placeholder">${esc(data.message || 'Vista previa no disponible.')}</div>`;
+    } catch (error) {
+      body.innerHTML = `<div class="preview-placeholder">${esc(error.message)}</div>`;
+    }
+  }
+
+  async function openEntry(entry) {
+    if (!entry) return;
+    if (entry.dir) {
+      await loadFiles(entry.path);
+      return;
+    }
+    try {
+      await api('/pc/open', { method: 'POST', body: { path: entry.path } });
+      toast('Abriendo con su programa…');
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  }
+
+  async function revealEntry(entry) {
+    if (!entry) return;
+    try {
+      await api('/pc/open', { method: 'POST', body: { path: entry.path, reveal: true } });
+      toast('Mostrando en Explorer');
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  }
+
+  async function copyPath(entry) {
+    if (!entry) return;
+    try {
+      await navigator.clipboard.writeText(entry.path);
+      toast('Ruta copiada');
+    } catch {
+      toast('No pude copiar la ruta', 'error');
+    }
+  }
+
+  /* ---------------------------- Componentes -------------------------- */
+
+  function specRow(label, value) {
+    return `<div class="spec-row"><span>${esc(label)}</span><b>${esc(value || '—')}</b></div>`;
+  }
+
+  async function loadComponents() {
+    const data = await api('/pc/components');
+    renderComponents(data.components);
+  }
+
+  function renderComponents(specs) {
+    if (!specs) {
+      $('#componentsGrid').innerHTML = '<article class="card"><div class="dim">No pude leer los componentes.</div></article>';
+      return;
+    }
+    const cards = [];
+
+    cards.push(`
+      <article class="card">
+        <div class="card-head"><div><h3>Sistema</h3><p>Windows y equipo</p></div><span class="tag">${esc(specs.os?.arch || '')}</span></div>
+        <div class="spec-list">
+          ${specRow('Edición', specs.os?.caption)}
+          ${specRow('Versión', `${specs.os?.version || ''} · build ${specs.os?.build || ''}`)}
+          ${specRow('Equipo', specs.computer?.name)}
+          ${specRow('Fabricante', [specs.computer?.manufacturer, specs.computer?.model].filter(Boolean).join(' · '))}
+          ${specRow('Usuario', specs.computer?.user)}
+          ${specRow('Grupo', specs.computer?.domain)}
+        </div>
+      </article>`);
+
+    cards.push(`
+      <article class="card">
+        <div class="card-head"><div><h3>Procesador</h3><p>CPU instalada</p></div><span class="tag">${specs.cpu?.cores || '—'} núcleos</span></div>
+        <div class="spec-list">
+          ${specRow('Modelo', specs.cpu?.name)}
+          ${specRow('Núcleos', specs.cpu?.cores)}
+          ${specRow('Hilos', specs.cpu?.threads)}
+          ${specRow('Frecuencia', specs.cpu?.maxClock ? `${(specs.cpu.maxClock / 1000).toFixed(2)} GHz` : '—')}
+          ${specRow('Zócalo', specs.cpu?.socket)}
+        </div>
+      </article>`);
+
+    const modules = specs.ramModules ?? [];
+    const ramTotal = modules.reduce((sum, module) => sum + (module.capacity || 0), 0);
+    cards.push(`
+      <article class="card">
+        <div class="card-head"><div><h3>Memoria RAM</h3><p>${modules.length} módulo${modules.length === 1 ? '' : 's'}</p></div><span class="tag">${fmtBytes(ramTotal)}</span></div>
+        <div class="spec-list">
+          ${modules.length ? modules.map((module, index) => specRow(module.slot || `Módulo ${index + 1}`, `${fmtBytes(module.capacity)}${module.speed ? ` · ${module.speed} MHz` : ''}${module.manufacturer ? ` · ${module.manufacturer}` : ''}`)).join('') : specRow('RAM', fmtBytes(specs.computer?.ram))}
+        </div>
+      </article>`);
+
+    (specs.gpus ?? []).forEach((gpu, index) => {
+      cards.push(`
+        <article class="card gpu-card">
+          <div class="card-head"><div><h3>Gráfica${(specs.gpus ?? []).length > 1 ? ` ${index + 1}` : ''}</h3><p>GPU y controlador</p></div><span class="tag">${gpu.memory ? fmtBytes(gpu.memory) : 'GPU'}</span></div>
+          <div class="spec-list">
+            ${specRow('Modelo', gpu.name)}
+            ${specRow('Memoria', gpu.memory ? fmtBytes(gpu.memory) : 'Compartida / desconocida')}
+            ${specRow('Controlador', gpu.driver)}
+          </div>
+        </article>`);
+    });
+
+    cards.push(`
+      <article class="card">
+        <div class="card-head"><div><h3>Almacenamiento físico</h3><p>Discos detectados</p></div><span class="tag">${(specs.disks ?? []).length}</span></div>
+        <div class="spec-list">
+          ${(specs.disks ?? []).length ? specs.disks.map((disk) => specRow(disk.model, `${fmtBytes(disk.size)} · ${disk.interface || disk.media || 'disco'}`)).join('') : specRow('Discos', 'No detectados')}
+        </div>
+      </article>`);
+
+    cards.push(`
+      <article class="card">
+        <div class="card-head"><div><h3>Volúmenes</h3><p>Espacio por unidad</p></div></div>
+        <div>
+          ${(specs.volumes ?? []).map((volume) => {
+            const used = Math.max(0, volume.total - volume.free);
+            const percent = volume.total > 0 ? (used / volume.total) * 100 : 0;
+            return `
+              <div class="storage-row">
+                <div class="storage-line"><b>${esc(volume.id)} ${esc(volume.label || '')}</b><span>${fmtBytes(volume.free)} libres</span></div>
+                <div class="bar ${percent > 92 ? 'danger' : ''}"><i style="width:${clampPercent(percent)}%"></i></div>
+              </div>`;
+          }).join('') || '<div class="dim">Sin volúmenes.</div>'}
+        </div>
+      </article>`);
+
+    cards.push(`
+      <article class="card">
+        <div class="card-head"><div><h3>Placa y BIOS</h3><p>Firmware del equipo</p></div></div>
+        <div class="spec-list">
+          ${specRow('Placa', [specs.board?.manufacturer, specs.board?.product].filter(Boolean).join(' · '))}
+          ${specRow('BIOS', `${specs.bios?.vendor || ''} ${specs.bios?.version || ''}`.trim())}
+          ${specRow('Fecha BIOS', specs.bios?.date)}
+        </div>
+      </article>`);
+
+    cards.push(`
+      <article class="card">
+        <div class="card-head"><div><h3>Pantallas y batería</h3><p>Salida de vídeo y energía</p></div></div>
+        <div class="spec-list">
+          ${(specs.monitors ?? []).length ? specs.monitors.map((monitor) => specRow(monitor.name, `${monitor.width || '—'} × ${monitor.height || '—'}`)).join('') : specRow('Pantallas', 'No detectadas')}
+          ${specs.battery ? specRow('Batería', `${specs.battery.EstimatedChargeRemaining ?? '—'}% · ${Number(specs.battery.BatteryStatus) === 2 ? 'conectada' : 'descargando'}`) : specRow('Batería', 'Sin batería (equipo de sobremesa)')}
+        </div>
+      </article>`);
+
+    $('#componentsGrid').innerHTML = cards.join('');
+  }
+
+  /* -------------------------------- Red ------------------------------ */
+
+  async function loadNetwork() {
+    const data = await api('/pc/network');
+    state.network = data;
+    renderNetwork(data);
+    updateHomeNetwork(data);
+  }
+
+  function updateHomeNetwork(data) {
+    const adapter = (data.adapters ?? [])[0];
+    if (!adapter) {
+      $('#netValue').textContent = 'Sin red';
+      $('#netSub').textContent = 'No hay adaptadores activos';
+      $('#netExtra').textContent = '—';
+      $('#netType').textContent = '—';
+      return;
+    }
+    $('#netValue').textContent = adapter.ips?.[0] || 'Sin IP';
+    $('#netSub').textContent = adapter.name;
+    $('#netExtra').textContent = `${adapter.mac || 'sin MAC'} · ${adapter.gateways?.[0] || 'sin puerta de enlace'}`;
+    const profile = (data.profiles ?? [])[0];
+    $('#netType').textContent = profile?.name ? profile.name : (adapter.dhcp ? 'DHCP' : 'IP fija');
+  }
+
+  function renderNetwork(data) {
+    const cards = [];
+    const profiles = data.profiles ?? [];
+    if (profiles.length) {
+      cards.push(`
+        <article class="card" style="grid-column:1/-1">
+          <div class="card-head"><div><h3>Conexiones</h3><p>Redes reconocidas por Windows</p></div><span class="pill">${profiles.length} activa${profiles.length === 1 ? '' : 's'}</span></div>
+          <div class="chips">
+            ${profiles.map((profile) => `<span class="chip" style="cursor:default">${esc(profile.name)} · ${esc(profile.interface)}</span>`).join('')}
+          </div>
+        </article>`);
+    }
+
+    const adapters = data.adapters ?? [];
+    if (!adapters.length) {
+      cards.push('<article class="card"><div class="dim">No hay adaptadores de red activos.</div></article>');
+    }
+    for (const adapter of adapters) {
+      cards.push(`
+        <article class="card adapter">
+          <div class="adapter-top">
+            <div><p class="eyebrow">Adaptador</p><h4>${esc(adapter.name)}</h4></div>
+            <span class="pill">${adapter.dhcp ? 'DHCP' : 'IP fija'}</span>
+          </div>
+          <div class="ip-big">${esc(adapter.ips?.[0] || 'Sin IP')}</div>
+          <div class="net-row"><span>Dirección MAC</span><b>${esc(adapter.mac || '—')}</b></div>
+          <div class="net-row"><span>Puerta de enlace</span><b>${esc(adapter.gateways?.join(', ') || '—')}</b></div>
+          <div class="net-row"><span>DNS</span><b>${esc(adapter.dns?.join(', ') || '—')}</b></div>
+          <div class="net-row"><span>Otras IP</span><b>${esc(adapter.ips?.slice(1).join(', ') || '—')}</b></div>
+        </article>`);
+    }
+    $('#networkGrid').innerHTML = cards.join('');
+  }
+
+  /* ------------------------------ Pantalla --------------------------- */
+
+  async function loadScreenshot() {
+    const frame = $('#screenFrame');
+    frame.innerHTML = '<div class="screen-loading">Capturando la pantalla…</div>';
+    try {
+      const data = await api('/pc/screenshot');
+      if (!data.image) throw new Error('La captura llegó vacía.');
+      frame.innerHTML = '';
+      const image = new Image();
+      image.alt = 'Captura actual de la pantalla';
+      image.src = data.image;
+      frame.appendChild(image);
+      $('#screenMeta').textContent = String(data.output ?? '').split('\n')[0] || 'Captura actual';
+    } catch (error) {
+      frame.innerHTML = `<div class="screen-loading">${esc(error.message)}</div>`;
+      toast(error.message, 'error');
+    }
+  }
+
+  /* ------------------------------- Eventos --------------------------- */
+
+  function bindEvents() {
+    document.addEventListener('click', (event) => {
+      const nav = event.target.closest('.nav-item[data-view]');
+      if (nav) {
+        switchView(nav.dataset.view);
+        return;
+      }
+      const go = event.target.closest('[data-go]');
+      if (go) {
+        switchView(go.dataset.go);
+        return;
+      }
+      const promptButton = event.target.closest('[data-prompt]');
+      if (promptButton) {
+        openChat(promptButton.dataset.prompt);
+        return;
+      }
+      const root = event.target.closest('[data-root]');
+      if (root) {
+        loadFiles(root.dataset.root).catch((error) => toast(error.message, 'error'));
+        return;
+      }
+      const kill = event.target.closest('[data-kill]');
+      if (kill) {
+        killProcess(kill.dataset.kill, kill.dataset.name);
+      }
+    });
+
+    $('#refreshHome').addEventListener('click', async () => {
+      try {
+        await loadOverview();
+        await Promise.all([refreshPerformance(), refreshTopProcesses(), loadNetwork()]);
+        toast('Datos actualizados');
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+
+    $('#lockBtn').addEventListener('click', lockPc);
+    $('#gateBtn').addEventListener('click', submitGate);
+    $('#gateKey').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') submitGate();
+    });
+
+    const quickAsk = () => {
+      const value = $('#quickAsk').value.trim();
+      openChat(value);
+    };
+    $('#quickAskBtn').addEventListener('click', quickAsk);
+    $('#quickAsk').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') quickAsk();
+    });
+
+    $('#assistantGo').addEventListener('click', () => openChat($('#assistantPrompt').value));
+    $('#assistantPrompt').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        openChat($('#assistantPrompt').value);
+      }
+    });
+
+    $('#fileBack').addEventListener('click', async () => {
+      const previous = state.files.previous;
+      const parent = state.files.data?.parent;
+      if (previous && previous !== state.files.data?.path) {
+        await loadFiles(previous, { remember: false });
+      } else if (parent) {
+        await loadFiles(parent);
+      }
+    });
+    $('#fileUp').addEventListener('click', () => {
+      const parent = state.files.data?.parent;
+      if (parent) loadFiles(parent).catch((error) => toast(error.message, 'error'));
+    });
+    $('#fileRefresh').addEventListener('click', () => {
+      if (state.files.data) loadFiles(state.files.data.path, { remember: false }).catch((error) => toast(error.message, 'error'));
+    });
+    $('#filePath').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        loadFiles($('#filePath').value.trim()).catch((error) => toast(error.message, 'error'));
+      }
+      if (event.key === 'Escape' && state.files.data) $('#filePath').value = state.files.data.path;
+    });
+    $('#fileSearch').addEventListener('input', (event) => {
+      state.files.filter = event.target.value;
+      renderFiles();
+    });
+
+    $('#fileList').addEventListener('click', (event) => {
+      const row = event.target.closest('.file-row');
+      if (!row) return;
+      const entry = state.files.visible?.[Number(row.dataset.index)];
+      if (entry) selectEntry(entry, row);
+    });
+    $('#fileList').addEventListener('dblclick', (event) => {
+      const row = event.target.closest('.file-row');
+      if (!row) return;
+      const entry = state.files.visible?.[Number(row.dataset.index)];
+      if (entry) openEntry(entry);
+    });
+
+    $('#previewOpen').addEventListener('click', () => openEntry(state.files.selected));
+    $('#previewReveal').addEventListener('click', () => revealEntry(state.files.selected));
+    $('#previewCopy').addEventListener('click', () => copyPath(state.files.selected));
+
+    $$('.sort-group button').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.procSort = button.dataset.sort;
+        $$('.sort-group button').forEach((item) => item.classList.toggle('on', item === button));
+        refreshProcesses().catch((error) => toast(error.message, 'error'));
+      });
+    });
+    $('#procSearch').addEventListener('input', (event) => {
+      state.procFilter = event.target.value;
+      renderProcesses();
+    });
+    $('#procRefresh').addEventListener('click', () => refreshProcesses().catch((error) => toast(error.message, 'error')));
+    $('#procBody').addEventListener('click', (event) => {
+      const kill = event.target.closest('[data-kill]');
+      if (kill) killProcess(kill.dataset.kill, kill.dataset.name);
+    });
+
+    $('#screenRefresh').addEventListener('click', loadScreenshot);
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(drawCharts, 150);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      if (state.view === 'performance' || state.view === 'home') refreshPerformance().catch(() => {});
+      if (state.view === 'processes') refreshProcesses().catch(() => {});
+    });
+
+    window.addEventListener('hashchange', () => {
+      const name = location.hash.replace('#', '');
+      if (VIEWS[name] && name !== state.view) switchView(name);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey) {
+        const index = Number(event.key);
+        if (index >= 1 && index <= 8) {
+          const names = ['home', 'performance', 'files', 'components', 'processes', 'network', 'screen', 'assistant'];
+          event.preventDefault();
+          switchView(names[index - 1]);
+        }
+      }
+    });
+  }
+
+  /* -------------------------------- Init ----------------------------- */
+
+  // El botón de descarga solo aparece si esta copia tiene el ZIP disponible.
+  fetch('/descargar', { method: 'HEAD' })
+    .then((response) => {
+      if (response.ok) return;
+      document.querySelectorAll('[data-download]').forEach((element) => { element.style.display = 'none'; });
+    })
+    .catch(() => {});
+
+  function init() {
+    startClock();
+    bindEvents();
+    if (!state.key) {
+      showGate();
+      return;
+    }
+    boot();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

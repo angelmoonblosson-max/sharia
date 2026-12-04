@@ -1,0 +1,18 @@
+# Secretos: nunca subir esto a ningún repositorio
+.env
+*.log
+node_modules/
+uploads/
+
+# Binarios grandes: se distribuyen en la Release, no en el repo
+bin/
+dist/
+*.zip
+*.exe
+
+# Generados en tiempo de ejecución
+.data/
+.agent/
+
+# Registros del servidor
+server-live.*

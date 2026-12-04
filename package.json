@@ -1,0 +1,25 @@
+{
+  "name": "sharia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Asistente de IA local para Windows: chat, control del PC, imágenes, vídeo, voz y música",
+  "homepage": "https://angelmoonblosson-max.github.io/sharia/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/angelmoonblosson-max/sharia.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "check": "node scripts/check-models.mjs",
+    "test": "node test.mjs",
+    "build:exe": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-exe.ps1",
+    "build:zip": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-package.ps1",
+    "install:app": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1"
+  }
+}

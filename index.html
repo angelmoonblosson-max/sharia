@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SharIA — Tu IA local para Windows</title>
+<meta name="description" content="SharIA es un asistente de IA para Windows con control del PC, imágenes, vídeo, voz y música. Se ejecuta en tu equipo. Descarga gratis." />
+<meta name="theme-color" content="#050505" />
+<meta property="og:title" content="SharIA — Tu IA local para Windows" />
+<meta property="og:description" content="Controla tu PC, crea imágenes y vídeo, habla con ella. Todo desde tu propio equipo." />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050505'/%3E%3Cpath d='M14 44 26 20M27 44 39 20M40 44 52 20' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #050505;
+    --panel: #0b0b0b;
+    --panel-2: #101010;
+    --text: #f5f5f5;
+    --muted: #a3a3a3;
+    --dim: #6f6f6f;
+    --line: rgba(255,255,255,.13);
+    --line-soft: rgba(255,255,255,.07);
+    --ok: #b8ff5c;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 79px, rgba(255,255,255,.022) 79px 80px),
+      radial-gradient(900px 500px at 70% -10%, rgba(255,255,255,.09), transparent 70%);
+    z-index: 0;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { width: min(1180px, calc(100% - 48px)); margin: 0 auto; position: relative; z-index: 1; }
+  .mono { font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace; }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(14px);
+    background: rgba(5,5,5,.72);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .nav { display: flex; align-items: center; justify-content: space-between; height: 70px; gap: 20px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 38px; height: 38px; display: grid; place-items: center;
+    border-radius: 11px; background: #fff; color: #000;
+    font-weight: 800; font-size: 15px; letter-spacing: -2px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 8px 30px rgba(255,255,255,.12);
+  }
+  .brand b { font-size: 16px; letter-spacing: -.02em; }
+  .brand span { display: block; color: var(--dim); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; }
+  .nav-links { display: flex; align-items: center; gap: 26px; color: var(--muted); font-size: 13px; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta {
+    border: 1px solid #fff; background: #fff; color: #000;
+    padding: 9px 15px; border-radius: 10px; font-size: 12px; font-weight: 650;
+    transition: transform .16s ease, background .16s ease;
+  }
+  .nav-cta:hover { background: #e6e6e6; transform: translateY(-1px); }
+
+  /* Hero */
+  .hero { padding: 86px 0 56px; display: grid; grid-template-columns: 1.02fr .98fr; gap: 56px; align-items: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    color: var(--muted); font-size: 10px; font-weight: 700;
+    letter-spacing: .22em; text-transform: uppercase; margin-bottom: 20px;
+  }
+  .eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 12px rgba(184,255,92,.8); }
+  h1 { margin: 0; font-size: clamp(44px, 6.2vw, 78px); line-height: .96; letter-spacing: -.055em; font-weight: 720; }
+  h1 em { font-style: normal; color: transparent; -webkit-text-stroke: 1.4px rgba(255,255,255,.65); }
+  .lede { color: var(--muted); font-size: 16px; line-height: 1.7; max-width: 540px; margin: 24px 0 30px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 13px 20px; border-radius: 12px; border: 1px solid var(--line);
+    background: #121212; color: var(--text); font-size: 13px; font-weight: 650;
+    transition: transform .16s ease, background .16s ease, border-color .16s ease;
+  }
+  .btn:hover { transform: translateY(-2px); background: #1a1a1a; border-color: rgba(255,255,255,.3); }
+  .btn.primary { background: #fff; color: #000; border-color: #fff; box-shadow: 0 12px 40px rgba(255,255,255,.13); }
+  .btn.primary:hover { background: #e8e8e8; }
+  .btn svg { width: 16px; height: 16px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 22px; color: var(--dim); font-size: 11px; }
+  .meta span { display: inline-flex; align-items: center; gap: 6px; }
+  .meta i { width: 3px; height: 3px; border-radius: 50%; background: var(--dim); }
+
+  /* Mock app */
+  .mock {
+    position: relative; border: 1px solid var(--line); border-radius: 20px;
+    background: linear-gradient(160deg, #111 0%, #080808 60%, #050505 100%);
+    padding: 10px; box-shadow: 0 40px 100px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.08);
+    transform: perspective(1200px) rotateY(-4deg) rotateX(2deg);
+  }
+  .mock::after {
+    content: ""; position: absolute; inset: -1px; border-radius: 20px; pointer-events: none;
+    background: linear-gradient(120deg, rgba(255,255,255,.22), transparent 35%, transparent 70%, rgba(255,255,255,.06));
+    mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
+    mask-composite: exclude; padding: 1px;
+  }
+  .window { border-radius: 14px; overflow: hidden; border: 1px solid var(--line-soft); background: #070707; }
+  .window-bar { display: flex; align-items: center; gap: 7px; padding: 10px 12px; border-bottom: 1px solid var(--line-soft); background: #0a0a0a; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #2b2b2b; }
+  .window-title { margin-left: 8px; color: var(--dim); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; }
+  .window-body { display: grid; grid-template-columns: 118px 1fr; min-height: 350px; }
+  .side { border-right: 1px solid var(--line-soft); padding: 14px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .side-logo { font-weight: 800; font-size: 12px; letter-spacing: -1px; margin: 2px 0 14px 4px; }
+  .side-item { height: 22px; border-radius: 6px; background: #0f0f0f; border: 1px solid transparent; }
+  .side-item.on { background: #fff; }
+  .main { padding: 16px; }
+  .greeting { color: var(--dim); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; }
+  .headline { font-size: 18px; font-weight: 650; letter-spacing: -.03em; margin: 5px 0 14px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { border: 1px solid var(--line-soft); background: #0b0b0b; border-radius: 10px; padding: 10px; }
+  .stat small { color: var(--dim); font-size: 8px; letter-spacing: .12em; text-transform: uppercase; }
+  .stat b { display: block; font-size: 17px; letter-spacing: -.03em; margin-top: 5px; }
+  .bar { height: 3px; border-radius: 99px; background: #1e1e1e; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 62%; background: #fff; }
+  .chat { margin-top: 10px; border: 1px solid var(--line-soft); background: #090909; border-radius: 10px; padding: 10px; }
+  .msg { font-size: 9px; line-height: 1.5; color: var(--muted); margin-bottom: 8px; }
+  .msg.user { text-align: right; }
+  .msg.user span { display: inline-block; background: #fff; color: #000; border-radius: 8px; padding: 6px 8px; }
+  .msg.ia span { display: inline-block; background: #151515; border: 1px solid var(--line-soft); border-radius: 8px; padding: 6px 8px; color: #dcdcdc; }
+  .typing { display: inline-flex; gap: 3px; }
+  .typing i { width: 3px; height: 3px; border-radius: 50%; background: #777; animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .15s; }
+  .typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+  .orbit {
+    position: absolute; right: -22px; top: -22px; width: 84px; height: 84px;
+    border: 1px solid rgba(255,255,255,.16); border-radius: 50%;
+    display: grid; place-items: center; background: rgba(5,5,5,.8); backdrop-filter: blur(6px);
+  }
+  .orbit::before { content: ""; position: absolute; inset: 9px; border: 1px dashed rgba(255,255,255,.18); border-radius: 50%; animation: spin 14s linear infinite; }
+  .orbit b { font-size: 13px; letter-spacing: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Sections */
+  section { padding: 64px 0; }
+  .section-head { display: flex; align-items: end; justify-content: space-between; gap: 30px; margin-bottom: 30px; }
+  .section-head h2 { margin: 0; font-size: clamp(28px, 3.4vw, 42px); letter-spacing: -.045em; line-height: 1.05; }
+  .section-head p { color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 380px; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card {
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 22px;
+    background: linear-gradient(180deg, #0d0d0d, #080808);
+    transition: border-color .18s ease, transform .18s ease, background .18s ease;
+  }
+  .card:hover { border-color: rgba(255,255,255,.28); transform: translateY(-3px); background: linear-gradient(180deg, #121212, #080808); }
+  .card .ico { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); display: grid; place-items: center; margin-bottom: 16px; background: #0b0b0b; }
+  .card .ico svg { width: 17px; height: 17px; }
+  .card h3 { margin: 0 0 7px; font-size: 14px; letter-spacing: -.01em; }
+  .card p { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.6; }
+  .tag { display: inline-block; margin-top: 14px; color: var(--muted); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 99px; padding: 4px 8px; }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: step; }
+  .step { border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; background: #090909; position: relative; }
+  .step::before {
+    counter-increment: step; content: "0" counter(step);
+    color: var(--dim); font-size: 10px; letter-spacing: .18em;
+  }
+  .step h3 { margin: 14px 0 8px; font-size: 15px; }
+  .step p { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.65; }
+  .step code { background: #141414; border: 1px solid var(--line-soft); border-radius: 5px; padding: 2px 5px; color: #ddd; font-size: 11px; }
+  .callout { margin-top: 16px; border: 1px solid rgba(184,255,92,.28); background: rgba(184,255,92,.05); border-radius: 12px; padding: 14px 16px; color: #cfd8c2; font-size: 12px; line-height: 1.6; }
+  .callout b { color: var(--ok); }
+
+  /* FAQ */
+  .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  details { border: 1px solid var(--line); border-radius: 12px; background: #090909; padding: 16px 18px; }
+  summary { cursor: pointer; font-size: 13px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--dim); font-weight: 400; }
+  details[open] summary::after { content: "−"; }
+  details p { color: var(--dim); font-size: 12px; line-height: 1.7; margin: 12px 0 0; }
+
+  /* Footer */
+  footer { border-top: 1px solid var(--line-soft); padding: 28px 0 40px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; color: var(--dim); font-size: 11px; }
+  .foot a:hover { color: var(--text); }
+  .foot-links { display: flex; gap: 18px; }
+
+  @media (max-width: 940px) {
+    .hero { grid-template-columns: 1fr; gap: 42px; padding-top: 60px; }
+    .mock { transform: none; max-width: 620px; }
+    .grid, .steps { grid-template-columns: 1fr 1fr; }
+    .section-head { flex-direction: column; align-items: flex-start; }
+  }
+  @media (max-width: 640px) {
+    .wrap { width: min(100% - 28px, 1180px); }
+    .nav-links { display: none; }
+    .nav { height: 62px; }
+    .hero { padding: 48px 0 34px; }
+    .grid, .steps, .faq { grid-template-columns: 1fr; }
+    .window-body { grid-template-columns: 84px 1fr; }
+    .side { padding: 10px 7px; }
+    .side-item { height: 18px; }
+    .main { padding: 12px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .orbit { width: 64px; height: 64px; right: -10px; top: -18px; }
+    section { padding: 46px 0; }
+    .foot { flex-direction: column; align-items: flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="SharIA, inicio">
+      <span class="brand-mark">///</span>
+      <span><b>SharIA</b><span>Asistente local</span></span>
+    </a>
+    <nav class="nav-links" aria-label="Navegación">
+      <a href="#funciones">Funciones</a>
+      <a href="#instalar">Cómo instalar</a>
+      <a href="#faq">Preguntas</a>
+      <a href="https://github.com/angelmoonblosson-max/sharia" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <a class="nav-cta" href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip">Descargar</a>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div>
+      <div class="eyebrow"><i></i> Windows · Local · Con control de tu PC</div>
+      <h1>Tu PC.<br />Tu IA.<br /><em>Sin límites.</em></h1>
+      <p class="lede">
+        SharIA es un asistente que vive en tu ordenador: chatea, controla el equipo,
+        crea imágenes, monta vídeos, genera voz y música, y trabaja con tus archivos.
+        Sin instalar Node ni ffmpeg. Sin cuentas raras.
+      </p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+          Descargar SharIA
+        </a>
+        <a class="btn" href="https://github.com/angelmoonblosson-max/sharia" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.6.5.5 5.6.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .4.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.6 18.4.5 12 .5Z"/></svg>
+          Ver código
+        </a>
+      </div>
+      <div class="meta">
+        <span>Windows 10 / 11</span><i></i>
+        <span>ZIP de 120 MB</span><i></i>
+        <span>Node y ffmpeg incluidos</span><i></i>
+        <span>Gratis</span>
+      </div>
+    </div>
+
+    <div class="mock" aria-hidden="true">
+      <div class="orbit"><b>///</b></div>
+      <div class="window">
+        <div class="window-bar">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="window-title">SharIA · Centro de control</span>
+        </div>
+        <div class="window-body">
+          <div class="side">
+            <div class="side-logo">///</div>
+            <div class="side-item on"></div>
+            <div class="side-item"></div>
+            <div class="side-item"></div>
+            <div class="side-item"></div>
+            <div class="side-item"></div>
+            <div class="side-item"></div>
+          </div>
+          <div class="main">
+            <div class="greeting">Tu equipo, ahora</div>
+            <div class="headline">Todo tu PC. Y la IA dentro.</div>
+            <div class="stats">
+              <div class="stat"><small>CPU</small><b>24%</b><div class="bar"><i style="width:24%"></i></div></div>
+              <div class="stat"><small>RAM</small><b>63%</b><div class="bar"><i style="width:63%"></i></div></div>
+              <div class="stat"><small>Disco</small><b>72%</b><div class="bar"><i style="width:72%"></i></div></div>
+            </div>
+            <div class="chat">
+              <div class="msg user"><span>¿Qué está usando más RAM ahora mismo?</span></div>
+              <div class="msg ia"><span>Chrome (1,8 GB) y Discord (740 MB). La CPU está al 24%.</span></div>
+              <div class="msg ia"><span class="typing"><i></i><i></i><i></i></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="funciones">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>No es solo chat.<br />Es tu PC.</h2>
+        <p>SharIA reúne en una sola app lo que normalmente necesitarías cinco programas para hacer.</p>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+          <h3>Control del PC</h3>
+          <p>Ve CPU, RAM, discos, procesos, red y pantalla. Abre archivos, busca, ejecuta y organiza con tu permiso.</p>
+          <span class="tag">Centro de control</span>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></div>
+          <h3>Imágenes</h3>
+          <p>Crea ilustraciones, logos y fondos. Edita imágenes existentes y descárgalas en un clic.</p>
+          <span class="tag">Diseño con IA</span>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg></div>
+          <h3>Vídeo</h3>
+          <p>Monta vídeos MP4 con escenas, movimiento, voz y música. Todo se procesa en tu equipo con ffmpeg.</p>
+          <span class="tag">MP4 local</span>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+          <h3>Voz</h3>
+          <p>Lee respuestas en voz alta, genera audios WAV y transcribe lo que le digas. Sin servicios extra.</p>
+          <span class="tag">TTS + STT</span>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+          <h3>Música</h3>
+          <p>Genera bases y música ambiental para tus vídeos o proyectos, directamente en el ordenador.</p>
+          <span class="tag">Audio local</span>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9z"/></svg></div>
+          <h3>Agente autónomo</h3>
+          <p>Pídele tareas de varios pasos. En modo Preguntar te pide permiso; en Auto actúa dentro de su carpeta.</p>
+          <span class="tag">36 herramientas</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="instalar">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>De cero a usarla<br />en tres pasos.</h2>
+        <p>No hay instalador pesado ni dependencias. Descargas, descomprimes y abres.</p>
+      </div>
+      <div class="steps">
+        <article class="step">
+          <h3>Descarga el ZIP</h3>
+          <p>Pulsa <b>Descargar SharIA</b>. Son unos 120 MB e incluyen la app, Node.js y ffmpeg.</p>
+        </article>
+        <article class="step">
+          <h3>Descomprime y configura</h3>
+          <p>Clic derecho → <i>Extraer todo</i>. Abre <code>CONFIGURAR.bat</code> y pega tu clave de Google AI Studio.</p>
+        </article>
+        <article class="step">
+          <h3>Abre SharIA.exe</h3>
+          <p>Se abre el Centro de control. Si Windows avisa, pulsa <i>Más información → Ejecutar de todos modos</i>.</p>
+        </article>
+      </div>
+      <div class="callout">
+        <b>Necesitas una clave de Gemini.</b> Es gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:underline">aistudio.google.com/apikey</a>.
+        SharIA se ejecuta en tu PC; GitHub solo aloja la descarga. Tus archivos no se suben a GitHub.
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Lo que conviene<br />saber antes.</h2>
+        <p>Sin letra pequeña. Si algo no queda claro, abre un issue en GitHub.</p>
+      </div>
+      <div class="faq">
+        <details open>
+          <summary>¿Funciona sin conexión a Internet?</summary>
+          <p>No. SharIA se ejecuta en tu PC, pero las respuestas las genera Gemini, así que necesita Internet. Las imágenes locales, la música y el montaje de vídeo sí se procesan en tu equipo.</p>
+        </details>
+        <details>
+          <summary>¿Mis archivos se suben a algún sitio?</summary>
+          <p>El agente trabaja dentro de una carpeta local y no sube tus archivos a GitHub. Lo que escribes en el chat se envía a Google Gemini para generar la respuesta, como en cualquier IA en la nube.</p>
+        </details>
+        <details>
+          <summary>¿Es gratis?</summary>
+          <p>La app es gratuita y el código es abierto. Gemini tiene su propia cuota gratuita; si la superas, Google puede pedirte facturación. SharIA no cobra nada.</p>
+        </details>
+        <details>
+          <summary>¿Sirve en Mac o Linux?</summary>
+          <p>La descarga oficial es para Windows 10/11. El motor es Node.js y el código está en GitHub, así que se puede adaptar, pero el .exe y los accesos directos son de Windows.</p>
+        </details>
+        <details>
+          <summary>¿Qué pasa con mi clave de Gemini?</summary>
+          <p>Se guarda solo en tu archivo <code>.env</code>, en tu PC. No se sube al repositorio. Nunca compartas ese archivo ni el ZIP con tu clave dentro.</p>
+        </details>
+        <details>
+          <summary>¿Puedo cambiar el nombre o la interfaz?</summary>
+          <p>Sí. El código está en GitHub. La interfaz, el panel y el lanzador se pueden modificar; el README explica cómo recompilar el .exe y el ZIP.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>© 2026 SharIA · Hecho para ejecutarse en tu PC.</div>
+    <div class="foot-links">
+      <a href="https://github.com/angelmoonblosson-max/sharia" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/angelmoonblosson-max/sharia/releases" target="_blank" rel="noopener">Descargas</a>
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Clave de Gemini</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

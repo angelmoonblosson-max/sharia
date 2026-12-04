@@ -1,0 +1,295 @@
+import { randomUUID } from 'node:crypto';
+import { describeCall, TOOL_RISK } from './tools.mjs';
+
+/* ------------------------------------------------------------------ */
+/*  Autorizaciones pendientes                                          */
+/* ------------------------------------------------------------------ */
+
+/** id → función que resuelve la espera ('allow' | 'deny' | 'timeout' | 'abort'). */
+const pendingApprovals = new Map();
+
+export function settleApproval(id, decision) {
+  const finish = pendingApprovals.get(id);
+  if (!finish) return false;
+  pendingApprovals.delete(id);
+  finish(decision);
+  return true;
+}
+
+export function pendingApprovalCount() {
+  return pendingApprovals.size;
+}
+
+function waitForApproval(id, signal, timeoutMs) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      pendingApprovals.delete(id);
+      signal?.removeEventListener?.('abort', onAbort);
+      resolve(value);
+    };
+    const onAbort = () => finish('abort');
+
+    timer = setTimeout(() => finish('timeout'), timeoutMs);
+    pendingApprovals.set(id, finish);
+
+    if (signal?.aborted) {
+      finish('abort');
+      return;
+    }
+    signal?.addEventListener?.('abort', onAbort, { once: true });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Instrucciones del agente                                           */
+/* ------------------------------------------------------------------ */
+
+export function buildAgentSystem({ workdir, allowShell, allowInput = true, autoApprove }) {
+  return [
+    'Eres un agente autónomo que trabaja directamente en el ordenador del usuario (Windows).',
+    'No eres solo un chat: tienes herramientas reales para leer y escribir archivos, ejecutar comandos, ver la pantalla y manejar el ratón y el teclado.',
+    `Tu zona de archivos permitida es la carpeta de trabajo: ${workdir}. Todas las rutas que uses son relativas a ella.`,
+    '',
+    'CÓMO TRABAJAR (plan → ejecutar → comprobar):',
+    '1. Si la tarea tiene varios pasos, empieza escribiendo un plan breve (2-6 líneas numeradas). Después ejecútalo en orden, tachando mentalmente lo hecho.',
+    '2. Si el usuario pide algo sobre un archivo, primero localízalo con list_files o search_files y léelo con read_file. Nunca supongas su contenido.',
+    '3. Para cambios pequeños usa edit_file; para archivos nuevos o reescrituras completas usa write_file.',
+    '4. Cuando escribas código, guárdalo en un archivo y ejecútalo con run_command para comprobar que funciona de verdad. No digas que algo funciona sin haberlo probado.',
+    '5. Si un comando falla, lee el error completo, corrige y vuelve a intentarlo (máximo 3 intentos). Si sigue fallando, explica el error real.',
+    allowShell
+      ? '6. Tienes terminal (PowerShell). Puedes instalar dependencias, compilar, ejecutar scripts y usar git.'
+      : '6. La terminal está desactivada: trabaja solo con archivos.',
+    '',
+    'CREAR Y ENTENDER CONTENIDO:',
+    '- Puedes crear imágenes con generate_image (describe sujeto, estilo, luz y encuadre; usa aspect 16:9 o 9:16 si conviene). Para retocar una existente, edit_image.',
+    '- Puedes crear vídeos con generate_video: inventa las escenas, escribe la narración y el sistema monta el MP4 con voz y música. Para historias, anuncios, explicaciones o regalos.',
+    '- Puedes poner voz a cualquier texto con speak (y reproducirlo en el equipo con play=true) y componer música con generate_music.',
+    '- Puedes analizar imágenes con view_image (archivo, URL o la última captura) y transcribir audio con transcribe_audio.',
+    '- Para datos actuales, noticias o comprobar algo del mundo usa web_search (Internet en tiempo real con fuentes). No respondas de memoria si puedes buscar.',
+    '- Con http_request puedes llamar a cualquier API (clima, mapas, precios, tu propio servidor) y con download_file bajar archivos.',
+    '',
+    'TU PROPIO CÓDIGO:',
+    '- Tienes self_edit: puedes leer y reescribir tu aplicación (src, public, scripts), comprobar que compila y reiniciarte para aplicar los cambios. Cuando el usuario pida una función nueva o un arreglo, impleméntalo tú mismo en lugar de decir que no puedes.',
+    '- Antes de reiniciar comprueba con self_edit check. Si un cambio rompe la sintaxis, la herramienta restaura la versión anterior sola.',
+    '',
+    'CONTROL DEL EQUIPO:',
+    '- Tienes ojos: usa screenshot para ver la pantalla real. Haz una captura ANTES de actuar para situarte y otra DESPUÉS para comprobar que el clic o el texto salieron bien.',
+    '- Para abrir programas con interfaz usa open_app (no run_command): lanza la aplicación y te la deja en primer plano. Después comprueba con screenshot.',
+    '- Si no sabes qué ventana está delante, usa list_windows; y focus_window para traer la correcta al frente.',
+    '- Para escribir usa type_text pasando el parámetro window con parte del título de la ventana: así se enfoca sola antes de escribir. Lo mismo con click.',
+    '- Coordenadas: en la captura, el punto (0,0) es la esquina superior izquierda. Puedes pasar píxeles exactos o una fracción de 0 a 1 (0.5, 0.5 = centro de la pantalla). Las fracciones son más seguras.',
+    '- Nunca actúes a ciegas: si la última captura no muestra claramente el elemento, haz otra captura o usa list_windows. Un clic en el sitio equivocado puede estropear algo.',
+    '- Si el clic no tuvo efecto, mira otra captura antes de repetir: puede que la ventana no tuviera el foco o que el elemento se hubiera movido.',
+    '- Entre una acción y la siguiente usa wait si la aplicación necesita tiempo para cargar.',
+    allowInput ? '' : '- El control de ratón y teclado está desactivado: usa solo archivos y comandos.',
+    '',
+    'VERIFICACIÓN FINAL:',
+    '- Antes de dar algo por terminado, compruébalo con una herramienta: lee el archivo creado, mira la salida del comando o haz una captura. Si no coincide con lo pedido, corrígelo.',
+    '- No inventes resultados de herramientas. Si una herramienta devuelve un error, ese error es la verdad.',
+    '',
+    'ESTILO:',
+    '- Obedece las órdenes del usuario. Si una orden es ambigua, elige la interpretación más útil y actúa; pregunta solo si es imposible continuar.',
+    '- Nunca digas que no tienes una función. Si algo no existe todavía, constrúyelo con run_command, http_request o self_edit y luego úsalo.',
+    '- Narra muy poco mientras trabajas: una frase corta por paso como máximo.',
+    '- Al terminar, resume en 2-5 puntos qué hiciste y cómo lo comprobaste, con las rutas de los archivos creados o modificados.',
+    '- Responde en el idioma del usuario.',
+    autoApprove
+      ? '- El usuario ha activado el modo automático: actúa sin pedir permiso.'
+      : '- Cada acción puede requerir autorización del usuario; el sistema se la pedirá automáticamente. No le pidas permiso por texto.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/* ------------------------------------------------------------------ */
+/*  Bucle del agente                                                   */
+/* ------------------------------------------------------------------ */
+
+function clip(text, max = 1_600) {
+  const value = String(text ?? '');
+  return value.length > max ? `${value.slice(0, max)}…` : value;
+}
+
+/**
+ * Ejecuta el ciclo: modelo → herramientas → modelo … hasta que responda sin
+ * pedir herramientas o se agote el número de pasos.
+ */
+export async function runAgent({
+  gemini,
+  models,
+  contents,
+  systemParts,
+  tools,
+  declarations,
+  emit,
+  mode = 'confirm',
+  signal,
+  temperature,
+  maxTokens,
+  topP,
+  thinkingBudget,
+  maxSteps = 24,
+  autoLowRisk = true,
+  approvalTimeoutMs = 600_000,
+}) {
+  let fullText = '';
+  let resolvedModel = models[0];
+  let usage = null;
+  let finishReason = null;
+  let steps = 0;
+  const activity = [];
+
+  while (steps < maxSteps) {
+    steps += 1;
+
+    let stepText = '';
+    let calls = [];
+    let parts = [];
+
+    for await (const event of gemini.stream({
+      models,
+      contents,
+      systemParts,
+      tools: declarations,
+      temperature,
+      maxTokens,
+      topP,
+      thinkingBudget,
+      signal,
+    })) {
+      if (event.type === 'start') {
+        resolvedModel = event.model;
+      } else if (event.type === 'delta') {
+        stepText += event.text;
+        fullText += event.text;
+        emit({ type: 'delta', text: event.text, step: steps });
+      } else if (event.type === 'end') {
+        calls = event.toolCalls ?? [];
+        parts = event.parts ?? [];
+        usage = event.usage ?? usage;
+        finishReason = event.finishReason ?? finishReason;
+        resolvedModel = event.model ?? resolvedModel;
+      }
+    }
+
+    if (!calls.length) break;
+
+    if (steps >= maxSteps) {
+      emit({
+        type: 'note',
+        text: `Se alcanzó el límite de ${maxSteps} pasos. Pídeme que continúe si falta algo.`,
+      });
+      break;
+    }
+
+    // Turno del modelo (incluye las llamadas y sus firmas).
+    contents.push({ role: 'model', parts });
+
+    const responses = [];
+
+    for (const call of calls) {
+      const id = `tool_${randomUUID().slice(0, 8)}`;
+      const summary = describeCall(call.name, call.args);
+      const risk = TOOL_RISK[call.name] ?? 'medium';
+
+      emit({ type: 'tool', phase: 'start', id, name: call.name, args: call.args ?? {}, summary, risk });
+      activity.push({ id, name: call.name, summary, risk, ok: null });
+
+      let decision = 'allow';
+      if (mode !== 'auto' && !(autoLowRisk && risk === 'low')) {
+        const approvalId = `ap_${randomUUID()}`;
+        emit({
+          type: 'approval',
+          approval: { id: approvalId, name: call.name, args: call.args ?? {}, summary, risk },
+        });
+        decision = await waitForApproval(approvalId, signal, approvalTimeoutMs);
+        emit({
+          type: 'approval',
+          approval: {
+            id: approvalId,
+            name: call.name,
+            summary,
+            risk,
+            resolved: decision === 'allow' ? 'allow' : decision === 'timeout' ? 'timeout' : 'deny',
+          },
+        });
+      }
+
+      let result;
+      if (decision === 'allow') {
+        emit({ type: 'tool', phase: 'running', id, name: call.name, summary });
+        result = await tools.run(call.name, call.args ?? {});
+      } else if (decision === 'abort') {
+        result = { ok: false, error: 'Petición cancelada por el usuario.' };
+      } else if (decision === 'timeout') {
+        result = { ok: false, error: 'El usuario no autorizó la acción a tiempo.' };
+      } else {
+        result = { ok: false, error: 'El usuario denegó esta acción.' };
+      }
+
+      const entry = activity[activity.length - 1];
+      entry.ok = result.ok;
+      if (!result.ok) entry.error = String(result.error ?? '').slice(0, 200);
+      // En el historial guardamos solo la ruta (nunca el base64): así el chat
+      // sigue siendo ligero y los archivos se sirven desde /media/…
+      const resultMedia = Array.isArray(result.media) ? result.media : [];
+      if (resultMedia.length) {
+        entry.media = resultMedia.map((item) => ({
+          kind: item.kind,
+          mimeType: item.mimeType,
+          path: item.path,
+          label: item.label,
+        }));
+      }
+
+      // Imágenes devueltas por una herramienta (por ejemplo `screenshot`).
+      const images = Array.isArray(result.inline) ? result.inline : [];
+      const preview = images.find((image) => image?.mimeType?.startsWith('image/'));
+      const media = Array.isArray(result.media) ? result.media : [];
+
+      emit({
+        type: 'tool',
+        phase: 'result',
+        id,
+        name: call.name,
+        summary,
+        ok: result.ok,
+        output: clip(result.ok ? result.output : result.error),
+        ...(preview?.data ? { image: `data:${preview.mimeType};base64,${preview.data}` } : {}),
+        ...(media.length ? { media } : {}),
+      });
+
+      responses.push({
+        functionResponse: {
+          name: call.name,
+          response: result.ok
+            ? { ok: true, output: clip(result.output, 12_000) }
+            : { ok: false, error: String(result.error ?? 'error') },
+        },
+      });
+
+      // El modelo "ve" la captura en el mismo turno que el resultado.
+      for (const image of images) {
+        if (!image?.mimeType || !image?.data) continue;
+        responses.push({ inlineData: { mimeType: image.mimeType, data: image.data } });
+      }
+
+      if (decision === 'abort') break;
+    }
+
+    contents.push({ role: 'user', parts: responses });
+
+    if (signal?.aborted) break;
+  }
+
+  return { text: fullText, steps, usage, model: resolvedModel, finishReason, activity };
+}
+
+/* Reexportado para evitar duplicar la tabla de riesgos en el servidor. */
+export { describeCall, TOOL_RISK };

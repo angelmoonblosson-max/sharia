@@ -1,0 +1,50 @@
+# Instala SharIA como programa del ordenador:
+#  - compila "SharIA.exe" si hace falta
+#  - genera el icono si falta
+#  - crea los accesos directos "SharIA" y "Detener SharIA" en el escritorio
+#  - añade "SharIA" al menú Inicio (aparece al buscar en Windows)
+$ErrorActionPreference = 'Stop'
+
+$root = Split-Path -Parent $PSScriptRoot
+$icon = Join-Path $root 'assets\ia.ico'
+$exe = Join-Path $root 'SharIA.exe'
+$build = Join-Path $PSScriptRoot 'build-exe.ps1'
+
+if (-not (Test-Path $exe)) {
+  & $build
+}
+if (-not (Test-Path $icon)) {
+  & (Join-Path $PSScriptRoot 'make-icon.ps1')
+}
+if (-not (Test-Path $exe)) {
+  throw "No se pudo crear SharIA.exe"
+}
+
+$desktop = [Environment]::GetFolderPath('Desktop')
+$startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'SharIA'
+
+New-Item -ItemType Directory -Path $startMenu -Force | Out-Null
+
+$shell = New-Object -ComObject WScript.Shell
+
+function New-Shortcut([string]$path, [string]$arguments, [string]$description) {
+  $lnk = $shell.CreateShortcut($path)
+  $lnk.TargetPath = $exe
+  $lnk.Arguments = $arguments
+  $lnk.WorkingDirectory = $root
+  $lnk.IconLocation = $icon
+  $lnk.Description = $description
+  $lnk.WindowStyle = 1
+  $lnk.Save()
+  Write-Output ("  creado: " + $path)
+}
+
+Write-Output 'Instalando SharIA...'
+New-Shortcut (Join-Path $desktop 'SharIA.lnk') '' 'Abrir SharIA (agente local)'
+New-Shortcut (Join-Path $desktop 'Detener SharIA.lnk') '--stop' 'Detener el servidor de SharIA'
+New-Shortcut (Join-Path $startMenu 'SharIA.lnk') '' 'Abrir SharIA (agente local)'
+New-Shortcut (Join-Path $startMenu 'Detener SharIA.lnk') '--stop' 'Detener el servidor de SharIA'
+
+Write-Output ''
+Write-Output 'Listo. Abre "SharIA" desde el escritorio o búscalo en Inicio.'
+Write-Output ("Ejecutable: " + $exe)

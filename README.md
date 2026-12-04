@@ -1,0 +1,549 @@
+# SharIA
+
+Asistente de inteligencia artificial propio, construido **desde cero** sobre Node.js (sin frameworks ni dependencias externas) y conectado a **Google Gemini**. Incluye servidor HTTP, autenticación, límites, memoria de conversación, streaming en tiempo real, compatibilidad con el SDK de OpenAI, una interfaz web de chat, un **Centro de control** del PC y un **agente local** que puede leer, escribir, ejecutar y organizar archivos. Se ejecuta con **`SharIA.exe`**, sin consola.
+
+## Descargar
+
+**[⬇ Descargar SharIA.zip](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip)** · **[Página web](https://angelmoonblosson-max.github.io/sharia/)**
+
+El ZIP incluye la app, Node.js y ffmpeg. No hace falta instalar nada más:
+
+1. Descomprime el ZIP (clic derecho → **Extraer todo**).
+2. Abre **`CONFIGURAR.bat`** y pega tu clave de [Google AI Studio](https://aistudio.google.com/apikey).
+3. Doble clic en **`SharIA.exe`**.
+
+> SharIA se ejecuta en tu PC. GitHub solo aloja la descarga. El paquete público no contiene claves.
+
+```
+sharia/
+├── SharIA.exe             # Ejecutable: arranca la app y abre el Centro de control
+├── SharIA.zip             # Paquete completo para descargar (app + Node + ffmpeg)
+├── crear-paquete.bat     # Crea/actualiza "SharIA.zip" con doble clic
+├── src/
+│   ├── server.mjs        # Servidor HTTP, rutas, auth, límites, SSE
+│   ├── gemini.mjs        # Cliente de Gemini + fallback entre modelos
+│   ├── agent.mjs         # Bucle del agente, herramientas y autorizaciones
+│   ├── tools.mjs         # Archivos, terminal, búsqueda y web (sandbox)
+│   ├── pc.mjs            # Datos reales del PC para el Centro de control
+│   ├── sessions.mjs      # Memoria de conversación con caducidad
+│   └── config.mjs        # Lectura de .env y configuración
+├── public/
+│   ├── index.html        # Interfaz web de chat
+│   └── panel.html        # Centro de control del PC
+├── assets/
+│   └── ia.ico            # Icono de la app (generado)
+├── scripts/
+│   ├── launcher.cs       # Código del ejecutable
+│   ├── launcher.manifest # Manifiesto (DPI, sin administrador)
+│   ├── build-exe.ps1     # Compila "SharIA.exe"
+│   ├── build-package.ps1 # Crea el ZIP descargable con todo incluido
+│   ├── check-models.mjs  # Diagnóstico: qué modelos funcionan con tu clave
+│   ├── stop-server.ps1   # Cierre real del proceso
+│   ├── make-icon.ps1     # Genera el icono .ico
+│   ├── install.ps1       # Crea los accesos directos al .exe
+│   └── uninstall.ps1     # Los elimina
+├── .env                  # Secretos (NO compartir, NO subir a git)
+├── test.mjs              # 38 pruebas automáticas de extremo a extremo
+├── instalar.bat          # Instala SharIA como programa (doble clic)
+├── desinstalar.bat       # Quita los accesos directos
+└── start.bat             # Arranque con consola visible (modo desarrollo)
+```
+
+---
+
+## 0. El ejecutable (recomendado)
+
+**`SharIA.exe`** es un programa nativo de Windows (sin ventana negra). Al hacer doble clic:
+
+1. Comprueba si el motor ya está encendido.
+2. Si no lo está, lo arranca en segundo plano (Node.js).
+3. Espera a que responda y abre el **Centro de control** en una ventana propia de Chrome/Edge (`--app`, sin pestañas ni barra de direcciones).
+
+No hay que abrir una terminal ni escribir comandos.
+
+**Instalarlo en el escritorio y en Inicio:** doble clic en `instalar.bat`. Crea:
+
+| En el escritorio | Qué hace |
+|---|---|
+| **SharIA** | Abre `SharIA.exe`: arranca el motor si hace falta y muestra el Centro de control |
+| **Detener SharIA** | Ejecuta `SharIA.exe --stop`: apaga el servidor y avisa con un mensaje que se cierra solo |
+
+También queda en el menú Inicio: pulsa `Windows`, escribe `SharIA` y aparece.
+
+**Opciones del ejecutable**
+
+```bat
+"SharIA.exe"            :: Centro de control (lo normal)
+"SharIA.exe" --chat     :: Abre directamente el chat
+"SharIA.exe" --stop     :: Detiene el servidor
+"SharIA.exe" --no-open  :: Arranca el motor sin abrir el navegador (diagnóstico)
+```
+
+- Se puede abrir varias veces: si ya está en marcha, solo trae la ventana, no duplica el servidor.
+- La primera vez te pedirá tu nombre y la clave `API_ACCESS_KEY` del `.env` (pantalla *Personaliza tu experiencia*). Se guarda en ese navegador y no vuelve a preguntar.
+- El icono es el mismo logo `///` de la interfaz, generado por `scripts/make-icon.ps1`.
+- Para que se abra sola al encender el equipo: `scripts\autostart-on.bat` (y `scripts\autostart-off.bat` para deshacerlo).
+- Para quitarla del escritorio y del menú Inicio: `desinstalar.bat`. Tus archivos y conversaciones no se tocan.
+
+**Recompilar el ejecutable** (si cambias el lanzador o el icono):
+
+```bat
+powershell -ExecutionPolicy Bypass -File scripts\build-exe.ps1
+```
+
+Usa el compilador de C# que ya trae Windows (.NET Framework 4.x); no descarga nada. Si algo no arranca, el programa lo dice con un aviso y el motivo real está en `server-live.err`.
+
+---
+
+## 0.1 Descargarla en un ZIP (para otro PC o para guardarla)
+
+En el **Centro de control** pulsa **Descargar app** (arriba a la derecha o al pie del menú). También puedes abrir `http://127.0.0.1:8787/descargar` o usar el archivo `SharIA.zip` de la carpeta del proyecto. Al crear el paquete también se copia al Escritorio.
+
+El ZIP incluye **todo**: la app, `node.exe`, `ffmpeg`, `ffprobe`, tu configuración y las claves. **No hay que instalar Node.js ni ffmpeg.**
+
+1. Descomprime el ZIP (clic derecho → *Extraer todo*) donde quieras.
+2. Entra en la carpeta y abre **`SharIA.exe`**.
+3. Opcional: doble clic en `instalar.bat` para crear los accesos directos.
+
+> **Importante:** el ZIP contiene tu `GEMINI_API_KEY`. No lo compartas tal cual. Si quieres pasárselo a otra persona, borra esa línea del archivo `.env` y que esa persona ponga su propia clave.
+
+**Crear o actualizar el ZIP** después de cambiar la app:
+
+```bat
+crear-paquete.bat
+```
+
+o `npm run build:zip`. Genera `SharIA.zip` (unos 120 MB) y lo copia al Escritorio.
+
+---
+
+## 1. Arrancar
+
+**Opción A (Windows):** doble clic en **SharIA** (después de `instalar.bat`) o en `SharIA.exe`. Para ver la consola con los registros, usa `start.bat`.
+
+**Opción B (terminal):**
+
+```bat
+cd C:\ruta\a\SharIA
+npm start
+```
+
+Verás:
+
+```
+  Servidor:     http://127.0.0.1:8787
+  Interfaz web: http://127.0.0.1:8787/
+  Centro:       http://127.0.0.1:8787/panel
+```
+
+El programa **SharIA** abre directamente el **Centro de control** (`/panel`); desde ahí se entra al chat. También puedes abrir `http://127.0.0.1:8787` en el navegador. La primera vez aparece la pantalla **«Personaliza tu experiencia»**: nombre, idioma de las respuestas, país, jerga, tono y la clave `API_ACCESS_KEY` de tu `.env`. A partir de ahí la IA adapta su forma de hablarte y todo queda guardado en tu navegador.
+
+> No hace falta `npm install`: el proyecto usa solo módulos nativos de Node (fetch, http, crypto).
+
+### Interfaz web
+
+- **Barra lateral** con tus conversaciones recientes, búsqueda, título automático, borrado con deshacer y perfil al pie.
+- **Chat tipo GPT**: mensajes del usuario a la derecha, respuestas a la izquierda, copiado con un clic y streaming en vivo.
+- **Límite de uso arriba a la derecha**: peticiones restantes del minuto, con barra de progreso y renovación automática.
+- **Personalización inicial** (sin menús de ajustes): idioma, país, jerga y tono. Se puede editar desde tu perfil o desde «Cambiar» en la pantalla de inicio.
+- **Adjuntar archivos** con el clip, arrastrando o pegando (imágenes, PDF, código, texto…). Se guardan en `uploads/` dentro de la carpeta de trabajo.
+- **Interruptor Preguntar / Auto**: en *Preguntar* la IA te muestra cada acción y espera tu permiso; en *Auto* actúa sola dentro de su carpeta.
+- **Actividad visible**: cada herramienta aparece con su resultado y su salida se puede desplegar.
+- Las conversaciones se guardan en `localStorage`; no salen de tu equipo.
+
+---
+
+## 1.1. Agente local (control del PC)
+
+La IA deja de ser un chat: recibe herramientas reales y trabaja en tu equipo como un asistente.
+
+**Todo ocurre dentro de `AGENT_WORKDIR`** (`C:\Users\Cocoa_0.9\IA` por defecto). Cualquier ruta fuera de esa carpeta se rechaza, incluso con `..` o rutas absolutas.
+
+Herramientas disponibles:
+
+| Herramienta | Qué hace |
+|---|---|
+| `list_files` | Lista archivos y carpetas |
+| `read_file` | Lee un archivo de texto |
+| `write_file` / `append_file` | Crea o sobrescribe / añade |
+| `edit_file` | Sustituye un fragmento exacto (ideal para código) |
+| `delete_path` / `move_path` / `make_dir` | Borra, mueve/renombra y crea carpetas |
+| `search_files` | Busca texto en todos los archivos |
+| `run_command` | Ejecuta PowerShell en la carpeta de trabajo |
+| `open_path` / `open_url` | Abre archivos o webs con la app predeterminada |
+| `fetch_url` | Descarga el contenido de una URL |
+| `system_info` | Sistema, CPU y su uso actual, memoria en uso/libre y tiempo encendido (una sola llamada) |
+
+**Ver y controlar el equipo (nativo, sin Python)**
+
+| Herramienta | Qué hace |
+|---|---|
+| `screenshot` | Captura la pantalla real y **devuelve la imagen al modelo** (la IA ve tu escritorio) |
+| `mouse_move` / `click` / `scroll` | Ratón nativo; coordenadas en píxeles o fracciones `0-1` (`0.5, 0.5` = centro) |
+| `type_text` | Escribe texto (acentos y emojis incluidos) y opcionalmente pulsa Enter |
+| `press_key` | Teclas y combinaciones: `enter`, `tab`, `esc`, `ctrl+s`, `alt+tab`, `win+r`… |
+| `list_windows` | Lista las ventanas abiertas con proceso y título |
+| `focus_window` | Trae al frente la ventana que coincida con un título |
+| `open_app` | Abre una aplicación y **la deja en primer plano** |
+| `wait` | Espera a que una app cargue o responda |
+
+**Crear, buscar y controlar el sistema**
+
+| Herramienta | Qué hace |
+|---|---|
+| `generate_image` / `edit_image` / `view_image` | Crea, edita o analiza imágenes |
+| `generate_video` | Monta un MP4 real con escenas, narración y música usando ffmpeg local |
+| `speak` / `transcribe_audio` / `generate_music` | Voz, transcripción y música |
+| `web_search` | Busca en internet con fuentes (Gemini o respaldo Bing RSS) |
+| `http_request` / `download_file` | Llama a APIs y descarga archivos a la carpeta de trabajo |
+| `system_control` | Volumen, teclas multimedia, bloquear sesión, portapapeles y notificaciones |
+| `self_edit` | Lista, lee, escribe, comprueba y reinicia el propio código de la IA |
+
+Cuando la cuota gratuita de Gemini se agota, la IA no se queda sin respuesta: las imágenes usan un respaldo gratuito o un diseño tipográfico local, la música se compone con ffmpeg, la búsqueda usa Bing y el vídeo se monta igualmente con escenas locales.
+
+El agente trabaja en bucle **plan → ejecutar → comprobar** (hasta 24 pasos) y verifica lo que hace con capturas: antes de actuar para situarse y después para confirmar que el clic o el texto salieron bien.
+
+**Respuestas rápidas (automático)**
+
+El chat elige el camino más corto según el mensaje, sin que tengas que tocar nada:
+
+- **Charla y preguntas simples** → responde el modelo ligero (`FAST_MODEL`) sin herramientas, con un prompt mínimo y los datos reales del equipo ya incluidos. Suele contestar en ~1 s; la interfaz lo marca como **Rápido**.
+- **Datos del equipo** (RAM, CPU, ventanas, archivos, captura) → agente reducido con solo herramientas de lectura (`system_info`, `list_windows`, `list_files`, `read_file`, `search_files`, `screenshot`). Una o dos llamadas en vez del bucle completo.
+- **Acciones reales** (crear, abrir, borrar, ejecutar, imagen, vídeo…) → agente completo con las 37 herramientas, permiso de lectura automática y autorización solo para lo sensible.
+
+`system_info` devuelve en una sola llamada el uso de CPU, la memoria en uso/libre y el tiempo encendido, para que la IA no tenga que encadenar comandos. Si un modelo devuelve `429`/`503`, se aparta durante un minuto y se usa el siguiente sin volver a esperar por él.
+
+**Modos de permiso**
+
+- **Preguntar** (por defecto): el servidor pausa el agente solo para acciones sensibles y la interfaz muestra una tarjeta con la acción exacta y los botones **Permitir**, **Denegar** y **Permitir siempre**. Leer datos del equipo, listar ventanas o abrir archivos en modo lectura no piden permiso (`AGENT_AUTO_LOW_RISK`).
+- **Modo peligroso** (abajo a la derecha del chat): la IA ejecuta sin preguntar nada. La primera vez pide confirmación y deja el composer con un aviso rojo; el interruptor de arriba se sincroniza. Se puede desactivar en cualquier momento y la preferencia se guarda en el navegador.
+
+Aunque esté en modo peligroso, hay comandos de sistema bloqueados siempre (`format`, `diskpart`, `bcdedit`, `shutdown`, borrados de raíz…) y todo sigue confinado a `AGENT_WORKDIR`.
+
+---
+
+## 2. Autenticación
+
+Todas las rutas `/v1/*` exigen una de estas cabeceras:
+
+```http
+x-api-key: sk-local-...
+```
+
+o
+
+```http
+Authorization: Bearer sk-local-...
+```
+
+La clave está en `.env` (`API_ACCESS_KEY`). Si alguna vez se filtra, cámbiala ahí y reinicia. `/health` es la única ruta pública.
+
+Además hay un límite de **60 peticiones por minuto por IP** (configurable).
+
+---
+
+## 3. Endpoints
+
+### `GET /health`
+Estado del servicio. No requiere clave.
+
+### `GET /v1/models`
+Lista los modelos de texto disponibles con la clave.
+
+```bash
+curl -H "x-api-key: TU_CLAVE" http://127.0.0.1:8787/v1/models
+```
+
+### `GET /v1/usage`
+Uso del límite de peticiones de tu IP (la interfaz lo consulta para el indicador superior).
+
+```json
+{
+  "limit": 60,
+  "used": 3,
+  "remaining": 57,
+  "windowSeconds": 60,
+  "resetsInSeconds": 42
+}
+```
+
+### `GET /v1/agent`
+Estado del agente local, su carpeta y sus herramientas.
+
+```json
+{
+  "enabled": true,
+  "workdir": "C:\\Users\\Cocoa_0.9\\IA",
+  "autoApprove": false,
+  "allowShell": true,
+  "maxSteps": 10,
+  "tools": [{ "name": "write_file", "description": "…" }]
+}
+```
+
+### `POST /v1/agent`
+Igual que `/v1/chat` pero con herramientas reales y streaming de actividad.
+
+```bash
+curl -X POST http://127.0.0.1:8787/v1/agent ^
+  -H "Content-Type: application/json" -H "x-api-key: TU_CLAVE" ^
+  -d "{\"mode\":\"auto\",\"messages\":[{\"role\":\"user\",\"content\":\"Crea hola.txt con 'Hola' y ejecútalo\"}]}"
+```
+
+Eventos SSE:
+
+```
+data: {"type":"start","model":"gemini-3.5-flash","mode":"auto","workdir":"C:\\Users\\Cocoa_0.9\\IA"}
+data: {"type":"delta","text":"Voy a crear el archivo…"}
+data: {"type":"tool","phase":"start","id":"tool_1a2b","summary":"Escribir hola.txt","risk":"medium"}
+data: {"type":"approval","approval":{"id":"ap_9f3c","summary":"Escribir hola.txt","risk":"medium"}}
+data: {"type":"tool","phase":"result","id":"tool_1a2b","ok":true,"output":"Archivo escrito…"}
+data: {"type":"done","steps":2,"usage":{...},"activity":[...]}
+data: [DONE]
+```
+
+Campo `mode`: `auto` (sin permisos) o `confirm` (pide autorización). Campo `attachments`: `[{ "path": "uploads/…" }]` con archivos subidos previamente.
+
+### `POST /v1/agent/approve`
+Responde a una tarjeta de permiso mientras el stream sigue abierto.
+
+```json
+{ "id": "ap_9f3c", "decision": "allow" }
+```
+
+`decision` puede ser `allow` o `deny`. Responde `{ "ok": true }` si la autorización seguía pendiente.
+
+### `POST /v1/files`
+Sube un archivo (JSON con base64) a `uploads/` dentro de la carpeta de trabajo. Límite: 25 MB.
+
+```json
+{
+  "name": "informe.pdf",
+  "mime": "application/pdf",
+  "data": "JVBERi0xLjQK…"
+}
+```
+
+Devuelve `{ "path": "uploads/20261124…-informe.pdf", "name": "informe.pdf", "size": 123456 }`. Las imágenes y PDF se envían al modelo como contenido nativo.
+
+### `GET /panel`
+Centro de control del equipo. Página independiente del chat con módulos de **Inicio** (resumen real del PC), **Rendimiento**, **Archivos**, **Componentes**, **Procesos**, **Red**, **Pantalla** y **La IA**. Usa la misma clave local del chat para los endpoints `/pc/*`; si falta, muestra una pantalla para pegarla.
+
+### Endpoints `/pc/*` (centro de control)
+Todos requieren `x-api-key` (`401` sin clave).
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /pc/overview` | Resumen: Windows, CPU, RAM, volúmenes y accesos rápidos |
+| `GET /pc/performance` | CPU total y por núcleo, memoria y tiempo encendido |
+| `GET /pc/components` | Placa, BIOS, CPU, módulos de RAM, GPU, discos, monitores y batería |
+| `GET /pc/processes?sort=cpu\|memory&limit=40` | Procesos con CPU, memoria y ruta; incluye el `total` real |
+| `GET /pc/files?dir=RUTA` | Contenido de una carpeta (solo lectura) |
+| `GET /pc/preview?file=RUTA` | Texto, imagen o audio/vídeo listo para la vista previa |
+| `GET /pc/network` | Adaptadores, IP, MAC, puerta de enlace, DNS y perfiles Wi-Fi |
+| `GET /pc/screenshot` | Captura real de la pantalla |
+| `POST /pc/open` | Abre `{ "path": "…" }` o lo muestra en Explorer con `"reveal": true` |
+| `POST /pc/kill` | Cierra un proceso `{ "pid": 1234 }` (los procesos del sistema están protegidos) |
+| `POST /pc/lock` | Bloquea la sesión de Windows |
+
+```bash
+curl -H "x-api-key: TU_CLAVE" "http://127.0.0.1:8787/pc/performance"
+```
+
+### `GET /media/<ruta>`
+Sirve las imágenes, audios y vídeos generados dentro de `AGENT_WORKDIR/media`. No pide clave, pero está confinado a esa carpeta (`403` si intenta salir) y admite `Range` para reproducir vídeo.
+
+### `POST /v1/chat`
+Chat con memoria opcional y streaming.
+
+```bash
+curl -X POST http://127.0.0.1:8787/v1/chat ^
+  -H "Content-Type: application/json" ^
+  -H "x-api-key: TU_CLAVE" ^
+  -d "{\"messages\":[{\"role\":\"user\",\"content\":\"Hola, ¿quién eres?\"}]}"
+```
+
+Respuesta:
+
+```json
+{
+  "id": "chat_5f1c…",
+  "object": "chat.completion",
+  "model": "gemini-3.5-flash",
+  "text": "Soy tu API de IA local…",
+  "finishReason": "STOP",
+  "usage": { "promptTokens": 8, "completionTokens": 42, "totalTokens": 50 },
+  "latencyMs": 830
+}
+```
+
+### `POST /v1/chat/completions`
+Compatible con el SDK de OpenAI (`stream`, `messages`, `max_tokens`, `temperature`…).
+
+```python
+# pip install openai
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8787/v1", api_key="TU_CLAVE")
+stream = client.chat.completions.create(
+    model="gemini-3.5-flash",
+    messages=[{"role": "user", "content": "Hola"}],
+    stream=True,
+)
+for chunk in stream:
+    print(chunk.choices[0].delta.content or "", end="")
+```
+
+```js
+// JavaScript
+import OpenAI from "openai";
+
+const client = new OpenAI({ baseURL: "http://127.0.0.1:8787/v1", apiKey: "TU_CLAVE" });
+const res = await client.chat.completions.create({
+  model: "gemini-3.5-flash",
+  messages: [{ role: "user", content: "Hola" }],
+});
+console.log(res.choices[0].message.content);
+```
+
+---
+
+## 4. Parámetros de `POST /v1/chat`
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `messages` | array (**obligatorio**) | `[{ role: "user" \| "assistant" \| "system", content: "…" }]` |
+| `model` | string | Modelo a usar. Por defecto `DEFAULT_MODEL` |
+| `system` | string | Instrucciones de sistema (alternativa a un mensaje `system`) |
+| `temperature` | number 0–2 | Creatividad |
+| `maxTokens` | integer 1–65536 | Longitud máxima de la respuesta |
+| `topP` / `topK` | number / integer | Muestreo alternativo |
+| `thinking` | boolean | Activa el razonamiento profundo (más lento) |
+| `thinkingBudget` | integer −1–32768 | Presupuesto de razonamiento (0 = desactivado, −1 = dinámico) |
+| `stream` | boolean | Devuelve la respuesta por SSE en tiempo real |
+| `sessionId` | string | Activa memoria de conversación |
+| `reset` | boolean | Borra el historial de esa `sessionId` antes de responder |
+
+### Memoria de conversación
+
+```bash
+curl -X POST http://127.0.0.1:8787/v1/chat ^
+  -H "Content-Type: application/json" -H "x-api-key: TU_CLAVE" ^
+  -d "{\"sessionId\":\"mia-1\",\"messages\":[{\"role\":\"user\",\"content\":\"Mi color favorito es el azul\"}]}"
+
+curl -X POST http://127.0.0.1:8787/v1/chat ^
+  -H "Content-Type: application/json" -H "x-api-key: TU_CLAVE" ^
+  -d "{\"sessionId\":\"mia-1\",\"messages\":[{\"role\":\"user\",\"content\":\"¿Cuál es mi color favorito?\"}]}"
+```
+
+Las sesiones viven en memoria, caducan a los 60 minutos y se guardan solo mientras el servidor está encendido. Para memoria permanente, persiste el array `messages` en tu aplicación.
+
+### Streaming (SSE)
+
+```js
+const res = await fetch("http://127.0.0.1:8787/v1/chat", {
+  method: "POST",
+  headers: { "content-type": "application/json", "x-api-key": "TU_CLAVE" },
+  body: JSON.stringify({ messages: [{ role: "user", content: "Cuenta un chiste" }], stream: true }),
+});
+
+const reader = res.body.getReader();
+const decoder = new TextDecoder();
+while (true) {
+  const { value, done } = await reader.read();
+  if (done) break;
+  process.stdout.write(decoder.decode(value, { stream: true }));
+}
+```
+
+Eventos:
+
+```
+data: {"type":"start","model":"gemini-3.5-flash",...}
+data: {"type":"delta","text":"Había una vez…"}
+data: {"type":"done","finishReason":"STOP","usage":{...}}
+data: [DONE]
+```
+
+---
+
+## 5. Configuración (`.env`)
+
+| Variable | Por defecto | Descripción |
+|---|---|---|
+| `GEMINI_API_KEY` | — | Clave del proveedor (Google AI Studio) |
+| `API_ACCESS_KEY` | — | Clave que deben enviar tus clientes |
+| `HOST` | `127.0.0.1` | Interfaz de escucha. `0.0.0.0` la expone en la red local |
+| `PORT` | `8787` | Puerto |
+| `DEFAULT_MODEL` | `gemini-3.5-flash` | Modelo por defecto |
+| `FAST_MODEL` | `gemini-3.5-flash-lite` | Modelo ligero para charla, preguntas simples y datos del equipo |
+| `FALLBACK_MODELS` | `gemini-3.5-flash-lite,gemini-3-flash-preview` | Modelos de reserva si el principal falla |
+| `THINKING_BUDGET` | `0` | Razonamiento por defecto (0 = rápido) |
+| `RATE_LIMIT_PER_MIN` | `60` | Límite por IP |
+| `REQUEST_TIMEOUT_MS` | `120000` | Tiempo máximo por petición |
+| `MAX_BODY_BYTES` | `1048576` | Tamaño máximo del cuerpo |
+| `SESSION_TTL_MIN` | `60` | Caducidad de sesiones |
+| `MAX_SESSIONS` | `200` | Sesiones simultáneas |
+| `CORS_ORIGIN` | `*` | Orígenes permitidos (lista separada por comas o `*`) |
+| `AGENT_ENABLED` | `true` | Activa el agente local y sus herramientas |
+| `AGENT_WORKDIR` | `~/IA` | Carpeta única donde puede leer y escribir |
+| `AGENT_AUTO_APPROVE` | `false` | `true` = actúa sin pedir permiso por defecto |
+| `AGENT_AUTO_LOW_RISK` | `true` | Las herramientas de solo lectura no piden permiso en modo Preguntar |
+| `AGENT_ALLOW_SHELL` | `true` | Permite ejecutar comandos (PowerShell) |
+| `AGENT_ALLOW_INPUT` | `true` | Permite capturas, ratón y teclado (`false` = solo archivos) |
+| `AGENT_MAX_STEPS` | `24` | Máximo de pasos modelo→herramienta por petición |
+| `AGENT_APPROVAL_TIMEOUT_MIN` | `10` | Minutos que espera una autorización |
+| `UPLOAD_MAX_BYTES` | `26214400` | Tamaño máximo por archivo subido |
+
+Si un modelo está saturado (`503`), sin cupo (`429`) o retirado (`404`), la API prueba automáticamente los `FALLBACK_MODELS` y te informa del modelo real que respondió en el campo `model`.
+
+---
+
+## 6. Comprobar modelos
+
+El catálogo de Google cambia a menudo. Este comando prueba **una llamada real** con cada modelo y te dice cuáles funcionan con tu clave:
+
+```bat
+npm run check
+```
+
+O con modelos concretos:
+
+```bat
+node scripts/check-models.mjs gemini-3.5-flash gemini-3.5-flash-lite gemini-3-flash-preview
+```
+
+---
+
+## 7. Pruebas
+
+```bat
+npm test
+```
+
+Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fallback, memoria, streaming, compatibilidad OpenAI, uso, agente local, herramientas de control del equipo, centro de control (`/panel` y `/pc/*`), medios protegidos, subida de archivos, autorizaciones, validaciones y salud. Resultado actual: **38/38**.
+
+---
+
+## 8. Seguridad
+
+- El archivo `.env` contiene tus dos secretos y está en `.gitignore`. **Nunca lo subas a un repositorio ni lo pegues en chats públicos.**
+- Por defecto el servidor escucha solo en `127.0.0.1`: nadie de fuera de tu PC puede usarlo.
+- Si quieres usarlo desde el móvil en tu red local, cambia `HOST=0.0.0.0` y abre el puerto en el Firewall de Windows; en ese caso usa una clave larga y no lo expongas directamente a Internet (pon delante un túnel como Cloudflare Tunnel o Tailscale).
+- Los límites de tamaño, tiempo y frecuencia están activos por defecto.
+- **El agente puede modificar archivos y ejecutar comandos.** Está confinado a `AGENT_WORKDIR`, pero esa carpeta es real: usa `Preguntar` (por defecto) si quieres revisar cada acción. `AGENT_AUTO_APPROVE=true` o el botón *Permitir siempre* le dan rienda suelta dentro de esa carpeta.
+- **También controla el ratón y el teclado de verdad.** Con `AGENT_ALLOW_INPUT=true` puede hacer clic y escribir en cualquier ventana abierta, exactamente como tú: no existe sandbox posible para eso. Si prefieres que solo mire, pon `AGENT_ALLOW_INPUT=false`: mantendrá las capturas de pantalla pero no podrá mover el ratón ni pulsar teclas.
+- Los comandos que afectan a todo el sistema (`format`, `diskpart`, `bcdedit`, `shutdown`, borrados de raíz…) están bloqueados incluso en modo automático.
+- No expongas el servidor a Internet con el agente activo: cualquiera con la clave podría ejecutar comandos en tu PC. Si lo necesitas, usa `Preguntar` y una clave larga detrás de un túnel privado.
+
+---
+
+## 9. Problemas comunes
+
+| Mensaje | Causa | Solución |
+|---|---|---|
+| `La API key del proveedor no es válida` | `GEMINI_API_KEY` incorrecta o sin permisos | Revísala en `.env` |
+| `El modelo solicitado no existe` | Modelo retirado para cuentas nuevas (p. ej. `gemini-2.5-flash`) | Usa `npm run check` y ajusta `DEFAULT_MODEL` |
+| `Límite de peticiones del proveedor alcanzado` | Cuota gratuita de Gemini agotada | Espera o activa facturación en Google AI Studio |
+| `this model is currently experiencing high demand` | Saturación temporal del modelo | El fallback ya prueba otro modelo automáticamente |
+| La respuesta se corta en preguntas largas | `maxTokens` bajo | Súbelo o deja que use el valor por defecto |
