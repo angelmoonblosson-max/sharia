@@ -1802,7 +1802,7 @@
     </div>
 
     <div class="onboard-foot">
-      <span class="note">Se guarda solo en este navegador.<br />La clave vive en tu archivo .env.</span>
+      <span class="note">Se guarda solo en este navegador.<br />La clave vive en tu .env; al iniciar sesión te la recordamos.</span>
       <div class="actions">
         <button class="btn" type="button" id="profileCancel">Cancelar</button>
         <button class="btn primary" type="submit" id="profileSave">Empezar a chatear</button>
@@ -3265,7 +3265,7 @@
 
     const key = $('pKey').value.trim();
     if (!key) {
-      showProfileError('Introduce la clave de acceso de la API. Está en tu archivo .env.');
+      showProfileError('Introduce la clave de acceso. Si no la recuerdas, ábrela en Inicio → SharIA → Ver mi clave.');
       return;
     }
 

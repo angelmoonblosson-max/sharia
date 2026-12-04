@@ -5,7 +5,7 @@ $desktop = [Environment]::GetFolderPath('Desktop')
 $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'SharIA'
 $startup = [Environment]::GetFolderPath('Startup')
 
-foreach ($file in @('SharIA.lnk', 'Detener SharIA.lnk')) {
+foreach ($file in @('SharIA.lnk', 'Detener SharIA.lnk', 'Ver mi clave.lnk')) {
   $path = Join-Path $desktop $file
   if (Test-Path $path) { Remove-Item $path -Force; Write-Output "borrado: $path" }
 }

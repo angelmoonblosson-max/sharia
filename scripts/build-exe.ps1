@@ -35,6 +35,13 @@ $management = Join-Path $framework 'System.Management.dll'
 if (-not (Test-Path $management)) {
   throw "No encuentro System.Management.dll en $framework"
 }
+$winforms = Join-Path $framework 'System.Windows.Forms.dll'
+$drawing = Join-Path $framework 'System.Drawing.dll'
+foreach ($lib in @($winforms, $drawing)) {
+  if (-not (Test-Path $lib)) {
+    throw "No encuentro $lib"
+  }
+}
 
 Write-Output 'Compilando SharIA.exe...'
 if (Test-Path $output) { Remove-Item $output -Force }
@@ -49,6 +56,8 @@ if (Test-Path $output) { Remove-Item $output -Force }
   "/win32manifest:$manifest" `
   "/out:$output" `
   "/r:$management" `
+  "/r:$winforms" `
+  "/r:$drawing" `
   $source
 
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) {

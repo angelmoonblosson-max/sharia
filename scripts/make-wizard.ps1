@@ -6,6 +6,9 @@ $root = Split-Path -Parent $PSScriptRoot
 $outDir = Join-Path $root 'assets'
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 
+$version = '1.0.0'
+try { $version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version } catch { }
+
 Add-Type -AssemblyName System.Drawing
 
 function New-BlackCanvas([int]$w, [int]$h) {
@@ -56,7 +59,7 @@ $g.DrawString('SharIA', $fontTitle, $white, 22, 150)
 $g.DrawString('ASISTENTE LOCAL', $fontSmall, $gray, 23, 182)
 $g.DrawString('Chat  ·  PC  ·  Imagen  ·  Vídeo', $fontTiny, $dim, 23, 206)
 $g.DrawString('Windows 10 / 11', $fontTiny, $dim, 23, 262)
-$g.DrawString('v1.0.0', $fontTiny, $dim, 23, 276)
+$g.DrawString("v$version", $fontTiny, $dim, 23, 276)
 
 $line = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(70, 255, 255, 255), 1)
 $g.DrawLine($line, 23, 240, 141, 240)

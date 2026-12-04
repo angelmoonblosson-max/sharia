@@ -4,6 +4,8 @@
 //  Uso:  SharIA.exe            -> Centro de control
 //        SharIA.exe --chat     -> Chat
 //        SharIA.exe --stop     -> Detener el servidor
+//        SharIA.exe --key      -> Ver la clave local de acceso
+//        SharIA.exe --welcome  -> Ver la clave y abrir el Centro de control
 // ------------------------------------------------------------------
 using System;
 using System.Diagnostics;
@@ -14,13 +16,15 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using WinForms = System.Windows.Forms;
+using Drawing = System.Drawing;
 
 [assembly: AssemblyTitle("SharIA")]
 [assembly: AssemblyDescription("Asistente local con control del PC")]
 [assembly: AssemblyProduct("SharIA")]
 [assembly: AssemblyCompany("SharIA")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 static class MiIA
 {
@@ -45,9 +49,33 @@ static class MiIA
 
             if (mode == "--stop") return StopServer();
 
-            bool chat = mode == "--chat";
-            bool noOpen = mode == "--no-open";
+            bool keyOnly = false;
+            bool welcome = false;
+            bool chat = false;
+            bool noOpen = false;
+            foreach (string arg in args)
+            {
+                switch (arg.ToLowerInvariant())
+                {
+                    case "--key": keyOnly = true; break;
+                    case "--welcome": welcome = true; break;
+                    case "--chat": chat = true; break;
+                    case "--no-open": noOpen = true; break;
+                }
+            }
+
+            if (keyOnly) { ShowKeyDialog(true); return 0; }
+
+            // Al iniciar sesión en Windows se muestra la clave local y el
+            // motor queda listo en segundo plano, sin abrir el navegador.
+            if (welcome)
+            {
+                ShowKeyDialog(false);
+                noOpen = true;
+            }
+
             string target = BaseUrl + (chat ? "" : "panel");
+            bool configuredNow = false;
 
             if (!HealthOk())
             {
@@ -68,6 +96,7 @@ static class MiIA
                         });
                         if (setup != null) setup.WaitForExit();
                         if (!HasGeminiKey()) return 0;
+                        configuredNow = true;
                     }
                     else
                     {
@@ -87,6 +116,9 @@ static class MiIA
                 if (!ServerRunning()) StartServer();
                 WaitForServer(25000);
             }
+
+            // Si acaba de configurarse, muestra la clave local recién creada.
+            if (configuredNow) ShowKeyDialog(true);
 
             if (!HealthOk())
             {
@@ -340,5 +372,253 @@ static class MiIA
         }
         catch { }
         MessageBox(IntPtr.Zero, message, "SharIA", MB_OK | MB_ICONINFORMATION);
+    }
+
+    /* --------------------------- Clave de acceso -------------------------- */
+
+    /// <summary>Lee un valor del archivo .env (sin comillas).</summary>
+    static string ReadEnv(string name)
+    {
+        try
+        {
+            string path = Path.Combine(root, ".env");
+            if (!File.Exists(path)) return "";
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string trimmed = line.Trim();
+                if (!trimmed.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) continue;
+                return trimmed.Substring(name.Length + 1).Trim().Trim('"', '\'');
+            }
+        }
+        catch { }
+        return "";
+    }
+
+    static string WelcomeMarkerPath()
+    {
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "SharIA", "no-welcome");
+    }
+
+    static bool WelcomeDisabled()
+    {
+        try { return File.Exists(WelcomeMarkerPath()); }
+        catch { return false; }
+    }
+
+    static void SaveWelcomeOff()
+    {
+        try
+        {
+            string file = WelcomeMarkerPath();
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllText(file, "1");
+        }
+        catch { }
+    }
+
+    static void ClearWelcomeOff()
+    {
+        try
+        {
+            string file = WelcomeMarkerPath();
+            if (File.Exists(file)) File.Delete(file);
+        }
+        catch { }
+    }
+
+    static WinForms.Button MakeDialogButton(string text, bool primary)
+    {
+        var button = new WinForms.Button
+        {
+            Text = text,
+            FlatStyle = WinForms.FlatStyle.Flat,
+            Font = new Drawing.Font("Segoe UI Semibold", 10f),
+            Cursor = WinForms.Cursors.Hand,
+            UseVisualStyleBackColor = false,
+        };
+        if (primary)
+        {
+            button.BackColor = Drawing.Color.FromArgb(17, 17, 17);
+            button.ForeColor = Drawing.Color.White;
+            button.FlatAppearance.BorderSize = 0;
+        }
+        else
+        {
+            button.BackColor = Drawing.Color.White;
+            button.ForeColor = Drawing.Color.FromArgb(17, 17, 17);
+            button.FlatAppearance.BorderColor = Drawing.Color.FromArgb(208, 208, 208);
+            button.FlatAppearance.BorderSize = 1;
+        }
+        return button;
+    }
+
+    /// <summary>
+    /// Muestra la clave local de acceso (API_ACCESS_KEY) en una ventana propia.
+    /// Con force = true se muestra siempre (acceso "Ver mi clave"); con false
+    /// respeta la preferencia de no volver a mostrarla al iniciar sesión.
+    /// </summary>
+    static void ShowKeyDialog(bool force)
+    {
+        string key = ReadEnv("API_ACCESS_KEY");
+        if (string.IsNullOrWhiteSpace(key) || key.IndexOf("cambia", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            if (force)
+                Error("Todavía no hay una clave local de acceso.\n\nAbre SharIA y completa la configuración inicial.");
+            return;
+        }
+        if (!force && WelcomeDisabled()) return;
+
+        using (var form = new WinForms.Form())
+        {
+            form.Text = "SharIA";
+            form.ClientSize = new Drawing.Size(560, 404);
+            form.StartPosition = WinForms.FormStartPosition.CenterScreen;
+            form.FormBorderStyle = WinForms.FormBorderStyle.FixedDialog;
+            form.MaximizeBox = false;
+            form.MinimizeBox = false;
+            form.ShowInTaskbar = true;
+            form.TopMost = true;
+            form.BackColor = Drawing.Color.White;
+            form.Font = new Drawing.Font("Segoe UI", 9.75f);
+            form.AutoScaleMode = WinForms.AutoScaleMode.Font;
+            try { form.Icon = Drawing.Icon.ExtractAssociatedIcon(WinForms.Application.ExecutablePath); }
+            catch { }
+
+            // Fondo a rayas finas, como la interfaz de SharIA.
+            form.Paint += delegate (object sender, WinForms.PaintEventArgs e)
+            {
+                using (var pen = new Drawing.Pen(Drawing.Color.FromArgb(246, 246, 246)))
+                    for (int y = 0; y < form.ClientSize.Height; y += 8)
+                        e.Graphics.DrawLine(pen, 0, y, form.ClientSize.Width, y);
+            };
+
+            var header = new WinForms.Panel
+            {
+                Dock = WinForms.DockStyle.Top,
+                Height = 88,
+                BackColor = Drawing.Color.FromArgb(17, 17, 17),
+            };
+            header.Controls.Add(new WinForms.Label
+            {
+                Text = "SharIA",
+                ForeColor = Drawing.Color.White,
+                Font = new Drawing.Font("Segoe UI Semibold", 19f),
+                AutoSize = true,
+                Location = new Drawing.Point(26, 14),
+            });
+            header.Controls.Add(new WinForms.Label
+            {
+                Text = "Tu clave de acceso local",
+                ForeColor = Drawing.Color.FromArgb(188, 188, 188),
+                Font = new Drawing.Font("Segoe UI", 9.75f),
+                AutoSize = true,
+                Location = new Drawing.Point(28, 52),
+            });
+            form.Controls.Add(header);
+
+            form.Controls.Add(new WinForms.Label
+            {
+                Text = "Es la clave que SharIA te pide al entrar (no es tu clave de Gemini).\n" +
+                       "Se guarda solo en este equipo; no la compartas con nadie.",
+                ForeColor = Drawing.Color.FromArgb(64, 64, 64),
+                Location = new Drawing.Point(28, 104),
+                Size = new Drawing.Size(504, 42),
+            });
+
+            form.Controls.Add(new WinForms.Label
+            {
+                Text = "CLAVE LOCAL DE ACCESO",
+                ForeColor = Drawing.Color.FromArgb(120, 120, 120),
+                Font = new Drawing.Font("Segoe UI Semibold", 7.75f),
+                AutoSize = true,
+                Location = new Drawing.Point(28, 156),
+            });
+
+            var keyBox = new WinForms.TextBox
+            {
+                Text = key,
+                ReadOnly = true,
+                Font = new Drawing.Font("Consolas", 11.5f),
+                BackColor = Drawing.Color.FromArgb(245, 245, 245),
+                ForeColor = Drawing.Color.FromArgb(17, 17, 17),
+                BorderStyle = WinForms.BorderStyle.FixedSingle,
+                Location = new Drawing.Point(28, 176),
+                Size = new Drawing.Size(504, 32),
+            };
+            form.Controls.Add(keyBox);
+
+            form.Controls.Add(new WinForms.Label
+            {
+                Text = "Pulsa Copiar y pégala cuando SharIA te la pida.",
+                ForeColor = Drawing.Color.FromArgb(110, 110, 110),
+                AutoSize = true,
+                Location = new Drawing.Point(28, 218),
+            });
+
+            var never = new WinForms.CheckBox
+            {
+                Text = "No volver a mostrar esta clave al iniciar sesión",
+                ForeColor = Drawing.Color.FromArgb(64, 64, 64),
+                Location = new Drawing.Point(26, 248),
+                Size = new Drawing.Size(504, 24),
+                Checked = WelcomeDisabled(),
+            };
+            form.Controls.Add(never);
+
+            form.Controls.Add(new WinForms.Panel
+            {
+                BackColor = Drawing.Color.FromArgb(228, 228, 228),
+                Location = new Drawing.Point(28, 292),
+                Size = new Drawing.Size(504, 1),
+            });
+
+            var copy = MakeDialogButton("Copiar clave", true);
+            copy.Location = new Drawing.Point(28, 312);
+            copy.Size = new Drawing.Size(170, 42);
+            form.Controls.Add(copy);
+
+            var close = MakeDialogButton("Cerrar", false);
+            close.Location = new Drawing.Point(420, 312);
+            close.Size = new Drawing.Size(112, 42);
+            form.Controls.Add(close);
+
+            form.Controls.Add(new WinForms.Label
+            {
+                Text = "Puedes verla cuando quieras en Inicio → SharIA → Ver mi clave.",
+                ForeColor = Drawing.Color.FromArgb(140, 140, 140),
+                Font = new Drawing.Font("Segoe UI", 8.5f),
+                AutoSize = true,
+                Location = new Drawing.Point(28, 366),
+            });
+
+            copy.Click += delegate
+            {
+                try
+                {
+                    WinForms.Clipboard.SetText(key);
+                    copy.Text = "Copiada";
+                    var timer = new WinForms.Timer { Interval = 1600 };
+                    timer.Tick += delegate
+                    {
+                        timer.Stop();
+                        timer.Dispose();
+                        copy.Text = "Copiar clave";
+                    };
+                    timer.Start();
+                }
+                catch { Error("No se pudo copiar la clave al portapapeles."); }
+            };
+            close.Click += delegate { form.Close(); };
+            form.Shown += delegate { keyBox.SelectAll(); keyBox.Focus(); };
+            form.FormClosing += delegate
+            {
+                if (never.Checked) SaveWelcomeOff();
+                else ClearWelcomeOff();
+            };
+
+            WinForms.Application.Run(form);
+        }
     }
 }

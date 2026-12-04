@@ -8,7 +8,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\publish-release.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\publish-release.ps1 -Tag v1.0.1
 
-param([string]$Tag = 'v1.0.0')
+param([string]$Tag = '')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -40,6 +40,7 @@ $headers = @{
 }
 
 $version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
+if (-not $Tag) { $Tag = "v$version" }
 $shaSetup = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 $shaZip = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 

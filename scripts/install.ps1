@@ -43,6 +43,7 @@ Write-Output 'Instalando SharIA...'
 New-Shortcut (Join-Path $desktop 'SharIA.lnk') '' 'Abrir SharIA (agente local)'
 New-Shortcut (Join-Path $desktop 'Detener SharIA.lnk') '--stop' 'Detener el servidor de SharIA'
 New-Shortcut (Join-Path $startMenu 'SharIA.lnk') '' 'Abrir SharIA (agente local)'
+New-Shortcut (Join-Path $startMenu 'Ver mi clave.lnk') '--key' 'Ver la clave local de acceso de SharIA'
 New-Shortcut (Join-Path $startMenu 'Detener SharIA.lnk') '--stop' 'Detener el servidor de SharIA'
 
 Write-Output ''

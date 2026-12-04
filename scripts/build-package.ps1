@@ -138,6 +138,8 @@ SharIA - LEEME PRIMERO
    - Doble clic en "CONFIGURAR.bat".
    - Abre https://aistudio.google.com/apikey, crea una clave y pégala.
    - El programa te dará una clave local de acceso. Guárdala.
+   - Al iniciar sesión en Windows, SharIA te la recordará (puedes
+     desactivarlo). También: SharIA.exe --key.
 
 3. Entra en la carpeta y haz doble clic en "SharIA.exe".
    - Se abre el Centro de control en una ventana propia.
@@ -150,6 +152,8 @@ SharIA - LEEME PRIMERO
 Cómo se usa:
   SharIA.exe            -> Centro de control
   SharIA.exe --chat     -> Chat directamente
+  SharIA.exe --key      -> Ver mi clave de acceso
+  SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (inicio de sesión)
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
 
@@ -177,6 +181,8 @@ SharIA - LEEME PRIMERO
 Cómo se usa:
   SharIA.exe            -> Centro de control
   SharIA.exe --chat     -> Chat directamente
+  SharIA.exe --key      -> Ver mi clave de acceso
+  SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (inicio de sesión)
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
 
