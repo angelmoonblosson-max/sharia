@@ -1,0 +1,92 @@
+﻿; Instalador de SharIA para Windows.
+; Compilar con: scripts\build-installer.ps1
+; Genera: dist\SharIA-Setup.exe
+
+#define AppName "SharIA"
+#define AppVersion "1.0.0"
+#define AppPublisher "angelmoonblosson-max"
+#define AppURL "https://angelmoonblosson-max.github.io/sharia/"
+#define AppExe "SharIA.exe"
+#define SourceDir "..\dist\public\SharIA"
+
+[Setup]
+AppId=SharIA
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher={#AppPublisher}
+AppPublisherURL={#AppURL}
+AppSupportURL=https://github.com/angelmoonblosson-max/sharia/issues
+AppUpdatesURL=https://github.com/angelmoonblosson-max/sharia/releases
+AppCopyright=© 2026 {#AppPublisher}
+VersionInfoVersion=1.0.0.0
+VersionInfoDescription=Instalador de SharIA
+VersionInfoProductName={#AppName}
+VersionInfoCompany={#AppPublisher}
+
+DefaultDirName={localappdata}\Programs\SharIA
+DefaultGroupName=SharIA
+DisableProgramGroupPage=yes
+UsePreviousAppDir=yes
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+
+OutputDir=..\dist
+OutputBaseFilename=SharIA-Setup
+SetupIconFile=..\assets\ia.ico
+UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayName={#AppName}
+WizardStyle=modern
+WizardImageFile=..\assets\wizard.png
+WizardSmallImageFile=..\assets\wizard-small.png
+WizardSizePercent=110
+InfoBeforeFile=installer-readme.txt
+LicenseFile=..\LICENSE
+Compression=lzma2/max
+SolidCompression=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+CloseApplications=yes
+RestartApplications=no
+SetupLogging=yes
+DisableWelcomePage=no
+AllowNoIcons=yes
+
+[Languages]
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Crear un acceso directo en el Escritorio"; GroupDescription: "Accesos directos:"
+Name: "startup"; Description: "Abrir SharIA al iniciar Windows"; GroupDescription: "Inicio automático:"; Flags: unchecked
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LEEME PRIMERO.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{autoprograms}\SharIA\SharIA"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
+Name: "{autoprograms}\SharIA\Detener SharIA"; Filename: "{app}\{#AppExe}"; Parameters: "--stop"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
+Name: "{autoprograms}\SharIA\Configurar clave"; Filename: "{app}\CONFIGURAR.bat"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
+Name: "{autoprograms}\SharIA\Desinstalar SharIA"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\SharIA"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{userstartup}\SharIA"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"; Tasks: startup
+
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "Abrir SharIA ahora"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\{#AppExe}"; Parameters: "--stop"; Flags: runhidden; RunOnceId: "SharIAStop"
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{group}"
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  { Detiene el servidor anterior para poder actualizar los archivos. }
+  if FileExists(ExpandConstant('{app}\{#AppExe}')) then
+    Exec(ExpandConstant('{app}\{#AppExe}'), '--stop', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := '';
+end;

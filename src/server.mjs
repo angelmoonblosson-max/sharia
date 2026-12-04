@@ -55,6 +55,7 @@ const agentTools = config.agentEnabled
 const indexPath = path.join(config.rootDir, 'public', 'index.html');
 const panelPath = path.join(config.rootDir, 'public', 'panel.html');
 const packagePath = path.join(config.rootDir, 'SharIA.zip');
+const setupPath = path.join(config.rootDir, 'SharIA-Setup.exe');
 
 const rateBuckets = new Map();
 const startedAt = Date.now();
@@ -1229,32 +1230,40 @@ async function route(req, res) {
     return;
   }
 
-  // Descarga del paquete completo (app + Node + ffmpeg) en un solo ZIP.
+  // Descarga de la app: instalador .exe si existe; si no, el ZIP portátil.
   if ((req.method === 'GET' || req.method === 'HEAD') &&
       (pathname === '/descargar' || pathname === '/download')) {
     const token = extractToken(req);
     if (!isLoopback(req) && !(token && safeEqual(token, config.accessKey))) {
       throw new ApiError(403, 'La descarga solo está disponible desde este equipo.', 'forbidden');
     }
-    if (!fs.existsSync(packagePath)) {
+    const wantsZip = url.searchParams.get('format') === 'zip';
+    const setup = fs.existsSync(setupPath)
+      ? { file: setupPath, name: 'SharIA-Setup.exe', type: 'application/vnd.microsoft.portable-executable' }
+      : null;
+    const zip = fs.existsSync(packagePath)
+      ? { file: packagePath, name: 'SharIA.zip', type: 'application/zip' }
+      : null;
+    const download = wantsZip ? (zip || setup) : (setup || zip);
+    if (!download) {
       throw new ApiError(
         404,
-        'El paquete todavía no está creado. Ejecuta scripts\\build-package.ps1 y vuelve a intentarlo.',
+        'El paquete todavía no está creado. Ejecuta scripts\\build-installer.ps1 o scripts\\build-package.ps1.',
         'not_found',
       );
     }
-    const stat = fs.statSync(packagePath);
+    const stat = fs.statSync(download.file);
     res.writeHead(200, {
-      'content-type': 'application/zip',
+      'content-type': download.type,
       'content-length': stat.size,
-      'content-disposition': 'attachment; filename="SharIA.zip"; filename*=UTF-8\'\'SharIA.zip',
+      'content-disposition': `attachment; filename="${download.name}"; filename*=UTF-8''${encodeURIComponent(download.name)}`,
       'cache-control': 'no-store',
     });
     if (req.method === 'HEAD') {
       res.end();
       return;
     }
-    fs.createReadStream(packagePath)
+    fs.createReadStream(download.file)
       .on('error', () => res.destroy())
       .pipe(res);
     return;

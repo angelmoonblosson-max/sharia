@@ -4,21 +4,23 @@ Asistente de inteligencia artificial propio, construido **desde cero** sobre Nod
 
 ## Descargar
 
-**[⬇ Descargar SharIA.zip](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip)** · **[Página web](https://angelmoonblosson-max.github.io/sharia/)**
+**[⬇ Descargar SharIA-Setup.exe](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Setup.exe)** · **[ZIP portátil](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip)** · **[Página web](https://angelmoonblosson-max.github.io/sharia/)**
 
-El ZIP incluye la app, Node.js y ffmpeg. No hace falta instalar nada más:
+El instalador es un único `.exe` e incluye la app, Node.js y ffmpeg. No hace falta instalar nada más:
 
-1. Descomprime el ZIP (clic derecho → **Extraer todo**).
-2. Abre **`CONFIGURAR.bat`** y pega tu clave de [Google AI Studio](https://aistudio.google.com/apikey).
-3. Doble clic en **`SharIA.exe`**.
+1. Ejecuta **`SharIA-Setup.exe`**.
+2. Sigue el asistente (no pide administrador).
+3. Al terminar, SharIA se abre y te pide tu clave de [Google AI Studio](https://aistudio.google.com/apikey).
 
 > SharIA se ejecuta en tu PC. GitHub solo aloja la descarga. El paquete público no contiene claves.
 
 ```
 sharia/
 ├── SharIA.exe             # Ejecutable: arranca la app y abre el Centro de control
-├── SharIA.zip             # Paquete completo para descargar (app + Node + ffmpeg)
-├── crear-paquete.bat     # Crea/actualiza "SharIA.zip" con doble clic
+├── SharIA-Setup.exe       # Instalador único para Windows (recomendado)
+├── SharIA.zip             # Paquete portátil (app + Node + ffmpeg)
+├── crear-instalador.bat   # Crea/actualiza "SharIA-Setup.exe" con doble clic
+├── crear-paquete.bat      # Crea/actualiza "SharIA.zip" con doble clic
 ├── src/
 │   ├── server.mjs        # Servidor HTTP, rutas, auth, límites, SSE
 │   ├── gemini.mjs        # Cliente de Gemini + fallback entre modelos
@@ -36,7 +38,11 @@ sharia/
 │   ├── launcher.cs       # Código del ejecutable
 │   ├── launcher.manifest # Manifiesto (DPI, sin administrador)
 │   ├── build-exe.ps1     # Compila "SharIA.exe"
-│   ├── build-package.ps1 # Crea el ZIP descargable con todo incluido
+│   ├── build-package.ps1 # Crea el ZIP portátil con todo incluido
+│   ├── build-installer.ps1 # Crea el instalador "SharIA-Setup.exe"
+│   ├── installer.iss     # Configuración de Inno Setup
+│   ├── installer-readme.txt # Texto del asistente de instalación
+│   ├── make-wizard.ps1   # Genera las imágenes del instalador
 │   ├── check-models.mjs  # Diagnóstico: qué modelos funcionan con tu clave
 │   ├── stop-server.ps1   # Cierre real del proceso
 │   ├── make-icon.ps1     # Genera el icono .ico
@@ -95,7 +101,27 @@ Usa el compilador de C# que ya trae Windows (.NET Framework 4.x); no descarga na
 
 ---
 
-## 0.1 Descargarla en un ZIP (para otro PC o para guardarla)
+## 0.1 Instalador .exe (lo más fácil)
+
+**`SharIA-Setup.exe`** es un único archivo de unos 78 MB que instala SharIA sin pedir administrador. Dentro van la app, Node.js y ffmpeg.
+
+1. Doble clic en **`SharIA-Setup.exe`**.
+2. Sigue el asistente (puedes elegir acceso directo en el Escritorio y arranque automático).
+3. Al terminar, SharIA se abre y te pide tu clave de Gemini.
+
+Crea los accesos **SharIA**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.
+
+**Crear o actualizar el instalador** después de cambiar la app:
+
+```bat
+crear-instalador.bat
+```
+
+o `npm run build:setup`. Genera `dist\SharIA-Setup.exe` y lo copia a la raíz y al Escritorio. Necesita Inno Setup 6 (`winget install --id JRSoftware.InnoSetup -e --scope user`).
+
+---
+
+## 0.2 Descargarla en un ZIP (para otro PC o para guardarla)
 
 En el **Centro de control** pulsa **Descargar app** (arriba a la derecha o al pie del menú). También puedes abrir `http://127.0.0.1:8787/descargar` o usar el archivo `SharIA.zip` de la carpeta del proyecto. Al crear el paquete también se copia al Escritorio.
 
