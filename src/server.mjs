@@ -1276,9 +1276,13 @@ async function route(req, res) {
 
   if (req.method === 'GET' && pathname === '/movil/info') {
     const address = lanAddress();
+    const domain = `sharia.${address}.sslip.io`;
     sendJson(res, 200, {
       url: `http://${address}:${config.port}`,
       mobileUrl: `http://${address}:${config.port}/movil`,
+      domain,
+      domainUrl: `http://${domain}:${config.port}`,
+      installUrl: `http://${domain}:${config.port}/movil`,
       address,
       port: config.port,
       hostname: os.hostname(),
@@ -1610,7 +1614,9 @@ server.listen(config.port, config.host, () => {
   console.log(`  Servidor:     http://${config.host}:${config.port}`);
   console.log(`  Interfaz web: http://${config.host}:${config.port}/`);
   if (config.host === '0.0.0.0') {
-    console.log(`  Celular:      http://${lanAddress()}:${config.port}/movil`);
+    const address = lanAddress();
+    console.log(`  Celular:      http://${address}:${config.port}/movil`);
+    console.log(`  Dominio:      http://sharia.${address}.sslip.io:${config.port}`);
   }
   console.log(`  Modelo:       ${config.defaultModel}`);
   console.log(`  Clave de API: ${masked}  (completa en .env)`);

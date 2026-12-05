@@ -56,7 +56,8 @@ Alternativa portátil: SharIA.zip
 
 Novedades de esta versión
   - SharIA en el celular: Inicio -> SharIA -> Usar en el móvil (o SharIA.exe --mobile).
-  - Escanea el QR desde el iPhone o Android en la misma Wi-Fi.
+  - Dominio automático en tu Wi-Fi: http://sharia.TU_IP.sslip.io:8787 (la IP sigue disponible como respaldo).
+  - Escanea el QR desde el iPhone o Android: abre la página de instalación (misma Wi-Fi).
   - En iPhone: Safari -> Compartir -> Añadir a pantalla de inicio. En Android: Chrome -> Instalar app.
   - Se abre el puerto 8787 solo cuando usas el modo móvil; al abrirla normal vuelve a ser local.
 

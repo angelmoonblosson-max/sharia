@@ -162,13 +162,14 @@ SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instal
 
 1. En el PC, abre **Inicio → SharIA → Usar en el móvil** (o ejecuta `SharIA.exe --mobile`).
 2. Windows puede pedir permiso para abrir el puerto 8787 la primera vez. Acepta.
-3. Se abre una página con un **código QR**. Escanéalo con la cámara del celular.
+3. Se abre una página con un **código QR** y un dominio automático (por ejemplo **http://sharia.192.168.1.5.sslip.io:8787/movil**). Escanea el QR con la cámara del celular: te lleva a la página de instalación.
 4. En **iPhone/iPad**: Safari → **Compartir** → **Añadir a pantalla de inicio**. En **Android**: Chrome → menú **⋮** → **Instalar app** o **Añadir a pantalla de inicio**.
 5. La primera vez el celular pide la clave local. Puedes verla en el PC en **Inicio → SharIA → Ver mi clave**.
 
+- El dominio se genera con la IP actual del PC (`sharia.TU_IP.sslip.io`) y siempre apunta a ella. Si el celular no lo abre (por ejemplo, sin internet), debajo del QR aparece la IP como respaldo.
 - Los dos tienen que estar en la **misma Wi-Fi** y el PC encendido con SharIA abierta.
-- `--mobile` reinicia el motor escuchando en la red local (`0.0.0.0`). Al detener SharIA o abrirla de forma normal, vuelve a escuchar solo en este PC.
-- No la uses en una **Wi-Fi pública**: quien tenga la clave podría controlar el PC. En casa, deja la red como *Privada*.
+- `--mobile` reinicia el motor escuchando en la red local (`0.0.0.0`) y abre el puerto 8787 en el firewall. Al detener SharIA o abrirla de forma normal, vuelve a escuchar solo en este PC.
+- El puerto solo queda abierto mientras usas el modo móvil. No la actives en una **Wi-Fi pública** (cafetería, aeropuerto): en casa o en una red de confianza.
 
 ---
 
@@ -385,7 +386,7 @@ Devuelve `{ "path": "uploads/20261124…-informe.pdf", "name": "informe.pdf", "s
 Centro de control del equipo. Página independiente del chat con módulos de **Inicio** (resumen real del PC), **Rendimiento**, **Archivos**, **Componentes**, **Procesos**, **Red**, **Pantalla** y **La IA**. Usa la misma clave local del chat para los endpoints `/pc/*`; si falta, muestra una pantalla para pegarla.
 
 ### `GET /movil` y `GET /movil/info`
-Página para usar SharIA desde el celular: muestra la dirección de la red local y un **código QR**, con instrucciones para añadirla a la pantalla de inicio en iPhone/iPad y Android. `/movil/info` devuelve la URL LAN, la IP, el puerto y si el motor está escuchando en toda la red (`lan`). Solo tiene sentido con `HOST=0.0.0.0` (lo activa `SharIA.exe --mobile`).
+Página para usar SharIA desde el celular: muestra la dirección de la red local, un **dominio automático** (`sharia.TU_IP.sslip.io`) y un **código QR**, con instrucciones para añadirla a la pantalla de inicio en iPhone/iPad y Android. El QR abre la propia página de instalación (`installUrl`), no el chat. `/movil/info` devuelve la URL LAN, la URL de instalación, el dominio, la IP, el puerto y si el motor está escuchando en toda la red (`lan`). Solo tiene sentido con `HOST=0.0.0.0` (lo activa `SharIA.exe --mobile`).
 
 ### Endpoints `/pc/*` (centro de control)
 Todos requieren `x-api-key` (`401` sin clave).

@@ -151,7 +151,9 @@ SharIA - LEEME PRIMERO
    "SharIA", "Ver mi clave", "Usar en el móvil" y "Detener SharIA".
 
 5. Para usarla en el celular: abre "Usar en el móvil" (o SharIA.exe --mobile),
-   escanea el QR y añádela a la pantalla de inicio. Misma Wi-Fi y PC encendido.
+   escanea el QR con el iPhone o Android y pulsa "Añadir a pantalla de inicio".
+   El QR abre una página con un dominio automático de tu Wi-Fi (y la IP como
+   respaldo). Misma Wi-Fi y PC encendido.
 
 Cómo se usa:
   SharIA.exe            -> Centro de control
@@ -184,7 +186,9 @@ SharIA - LEEME PRIMERO
    "SharIA", "Ver mi clave", "Usar en el móvil" y "Detener SharIA".
 
 4. Para usarla en el celular: abre "Usar en el móvil" (o SharIA.exe --mobile),
-   escanea el QR y añádela a la pantalla de inicio. Misma Wi-Fi y PC encendido.
+   escanea el QR con el iPhone o Android y pulsa "Añadir a pantalla de inicio".
+   El QR abre una página con un dominio automático de tu Wi-Fi (y la IP como
+   respaldo). Misma Wi-Fi y PC encendido.
 
 Cómo se usa:
   SharIA.exe            -> Centro de control

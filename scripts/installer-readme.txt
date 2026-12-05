@@ -32,9 +32,12 @@ sin abrir ninguna ventana. Para verla cuando quieras:
 
 También puedes usarla desde el celular, sin App Store:
   1. En el PC: Inicio -> SharIA -> Usar en el móvil
-  2. Escanea el código QR con el iPhone o Android (misma Wi-Fi)
-  3. En iPhone: Compartir -> Añadir a pantalla de inicio
-  4. La primera vez el celular pide la clave local (Inicio -> Ver mi clave)
+  2. Escanea el código QR con el iPhone o Android (misma Wi-Fi).
+     El QR abre la página para instalarla en la pantalla de inicio.
+  3. La página te da un dominio automático (sharia.TU_IP.sslip.io)
+     y la IP por si tu red no resuelve el dominio.
+  4. En iPhone: Compartir -> Añadir a pantalla de inicio
+  5. La primera vez el celular pide la clave local (Inicio -> Ver mi clave)
 
 Si Windows muestra un aviso de SmartScreen, pulsa:
   Más información -> Ejecutar de todos modos

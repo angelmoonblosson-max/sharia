@@ -112,6 +112,7 @@
     cursor: pointer;
   }
   .hint { font-size: 12.5px; color: #8a8a8a; margin-top: 10px; }
+  .hint a { color: #0b0b0b; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
   .steps { padding: 4px 6px 0; }
   .steps ol { margin: 0; padding-left: 22px; color: #333; font-size: 15px; line-height: 1.65; }
   .steps li { margin-bottom: 8px; }
@@ -167,37 +168,43 @@
 <main>
   <section class="card" id="desktopCard">
     <h1>Llévate SharIA<br />en el celular.</h1>
-    <p>Escanea el código con la cámara de tu iPhone o Android. El celular y este PC tienen que estar en la <b>misma Wi-Fi</b>.</p>
+    <p>Escanea el código para <b>instalarla en tu iPhone o Android</b>. El celular y este PC tienen que estar en la <b>misma Wi-Fi</b>.</p>
     <div class="qr-wrap"><div id="qr" aria-label="Código QR con la dirección de SharIA"></div></div>
     <div class="url-row">
       <a id="url" href="/">Cargando dirección…</a>
       <button id="copy" type="button">Copiar enlace</button>
     </div>
+    <p class="hint" id="ipHint" hidden>Si tu celular no abre ese nombre, usa <a id="ipUrl" href="/"></a>.</p>
     <p class="hint">Si el QR no aparece, escribe esa dirección en el navegador del celular.</p>
     <a class="btn" href="/">Abrir SharIA en este equipo</a>
   </section>
 
   <section class="card" id="phoneCard" hidden>
-    <h1>Estás dentro.</h1>
-    <p>Guarda SharIA en tu pantalla de inicio para abrirla como una app, sin buscar la dirección cada vez.</p>
-    <a class="btn" href="/">Abrir SharIA</a>
+    <h1>Instala SharIA<br />en tu celular.</h1>
+    <p>Añádela a la <b>pantalla de inicio</b> para abrirla como una app, sin buscar la dirección cada vez. Sigue los pasos de abajo.</p>
+    <a class="btn" href="/">Abrir SharIA ahora</a>
   </section>
 
   <section class="steps">
-    <h2>En iPhone / iPad</h2>
-    <ol>
-      <li>Abre esta página en <b>Safari</b>.</li>
-      <li>Pulsa <span class="pill">Compartir</span> (el cuadro con la flecha hacia arriba).</li>
-      <li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li>
-      <li>Aparecerá el icono de SharIA junto a tus apps.</li>
-    </ol>
+    <div id="iosSteps">
+      <h2>En iPhone / iPad</h2>
+      <ol>
+        <li>Abre esta página en <b>Safari</b>.</li>
+        <li>Pulsa <span class="pill">Compartir</span> (el cuadro con la flecha hacia arriba).</li>
+        <li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li>
+        <li>Aparecerá el icono de SharIA junto a tus apps.</li>
+      </ol>
+      <p class="hint">En iPhone, si la abriste en Chrome o en otra app, toca <b>⋯</b> y elige <b>Abrir en Safari</b> antes de instalar.</p>
+    </div>
 
-    <h2>En Android</h2>
-    <ol>
-      <li>Abre esta página en <b>Chrome</b>.</li>
-      <li>Pulsa el menú <b>⋮</b> y elige <b>Añadir a pantalla de inicio</b> o <b>Instalar app</b>.</li>
-      <li>Confirma. SharIA quedará como una app más.</li>
-    </ol>
+    <div id="androidSteps">
+      <h2>En Android</h2>
+      <ol>
+        <li>Abre esta página en <b>Chrome</b>.</li>
+        <li>Pulsa el menú <b>⋮</b> y elige <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>.</li>
+        <li>Confirma. SharIA quedará como una app más.</li>
+      </ol>
+    </div>
   </section>
 
   <div class="note">
@@ -216,14 +223,27 @@
     window.matchMedia('(display-mode: standalone)').matches;
   if (standalone) { location.replace('/'); return; }
 
-  const isPhone = !/^(127\.0\.0\.1|localhost|\[::1\])$/i.test(location.hostname);
+  const ua = navigator.userAgent || '';
+  const platform = navigator.platform || '';
+  const iOS = /iPhone|iPad|iPod/i.test(ua) ||
+    (/Mac/i.test(platform) && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isPhone = iOS || isAndroid || /Mobi/i.test(ua);
+
   if (isPhone) {
     document.getElementById('desktopCard').hidden = true;
     document.getElementById('phoneCard').hidden = false;
   }
+  if (iOS) {
+    document.getElementById('androidSteps').hidden = true;
+  } else if (isAndroid) {
+    document.getElementById('iosSteps').hidden = true;
+  }
 
   const urlEl = document.getElementById('url');
   const qrEl = document.getElementById('qr');
+  const ipHint = document.getElementById('ipHint');
+  const ipUrl = document.getElementById('ipUrl');
 
   function paint(url) {
     urlEl.textContent = url;
@@ -240,7 +260,16 @@
 
   fetch('/movil/info', { cache: 'no-store' })
     .then((response) => response.json())
-    .then((info) => paint(info.url || location.origin))
+    .then((info) => {
+      const install = info.installUrl || info.domainUrl || info.url || location.origin;
+      const ip = info.mobileUrl || info.url || '';
+      paint(install);
+      if (ip && ip !== install && ipHint && ipUrl) {
+        ipUrl.textContent = ip;
+        ipUrl.href = ip;
+        ipHint.hidden = false;
+      }
+    })
     .catch(() => paint(location.origin));
 
   document.getElementById('copy').addEventListener('click', async function () {

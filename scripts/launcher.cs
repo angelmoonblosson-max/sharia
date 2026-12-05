@@ -277,15 +277,19 @@ static class MiIA
         Process.Start(info);
     }
 
-    /// <summary>Abre una regla de firewall para que el celular pueda entrar por Wi-Fi.</summary>
+    /// <summary>Abre la regla de firewall del modo móvil.</summary>
     static void EnsureFirewallRule()
+    {
+        string port = ReadEnv("PORT");
+        if (string.IsNullOrWhiteSpace(port)) port = "8787";
+
+        EnsureRule("SharIA (celular)", "dir=in action=allow protocol=TCP localport=" + port + " profile=any");
+    }
+
+    static void EnsureRule(string ruleName, string spec)
     {
         try
         {
-            string port = ReadEnv("PORT");
-            if (string.IsNullOrWhiteSpace(port)) port = "8787";
-            const string ruleName = "SharIA (celular)";
-
             var check = new ProcessStartInfo("netsh", "advfirewall firewall show rule name=\"" + ruleName + "\"")
             {
                 UseShellExecute = false,
@@ -305,8 +309,7 @@ static class MiIA
 
             var add = new ProcessStartInfo(
                 "netsh",
-                "advfirewall firewall add rule name=\"" + ruleName + "\" dir=in action=allow protocol=TCP localport=" +
-                port + " profile=private")
+                "advfirewall firewall add rule name=\"" + ruleName + "\" " + spec)
             {
                 UseShellExecute = true,
                 Verb = "runas",
