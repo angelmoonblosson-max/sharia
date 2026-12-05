@@ -1,4 +1,4 @@
-﻿SharIA 1.2.0
+﻿SharIA 1.3.0
 ============
 
 Qué vas a instalar
@@ -9,6 +9,9 @@ SharIA, tu asistente de IA local para Windows. Incluye:
   - Imágenes, vídeo, voz y música
   - Node.js incluido (no hay que instalarlo)
   - ffmpeg incluido (no hay que instalarlo)
+
+¿Usas Linux? Hay un paquete aparte (SharIA-Linux-x86_64.tar.gz) con
+instalador ./install.sh. Este .exe es solo para Windows.
 
 Qué necesitas
 -------------

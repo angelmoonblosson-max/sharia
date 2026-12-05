@@ -3,7 +3,12 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-const FFMPEG_URL = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip';
+const isWindows = process.platform === 'win32';
+const FFMPEG_NAME = isWindows ? 'ffmpeg.exe' : 'ffmpeg';
+const FFPROBE_NAME = isWindows ? 'ffprobe.exe' : 'ffprobe';
+const FFMPEG_URL = isWindows
+  ? 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
+  : 'https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz';
 const SIZES = {
   '16:9': { w: 1280, h: 720 },
   '9:16': { w: 720, h: 1280 },
@@ -36,7 +41,8 @@ function run(bin, args, { timeoutMs = 180_000 } = {}) {
   });
 }
 
-function findInTree(dir) {
+function findInTree(dir, name = FFMPEG_NAME) {
+  const wanted = name.toLowerCase();
   const stack = [dir];
   while (stack.length) {
     const current = stack.pop();
@@ -49,7 +55,7 @@ function findInTree(dir) {
     for (const item of items) {
       const full = path.join(current, item.name);
       if (item.isDirectory()) stack.push(full);
-      else if (item.name.toLowerCase() === 'ffmpeg.exe') return full;
+      else if (item.name.toLowerCase() === wanted) return full;
     }
   }
   return null;
@@ -58,28 +64,38 @@ function findInTree(dir) {
 /** Localiza ffmpeg (bin/ffmpeg o PATH). Si falta, lo descarga una sola vez. */
 export async function ensureFfmpeg({ appDir, onNote = () => {} }) {
   const binRoot = path.join(appDir, 'bin');
+  const direct = [
+    path.join(binRoot, 'ffmpeg', FFMPEG_NAME),
+    path.join(binRoot, FFMPEG_NAME),
+  ];
+  for (const candidate of direct) {
+    if (fs.existsSync(candidate)) {
+      return { ffmpeg: candidate, ffprobe: path.join(path.dirname(candidate), FFPROBE_NAME) };
+    }
+  }
   const existing = fs.existsSync(binRoot) ? findInTree(binRoot) : null;
-  if (existing) return { ffmpeg: existing, ffprobe: path.join(path.dirname(existing), 'ffprobe.exe') };
+  if (existing) return { ffmpeg: existing, ffprobe: path.join(path.dirname(existing), FFPROBE_NAME) };
 
   onNote('Descargando ffmpeg para poder montar vídeos (una sola vez, ~110 MB)…');
   await fsp.mkdir(binRoot, { recursive: true });
-  const zipPath = path.join(binRoot, 'ffmpeg.zip');
+  const downloadName = isWindows ? 'ffmpeg.zip' : 'ffmpeg.tar.xz';
+  const archivePath = path.join(binRoot, downloadName);
 
   const response = await fetch(FFMPEG_URL, { signal: AbortSignal.timeout(900_000) });
   if (!response.ok) throw new Error(`No pude descargar ffmpeg (${response.status}).`);
-  await fsp.writeFile(zipPath, Buffer.from(await response.arrayBuffer()));
+  await fsp.writeFile(archivePath, Buffer.from(await response.arrayBuffer()));
 
   onNote('Descomprimiendo ffmpeg…');
   const extracted = path.join(binRoot, 'ffmpeg');
   await fsp.rm(extracted, { recursive: true, force: true });
   await fsp.mkdir(extracted, { recursive: true });
-  const unzip = await run('tar', ['-xf', zipPath, '-C', extracted], { timeoutMs: 300_000 });
+  const unzip = await run('tar', ['-xf', archivePath, '-C', extracted], { timeoutMs: 300_000 });
   if (unzip.code !== 0) throw new Error(`No pude descomprimir ffmpeg: ${unzip.stderr.slice(0, 200)}`);
-  await fsp.rm(zipPath, { force: true });
+  await fsp.rm(archivePath, { force: true });
 
   const ffmpeg = findInTree(extracted);
   if (!ffmpeg) throw new Error('La descarga de ffmpeg no contenía el ejecutable.');
-  return { ffmpeg, ffprobe: path.join(path.dirname(ffmpeg), 'ffprobe.exe') };
+  return { ffmpeg, ffprobe: path.join(path.dirname(ffmpeg), FFPROBE_NAME) };
 }
 
 /**

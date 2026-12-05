@@ -16,13 +16,35 @@ const SIZES = {
   '21:9': [1344, 576],
 };
 
+function findInPath(name) {
+  const dirs = String(process.env.PATH ?? '').split(path.delimiter);
+  for (const dir of dirs) {
+    if (!dir) continue;
+    const full = path.join(dir, name);
+    try {
+      if (fs.existsSync(full)) return full;
+    } catch { }
+  }
+  return null;
+}
+
 const BROWSERS = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   `${process.env.LOCALAPPDATA ?? ''}/Google/Chrome/Application/chrome.exe`,
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-];
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/usr/bin/microsoft-edge',
+  '/snap/bin/chromium',
+  findInPath('google-chrome'),
+  findInPath('chromium'),
+  findInPath('chromium-browser'),
+  findInPath('microsoft-edge'),
+].filter(Boolean);
 
 function findBrowser() {
   for (const candidate of BROWSERS) {

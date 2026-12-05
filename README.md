@@ -1,16 +1,26 @@
 # SharIA
 
-Asistente de inteligencia artificial propio, construido **desde cero** sobre Node.js (sin frameworks ni dependencias externas) y conectado a **Google Gemini**. Incluye servidor HTTP, autenticación, límites, memoria de conversación, streaming en tiempo real, compatibilidad con el SDK de OpenAI, una interfaz web de chat, un **Centro de control** del PC y un **agente local** que puede leer, escribir, ejecutar y organizar archivos. Se ejecuta con **`SharIA.exe`**, sin consola.
+Asistente de inteligencia artificial propio, construido **desde cero** sobre Node.js (sin frameworks ni dependencias externas) y conectado a **Google Gemini**. Incluye servidor HTTP, autenticación, límites, memoria de conversación, streaming en tiempo real, compatibilidad con el SDK de OpenAI, una interfaz web de chat, un **Centro de control** del PC y un **agente local** que puede leer, escribir, ejecutar y organizar archivos. Se ejecuta con **`SharIA.exe`** en Windows y con **`sharia`** en Linux, sin consola.
 
 ## Descargar
 
-**[⬇ Descargar SharIA-Setup.exe](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Setup.exe)** · **[ZIP portátil](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip)** · **[Página web](https://angelmoonblosson-max.github.io/sharia/)**
+**[⬇ Descargar SharIA-Setup.exe](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Setup.exe)** · **[Linux (.tar.gz)](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-x86_64.tar.gz)** · **[ZIP portátil](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip)** · **[Página web](https://angelmoonblosson-max.github.io/sharia/)**
 
-El instalador es un único `.exe` e incluye la app, Node.js y ffmpeg. No hace falta instalar nada más:
+El instalador de Windows es un único `.exe` e incluye la app, Node.js y ffmpeg. No hace falta instalar nada más:
 
 1. Ejecuta **`SharIA-Setup.exe`**.
 2. Sigue el asistente (no pide administrador).
 3. Al terminar, SharIA se abre y te pide tu clave de [Google AI Studio](https://aistudio.google.com/apikey).
+
+En **Linux** hay un paquete `.tar.gz` que también incluye Node.js y ffmpeg:
+
+```bash
+tar -xzf SharIA-Linux-x86_64.tar.gz
+cd SharIA-Linux
+./install.sh
+```
+
+El instalador de Linux no pide administrador: deja la app en `~/.local/share/SharIA`, crea el comando `sharia` y una entrada en el menú. La primera vez pide la clave de Gemini.
 
 > SharIA se ejecuta en tu PC. GitHub solo aloja la descarga. El paquete público no contiene claves.
 
@@ -19,6 +29,7 @@ sharia/
 ├── SharIA.exe             # Ejecutable: arranca la app y abre el Centro de control
 ├── SharIA-Setup.exe       # Instalador único para Windows (recomendado)
 ├── SharIA.zip             # Paquete portátil (app + Node + ffmpeg)
+├── SharIA-Linux-x86_64.tar.gz # Paquete para Linux (app + Node + ffmpeg)
 ├── crear-instalador.bat   # Crea/actualiza "SharIA-Setup.exe" con doble clic
 ├── crear-paquete.bat      # Crea/actualiza "SharIA.zip" con doble clic
 ├── src/
@@ -40,6 +51,8 @@ sharia/
 │   ├── build-exe.ps1     # Compila "SharIA.exe"
 │   ├── build-package.ps1 # Crea el ZIP portátil con todo incluido
 │   ├── build-installer.ps1 # Crea el instalador "SharIA-Setup.exe"
+│   ├── build-linux.ps1   # Crea "SharIA-Linux-x86_64.tar.gz"
+│   ├── linux/            # Lanzador, instalador y desinstalador de Linux
 │   ├── installer.iss     # Configuración de Inno Setup
 │   ├── installer-readme.txt # Texto del asistente de instalación
 │   ├── make-wizard.ps1   # Genera las imágenes del instalador
@@ -156,7 +169,52 @@ o `npm run build:zip`. Genera `SharIA.zip` (unos 120 MB) y lo copia al Escritori
 
 ---
 
-## 0.3 Usar SharIA en el celular (iPhone / Android)
+## 0.3 Linux (instalador .tar.gz)
+
+**`SharIA-Linux-x86_64.tar.gz`** incluye la app, Node.js y ffmpeg. No hace falta instalar nada más, y tampoco pide administrador.
+
+Requisitos: Linux **x86_64** con glibc 2.28 o superior (Ubuntu 20.04+, Debian 10+, Fedora 32+…) y un navegador. Para los avisos con ventana y el generador de imágenes local conviene tener `zenity` y Chrome/Chromium, pero no son obligatorios.
+
+```bash
+tar -xzf SharIA-Linux-x86_64.tar.gz
+cd SharIA-Linux
+./install.sh
+```
+
+El instalador:
+
+1. Copia la app a `~/.local/share/SharIA` (conserva tu `.env` si reinstalas).
+2. Genera tu clave local `API_ACCESS_KEY` si es la primera vez.
+3. Te pide la clave de Gemini (o la deja para después con `sharia --config`).
+4. Crea el comando `sharia` en `~/.local/bin` y una entrada en el menú de aplicaciones.
+5. Deja un acceso directo en el escritorio si existe esa carpeta.
+
+Comandos:
+
+```bash
+sharia              # Centro de control
+sharia --chat       # Chat
+sharia --mobile     # Modo móvil por Wi-Fi (QR)
+sharia --key        # Ver la clave local
+sharia --config     # Cambiar la clave de Gemini
+sharia --stop       # Detener el servidor
+```
+
+- En Linux el Centro de control del PC y algunas acciones concretas (captura de pantalla, procesos, portapapeles, brillo) siguen siendo funciones de Windows. El chat, el agente, la terminal, los archivos, el vídeo, la música, la voz, el móvil y la API funcionan en Linux.
+- Si el firewall está activo, permite el puerto para el celular: `sudo ufw allow 8787/tcp` o `sudo firewall-cmd --add-port=8787/tcp`.
+- Desinstalar: `~/.local/share/SharIA/uninstall.sh`. La carpeta `~/IA` y tus archivos no se borran.
+
+**Crear o actualizar el paquete de Linux** (en Windows, con Python 3 instalado):
+
+```bat
+npm run build:linux
+```
+
+Genera `dist\SharIA-Linux-x86_64.tar.gz`. Descarga Node.js y ffmpeg de Linux una sola vez y los guarda en `dist\linux-cache`.
+
+---
+
+## 0.4 Usar SharIA en el celular (iPhone / Android)
 
 SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instalar nada en el teléfono.
 

@@ -1,0 +1,336 @@
+#!/usr/bin/env sh
+# SharIA - lanzador para Linux.
+# Arranca el motor, abre el navegador y gestiona la clave local.
+set -eu
+
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ENV_FILE="$DIR/.env"
+PID_FILE="$DIR/.sharia.pid"
+LOG_FILE="$DIR/server.log"
+
+if [ -x "$DIR/bin/node" ]; then
+  NODE="$DIR/bin/node"
+else
+  NODE=$(command -v node 2>/dev/null || true)
+fi
+if [ -z "${NODE:-}" ]; then
+  echo "SharIA: no encuentro Node.js. Reinstala el paquete." >&2
+  exit 1
+fi
+
+read_env() {
+  [ -f "$ENV_FILE" ] || return 0
+  sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1 | tr -d '\r'
+}
+
+write_env() {
+  "$NODE" -e '
+const fs = require("fs");
+const [file, name, value] = process.argv.slice(1);
+let text = "";
+try { text = fs.readFileSync(file, "utf8"); } catch {}
+const line = name + "=" + value;
+const re = new RegExp("^" + name + "=.*$", "m");
+if (re.test(text)) text = text.replace(re, line);
+else text = text.replace(/\s*$/, "") + "\n" + line + "\n";
+fs.writeFileSync(file, text);
+' "$ENV_FILE" "$1" "$2"
+}
+
+generate_key() {
+  "$NODE" -e 'console.log("sk-local-" + require("crypto").randomBytes(24).toString("base64url"))'
+}
+
+has_gemini() {
+  local_key=$(read_env GEMINI_API_KEY)
+  [ "${#local_key}" -ge 20 ] || return 1
+  printf '%s' "$local_key" | grep -qiE 'tu_api_key|cambia' && return 1
+  return 0
+}
+
+ensure_env() {
+  if [ ! -f "$ENV_FILE" ]; then
+    cp "$DIR/.env.example" "$ENV_FILE"
+  fi
+  local_key=$(read_env API_ACCESS_KEY)
+  case "$local_key" in
+    ''|*cambia*) write_env API_ACCESS_KEY "$(generate_key)" ;;
+  esac
+  workdir=$(read_env AGENT_WORKDIR)
+  [ -n "$workdir" ] || {
+    workdir="$HOME/IA"
+    write_env AGENT_WORKDIR "$workdir"
+  }
+  mkdir -p "$workdir" 2>/dev/null || true
+  PORT=$(read_env PORT)
+  [ -n "$PORT" ] || PORT=8787
+}
+
+is_running() {
+  [ -f "$PID_FILE" ] || return 1
+  pid=$(cat "$PID_FILE" 2>/dev/null || true)
+  [ -n "$pid" ] || return 1
+  kill -0 "$pid" 2>/dev/null
+}
+
+health_ok() {
+  "$NODE" -e '
+fetch("http://127.0.0.1:" + process.argv[1] + "/health")
+  .then((r) => process.exit(r.ok ? 0 : 1))
+  .catch(() => process.exit(1));
+' "$PORT" >/dev/null 2>&1
+}
+
+server_is_lan() {
+  "$NODE" -e '
+fetch("http://127.0.0.1:" + process.argv[1] + "/movil/info")
+  .then((r) => r.json())
+  .then((j) => process.exit(j && j.lan ? 0 : 1))
+  .catch(() => process.exit(2));
+' "$PORT" >/dev/null 2>&1
+}
+
+lan_ip() {
+  "$NODE" -e '
+const os = require("os");
+const all = [];
+for (const list of Object.values(os.networkInterfaces())) {
+  for (const item of list || []) {
+    if (item.family !== "IPv4" || item.internal) continue;
+    if (item.address.startsWith("169.254.")) continue;
+    all.push(item.address);
+  }
+}
+const score = (ip) => ip.startsWith("192.168.") ? 0 : ip.startsWith("10.") ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : 3;
+all.sort((a, b) => score(a) - score(b));
+if (all[0]) console.log(all[0]);
+'
+}
+
+show_key() {
+  key=$(read_env API_ACCESS_KEY)
+  if [ -z "$key" ]; then
+    echo "SharIA: todavía no hay clave local. Abre SharIA una vez para crearla." >&2
+    return 1
+  fi
+  if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+    zenity --entry --title="SharIA" \
+      --text="Tu clave local de acceso (Ctrl+C para copiarla):" \
+      --entry-text="$key" --width=480 2>/dev/null || true
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v kdialog >/dev/null 2>&1; then
+    kdialog --inputbox "Tu clave local de acceso:" "$key" 2>/dev/null || true
+  else
+    printf '\nSharIA - clave local de acceso:\n\n  %s\n\n' "$key"
+  fi
+}
+
+ask_gemini() {
+  if has_gemini; then return 0; fi
+  echo "SharIA necesita una clave de Gemini (gratis en https://aistudio.google.com/apikey)."
+  key=""
+  if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+    key=$(zenity --entry --title="SharIA" --hide-text --width=520 \
+      --text="Pega tu clave de Gemini (Google AI Studio):") || return 1
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v kdialog >/dev/null 2>&1; then
+    key=$(kdialog --password "Pega tu clave de Gemini (Google AI Studio):") || return 1
+  else
+    printf 'Pega tu clave de Gemini: '
+    read -r key || return 1
+  fi
+  key=$(printf '%s' "$key" | tr -d '\r\n ' )
+  [ -n "$key" ] || return 1
+  write_env GEMINI_API_KEY "$key"
+  echo "Clave de Gemini guardada."
+}
+
+stop_server() {
+  if is_running; then
+    pid=$(cat "$PID_FILE" 2>/dev/null || true)
+    if [ -n "$pid" ]; then
+      kill "$pid" 2>/dev/null || true
+      i=0
+      while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 40 ]; do
+        sleep 0.1
+        i=$((i + 1))
+      done
+      kill -9 "$pid" 2>/dev/null || true
+    fi
+  fi
+  rm -f "$PID_FILE"
+  if command -v pkill >/dev/null 2>&1; then
+    pkill -f -- "$DIR/src/server.mjs" 2>/dev/null || true
+  fi
+}
+
+start_server() {
+  ensure_env
+  if ! has_gemini; then
+    ask_gemini || {
+      echo "SharIA: falta la clave de Gemini. Edita $ENV_FILE o ejecuta: $DIR/SharIA --config" >&2
+      exit 1
+    }
+  fi
+
+  if is_running && health_ok; then
+    return 0
+  fi
+  rm -f "$PID_FILE"
+
+  (
+    cd "$DIR" || exit 1
+    HOST="$HOST" PORT="$PORT" exec "$NODE" src/server.mjs >>"$LOG_FILE" 2>&1
+  ) &
+  echo "$!" >"$PID_FILE"
+
+  i=0
+  while [ "$i" -lt 80 ]; do
+    if health_ok; then
+      return 0
+    fi
+    if ! is_running; then
+      break
+    fi
+    sleep 0.25
+    i=$((i + 1))
+  done
+
+  echo "SharIA no pudo arrancar. Últimas líneas de $LOG_FILE:" >&2
+  tail -n 20 "$LOG_FILE" >&2 2>/dev/null || true
+  if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+    zenity --error --title="SharIA" --text="SharIA no pudo arrancar. Revisa $LOG_FILE." 2>/dev/null || true
+  fi
+  exit 1
+}
+
+ensure_mode() {
+  want_lan=$1
+  is_running || return 0
+  if server_is_lan; then
+    current=1
+  else
+    current=0
+  fi
+  if [ "$want_lan" -eq 1 ] && [ "$current" -eq 0 ]; then
+    stop_server
+  fi
+  if [ "$want_lan" -eq 0 ] && [ "$current" -eq 1 ]; then
+    stop_server
+  fi
+}
+
+open_url() {
+  if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$1" >/dev/null 2>&1 &
+  elif [ -n "${BROWSER:-}" ]; then
+    "$BROWSER" "$1" >/dev/null 2>&1 &
+  else
+    printf 'Abre esta dirección en el navegador: %s\n' "$1"
+  fi
+}
+
+show_urls() {
+  lan=$(lan_ip)
+  printf '\n  PC:      http://127.0.0.1:%s\n' "$PORT"
+  if [ -n "$lan" ] && server_is_lan; then
+    printf '  Celular: http://%s:%s/movil\n' "$lan" "$PORT"
+    printf '  Dominio: http://sharia.%s.sslip.io:%s/movil\n' "$lan" "$PORT"
+  fi
+  printf '\n'
+}
+
+version() {
+  "$NODE" -e '
+const fs = require("fs");
+try { console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version); }
+catch { console.log("1.3.0"); }
+' "$DIR/package.json"
+}
+
+usage() {
+  cat <<'EOF'
+SharIA para Linux
+
+Uso:
+  SharIA                 Abre el Centro de control
+  SharIA --chat          Abre el chat
+  SharIA --mobile        Modo móvil por Wi-Fi (QR y dominio)
+  SharIA --key           Muestra tu clave local de acceso
+  SharIA --config        Configura la clave de Gemini
+  SharIA --welcome       Muestra la clave y deja el motor listo
+  SharIA --stop          Detiene el servidor
+  SharIA --no-open       Arranca sin abrir el navegador
+  SharIA --version       Muestra la versión
+EOF
+}
+
+HOST=127.0.0.1
+ensure_env
+
+case "${1:-}" in
+  --key)
+    show_key
+    ;;
+  --config|--setup)
+    ask_gemini
+    show_key
+    ;;
+  --welcome)
+    if [ ! -f "$HOME/.config/SharIA/no-welcome" ]; then
+      show_key
+    fi
+    if has_gemini; then
+      ensure_mode 0
+      start_server
+    else
+      echo "SharIA: configura tu clave de Gemini con: $DIR/SharIA --config" >&2
+    fi
+    ;;
+  --mobile)
+    HOST=0.0.0.0
+    ensure_mode 1
+    start_server
+    show_urls
+    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi 'Status: active'; then
+      echo "  Firewall ufw activo. Si el celular no entra: sudo ufw allow $PORT/tcp"
+    fi
+    if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+      echo "  Firewall firewalld activo. Si el celular no entra: sudo firewall-cmd --add-port=$PORT/tcp"
+    fi
+    open_url "http://127.0.0.1:$PORT/movil"
+    ;;
+  --stop)
+    stop_server
+    echo "SharIA detenido."
+    ;;
+  --chat)
+    ensure_mode 0
+    start_server
+    open_url "http://127.0.0.1:$PORT/"
+    ;;
+  --panel)
+    ensure_mode 0
+    start_server
+    open_url "http://127.0.0.1:$PORT/panel"
+    ;;
+  --no-open)
+    ensure_mode 0
+    start_server
+    show_urls
+    ;;
+  --version|-v)
+    version
+    ;;
+  --help|-h)
+    usage
+    ;;
+  '')
+    ensure_mode 0
+    start_server
+    open_url "http://127.0.0.1:$PORT/panel"
+    ;;
+  *)
+    echo "Opción no reconocida: $1" >&2
+    usage >&2
+    exit 1
+    ;;
+esac

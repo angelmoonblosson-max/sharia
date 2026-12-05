@@ -1,0 +1,135 @@
+SharIA para Linux - LEEME
+=========================
+
+SharIA es tu asistente de IA local. La app corre en este equipo y el chat
+se abre en tu navegador. Incluye Node.js y ffmpeg: no tienes que instalar
+nada más (solo una clave gratuita de Gemini).
+
+Requisitos
+----------
+- Linux x86_64 (64 bits), con entorno de escritorio y navegador.
+- glibc 2.28 o superior (Ubuntu 20.04+, Debian 10+, Fedora 32+...).
+- Internet para hablar con Gemini y para el dominio del celular.
+- Opcional: zenity o kdialog para los avisos con ventana.
+- Opcional: Chrome/Chromium para el generador de imágenes local.
+  (Sin él, las imágenes se generan con Gemini.)
+
+Instalar
+--------
+1. Descomprime:
+     tar -xzf SharIA-Linux-x86_64.tar.gz
+2. Entra en la carpeta:
+     cd SharIA-Linux
+3. Instala (sin administrador):
+     ./install.sh
+4. Se instala en ~/.local/share/SharIA y crea el comando "sharia" y una
+   entrada en el menú de aplicaciones. También deja un acceso en el
+   escritorio si existe.
+5. La primera vez te pide tu clave de Gemini. La consigues gratis en:
+     https://aistudio.google.com/apikey
+
+Si no tienes "sharia" en el PATH, abre SharIA desde el menú o ejecuta:
+     ~/.local/share/SharIA/SharIA
+
+También puedes usar la carpeta sin instalar:
+     ./SharIA
+
+Comandos
+--------
+  sharia              Abre el Centro de control
+  sharia --chat       Abre el chat
+  sharia --mobile     Modo móvil por Wi-Fi (QR, dominio e IP)
+  sharia --key        Muestra tu clave local de acceso
+  sharia --config     Cambia la clave de Gemini
+  sharia --welcome    Muestra la clave y deja el motor listo
+  sharia --stop       Detiene el servidor
+  sharia --no-open    Arranca sin abrir el navegador
+  sharia --version    Muestra la versión
+
+Celular por Wi-Fi (iPhone / Android)
+------------------------------------
+1. En el PC: sharia --mobile
+2. Se abre una página con un código QR.
+3. Escanéalo con la cámara del celular (misma Wi-Fi).
+4. El QR abre la página de instalación:
+   - iPhone/iPad: Safari -> Compartir -> Añadir a pantalla de inicio.
+   - Android: Chrome -> menú -> Instalar app o Añadir a pantalla de inicio.
+5. La primera vez el celular pide la clave local (sharia --key).
+
+La página muestra un dominio automático:
+  http://sharia.TU_IP.sslip.io:8787/movil
+y la IP como respaldo:
+  http://TU_IP:8787/movil
+
+Si el firewall está activo, permite el puerto (una vez):
+  ufw:        sudo ufw allow 8787/tcp
+  firewalld:  sudo firewall-cmd --add-port=8787/tcp
+  nftables:   añade una regla para tcp/8787
+
+Al abrir SharIA normalmente vuelve a escuchar solo en 127.0.0.1.
+
+Tus dos claves
+--------------
+1) GEMINI_API_KEY (privada, NO se comparte)
+   Es la que hace funcionar la IA. Se guarda en .env y se cambia con:
+     sharia --config
+   No se envía a GitHub. No se la des a nadie.
+
+2) API_ACCESS_KEY (clave local, se comparte solo con quien confíes)
+   Es la que se escribe en el celular. Se ve con:
+     sharia --key
+   También se usa en la API:
+     x-api-key: sk-local-...
+     Authorization: Bearer sk-local-...
+
+Todas las personas que entren a TU SharIA usan TU clave local y TU clave de
+Gemini (y tu cuota). No tienen su propia cuenta salvo que instalen SharIA en
+su propio equipo con su propia GEMINI_API_KEY.
+
+Privacidad y chats
+------------------
+- Los chats se guardan en el navegador de cada dispositivo, no en el servidor.
+- Dos celulares distintos no comparten el historial.
+- SharIA no copia tus archivos a otros equipos.
+- El agente trabaja en TU carpeta IA (~/IA por defecto). Quien tenga la clave
+  local puede pedirle que lea o ejecute cosas ahí; en modo seguro pide
+  aprobación y en modo peligroso no. Comparte la clave solo con confianza.
+
+Diferencia con Windows
+----------------------
+- El chat, el agente, la terminal, los archivos, el vídeo, la música, la voz,
+  el móvil y la API funcionan en Linux.
+- El Centro de control del PC y algunas acciones (captura de pantalla,
+  procesos, brillo, portapapeles) usan funciones de Windows; en Linux esas
+  partes pueden aparecer vacías o no disponibles.
+- Los accesos directos y el aviso de clave al iniciar sesión son propios de
+  Windows. En Linux usa "sharia --key" o "sharia --welcome".
+- El generador de imágenes local necesita Chrome/Chromium instalado; si no
+  está, se usa la generación normal con Gemini.
+
+Carpetas
+--------
+  ~/.local/share/SharIA       Aplicación instalada
+  ~/.local/share/SharIA/.env  Claves y configuración (NO compartir)
+  ~/.local/bin/sharia         Comando del usuario
+  ~/IA                        Carpeta de trabajo del agente
+
+Desinstalar
+-----------
+  ~/.local/share/SharIA/uninstall.sh
+o, si ya no existe la carpeta:
+  rm -rf ~/.local/share/SharIA ~/.local/bin/sharia \
+    ~/.local/share/applications/sharia.desktop
+La carpeta ~/IA y tus archivos no se borran.
+
+Seguridad
+---------
+- Nunca compartas .env: contiene tu clave de Gemini y la local.
+- No uses el ZIP de Windows con tus claves para otras personas; usa el
+  instalador público o el paquete de Linux sin .env.
+- Si compartiste tu clave local, cámbiala editando API_ACCESS_KEY en .env
+  y reiniciando SharIA.
+
+Más información:
+  https://angelmoonblosson-max.github.io/sharia/
+  https://github.com/angelmoonblosson-max/sharia

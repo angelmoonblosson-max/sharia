@@ -56,6 +56,18 @@ const num = (value) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+function readText(file) {
+  try { return fs.readFileSync(file, 'utf8').trim(); } catch { return ''; }
+}
+
+function runSimple(command, args = [], timeout = 8_000) {
+  return new Promise((resolve) => {
+    execFile(command, args, { timeout, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' }, (error, stdout) => {
+      resolve(error ? '' : String(stdout ?? '').trim());
+    });
+  });
+}
+
 /* ------------------------------ Caché ------------------------------ */
 
 const cache = new Map();
@@ -108,7 +120,80 @@ $monitors = @(Get-CimInstance Win32_DesktopMonitor | Select-Object Name, ScreenW
 `;
 
 export async function components() {
-  if (!isWin) return null;
+  if (!isWin) {
+    return memo('components', 30_000, async () => {
+      const cpuList = os.cpus();
+      const release = readText('/etc/os-release');
+      const pretty = /^PRETTY_NAME="?([^"\n]+)"?/m.exec(release)?.[1] ?? 'Linux';
+      const volumes = [];
+      const df = await runSimple('df', ['-B1P']);
+      for (const line of df.split('\n').slice(1)) {
+        const match = /^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+%\s+(.+)$/.exec(line.trim());
+        if (!match) continue;
+        const [, source, total, , free, mount] = match;
+        if (/^(tmpfs|devtmpfs|squashfs|overlay|none)$/.test(source)) continue;
+        if (mount.startsWith('/snap/') || mount.startsWith('/boot/efi')) continue;
+        if (num(total) === 0) continue;
+        volumes.push({
+          id: mount,
+          label: mount,
+          total: num(total),
+          free: num(free),
+          filesystem: source,
+        });
+      }
+      const disks = [];
+      const lsblk = await runSimple('lsblk', ['-b', '-d', '-o', 'NAME,MODEL,SIZE,TYPE']);
+      for (const line of lsblk.split('\n').slice(1)) {
+        const parts = line.trim().split(/\s+/);
+        if (parts.length < 4 || parts[parts.length - 1] !== 'disk') continue;
+        const size = num(parts[parts.length - 2]);
+        const name = parts[0];
+        const model = parts.slice(1, -2).join(' ') || name;
+        disks.push({ model, size, media: 'disco', interface: '' });
+      }
+      const gpus = [];
+      const lspci = await runSimple('lspci', []);
+      for (const line of lspci.split('\n')) {
+        if (!/(VGA compatible controller|3D controller|Display controller)/i.test(line)) continue;
+        const name = line.split(':').slice(2).join(':').trim();
+        if (name) gpus.push({ name, memory: 0, driver: '' });
+      }
+      return {
+        os: {
+          caption: pretty,
+          version: os.release(),
+          build: '',
+          arch: os.arch(),
+          install: '',
+          boot: new Date(Date.now() - os.uptime() * 1000).toISOString(),
+        },
+        computer: {
+          name: os.hostname(),
+          manufacturer: '',
+          model: '',
+          domain: '',
+          user: os.userInfo().username,
+          ram: os.totalmem(),
+        },
+        cpu: {
+          name: cpuList[0]?.model ?? 'CPU',
+          cores: cpuList.length,
+          threads: cpuList.length,
+          maxClock: cpuList[0]?.speed ?? 0,
+          socket: '',
+        },
+        gpus,
+        ramModules: [],
+        disks,
+        volumes,
+        board: {},
+        bios: {},
+        battery: null,
+        monitors: [],
+      };
+    });
+  }
   return memo('components', 30_000, async () => {
     const raw = (await psJson(COMPONENTS_SCRIPT, 30_000)) ?? {};
     return {

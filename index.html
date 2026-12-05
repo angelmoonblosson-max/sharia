@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SharIA — Tu IA local para Windows</title>
-<meta name="description" content="SharIA es un asistente de IA para Windows con control del PC, imágenes, vídeo, voz y música. Se ejecuta en tu equipo. Descarga gratis." />
+<title>SharIA - Tu IA local para Windows y Linux</title>
+<meta name="description" content="SharIA es un asistente de IA para Windows y Linux con control del PC, imágenes, vídeo, voz y música. Se ejecuta en tu equipo. Descarga gratis." />
 <meta name="theme-color" content="#050505" />
-<meta property="og:title" content="SharIA — Tu IA local para Windows" />
+<meta property="og:title" content="SharIA - Tu IA local para Windows y Linux" />
 <meta property="og:description" content="Controla tu PC, crea imágenes y vídeo, habla con ella. Todo desde tu propio equipo." />
 <meta property="og:type" content="website" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050505'/%3E%3Cpath d='M14 44 26 20M27 44 39 20M40 44 52 20' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
@@ -243,7 +243,7 @@
 <main id="top">
   <div class="wrap hero">
     <div>
-      <div class="eyebrow"><i></i> Windows · Local · Con control de tu PC</div>
+      <div class="eyebrow"><i></i> Windows y Linux · Local · Con control de tu PC</div>
       <h1>Tu PC.<br />Tu IA.<br /><em>Sin límites.</em></h1>
       <p class="lede">
         SharIA es un asistente que vive en tu ordenador: chatea, controla el equipo,
@@ -253,7 +253,11 @@
       <div class="actions">
         <a class="btn primary" href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
-          Descargar instalador
+          Descargar para Windows
+        </a>
+        <a class="btn" href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-x86_64.tar.gz">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+          Descargar para Linux
         </a>
         <a class="btn" href="https://github.com/angelmoonblosson-max/sharia" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.6.5.5 5.6.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.3c0 .4.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.6 18.4.5 12 .5Z"/></svg>
@@ -262,7 +266,7 @@
       </div>
       <div class="meta">
         <span>Windows 10 / 11</span><i></i>
-        <span>Instalador de 78 MB</span><i></i>
+        <span>Linux x86_64</span><i></i>
         <span>Node y ffmpeg incluidos</span><i></i>
         <span>Gratis</span>
       </div>
@@ -361,29 +365,31 @@
     <div class="wrap">
       <div class="section-head">
         <h2>De cero a usarla<br />en tres pasos.</h2>
-        <p>Descarga un solo .exe, ejecútalo y abre SharIA. Sin dependencias ni instalaciones raras.</p>
+        <p>Windows: descarga un solo .exe y ejecútalo. Linux: descomprime el .tar.gz y ejecuta <code>./install.sh</code>. Sin dependencias ni instalaciones raras.</p>
       </div>
       <div class="steps">
         <article class="step">
           <h3>Descarga el instalador</h3>
-          <p>Pulsa <b>Descargar instalador</b>. Es un único <code>SharIA-Setup.exe</code> de unos 78 MB con la app, Node.js y ffmpeg dentro.</p>
+          <p>En Windows pulsa <b>Descargar para Windows</b>: es un único <code>SharIA-Setup.exe</code> de unos 78 MB con la app, Node.js y ffmpeg dentro. En Linux pulsa <b>Descargar para Linux</b>.</p>
         </article>
         <article class="step">
-          <h3>Ejecuta SharIA-Setup.exe</h3>
-          <p>Sigue el asistente. Se instala sin administrador, crea los accesos directos y deja activado el inicio con Windows. Al abrirla por primera vez te pide tu clave de Google AI Studio.</p>
+          <h3>Instálala</h3>
+          <p>En Windows ejecuta <code>SharIA-Setup.exe</code> y sigue el asistente (sin administrador). En Linux ejecuta <code>tar -xzf SharIA-Linux-x86_64.tar.gz</code>, entra en la carpeta y lanza <code>./install.sh</code>.</p>
         </article>
         <article class="step">
           <h3>Abre SharIA</h3>
-          <p>Al terminar se abre sola. Si Windows avisa, pulsa <i>Más información → Ejecutar de todos modos</i>.</p>
+          <p>Al terminar se abre sola y te pide tu clave de Google AI Studio. En Windows, si avisa SmartScreen, pulsa <i>Más información → Ejecutar de todos modos</i>. En Linux, ábrela con <code>sharia</code> desde el menú o la terminal.</p>
         </article>
       </div>
       <div class="callout">
         <b>Necesitas una clave de Gemini.</b> Es gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:underline">aistudio.google.com/apikey</a>.
-        SharIA se ejecuta en tu PC; GitHub solo aloja la descarga. Tus archivos no se suben a GitHub.
+        SharIA se ejecuta en tu equipo; GitHub solo aloja la descarga. Tus archivos no se suben a GitHub.
         <br /><br />
-        ¿Prefieres no instalar nada? Descarga el <a href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip" target="_blank" rel="noopener" style="text-decoration:underline"><b>ZIP portátil</b></a> (120 MB) y descomprímelo.
+        ¿Prefieres no instalar nada en Windows? Descarga el <a href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip" target="_blank" rel="noopener" style="text-decoration:underline"><b>ZIP portátil</b></a> (120 MB) y descomprímelo.
         <br /><br />
-        <b>También en el celular:</b> con SharIA abierta en el PC, entra en <b>Inicio → SharIA → Usar en el móvil</b> y escanea el QR. Funciona en iPhone y Android por la misma Wi-Fi, sin App Store.
+        <b>Linux:</b> el paquete (<a href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-x86_64.tar.gz" target="_blank" rel="noopener" style="text-decoration:underline">SharIA-Linux-x86_64.tar.gz</a>, ~100 MB) también incluye Node.js y ffmpeg. Instala en <code>~/.local/share/SharIA</code>, crea el comando <code>sharia</code> y una entrada en el menú. Comandos: <code>sharia</code>, <code>sharia --chat</code>, <code>sharia --mobile</code>, <code>sharia --key</code>, <code>sharia --config</code>.
+        <br /><br />
+        <b>También en el celular:</b> con SharIA abierta en el PC, entra en <b>Inicio → SharIA → Usar en el móvil</b> (o <code>sharia --mobile</code> en Linux) y escanea el QR. Funciona en iPhone y Android por la misma Wi-Fi, sin App Store.
       </div>
     </div>
   </section>
@@ -404,16 +410,16 @@
           <p>El agente trabaja dentro de una carpeta local y no sube tus archivos a GitHub. Lo que escribes en el chat se envía a Google Gemini para generar la respuesta, como en cualquier IA en la nube.</p>
         </details>
         <details>
-          <summary>¿Instalador o ZIP?</summary>
-          <p>El <b>instalador .exe</b> es lo más fácil: un solo archivo, se instala sin administrador, crea los accesos directos y trae desinstalador. El <b>ZIP</b> es portátil: lo descomprimes donde quieras y ejecutas <code>SharIA.exe</code> sin instalar nada.</p>
+          <summary>¿Instalador, ZIP o Linux?</summary>
+          <p>En Windows, el <b>instalador .exe</b> es lo más fácil: un solo archivo, se instala sin administrador, crea los accesos directos y trae desinstalador. El <b>ZIP</b> es portátil: lo descomprimes donde quieras y ejecutas <code>SharIA.exe</code> sin instalar nada. En <b>Linux</b> descarga el <code>.tar.gz</code>, ejecuta <code>./install.sh</code> y usa el comando <code>sharia</code>.</p>
         </details>
         <details>
           <summary>¿Dónde veo mi clave de acceso local?</summary>
-          <p>Al iniciar sesión en Windows, SharIA te muestra tu clave local con un botón para copiarla. Si prefieres que no aparezca, marca <i>No volver a mostrar esta clave</i>. También puedes abrirla cuando quieras en <b>Inicio → SharIA → Ver mi clave</b> o ejecutando <code>SharIA.exe --key</code>.</p>
+          <p>En Windows, al iniciar sesión SharIA te muestra tu clave local con un botón para copiarla. Si prefieres que no aparezca, marca <i>No volver a mostrar esta clave</i>. También puedes abrirla cuando quieras en <b>Inicio → SharIA → Ver mi clave</b> o ejecutando <code>SharIA.exe --key</code>. En Linux usa <code>sharia --key</code>.</p>
         </details>
         <details>
           <summary>¿Se puede usar en el celular?</summary>
-          <p>Sí. En el PC abre <b>Inicio → SharIA → Usar en el móvil</b> y escanea el QR con el celular (los dos en la misma Wi-Fi). La página te da un dominio automático (<b>sharia.TU_IP.sslip.io</b>); si tu red no lo resuelve, usa la IP que aparece bajo el QR. En iPhone: Safari → Compartir → <b>Añadir a pantalla de inicio</b>. En Android: Chrome → menú → <b>Instalar app</b>. El PC tiene que estar encendido y la primera vez el celular pide la clave local.</p>
+          <p>Sí. En el PC abre <b>Inicio → SharIA → Usar en el móvil</b> (en Linux: <code>sharia --mobile</code>) y escanea el QR con el celular (los dos en la misma Wi-Fi). La página te da un dominio automático (<b>sharia.TU_IP.sslip.io</b>); si tu red no lo resuelve, usa la IP que aparece bajo el QR. En iPhone: Safari → Compartir → <b>Añadir a pantalla de inicio</b>. En Android: Chrome → menú → <b>Instalar app</b>. El PC tiene que estar encendido y la primera vez el celular pide la clave local.</p>
         </details>
         <details>
           <summary>¿Es gratis?</summary>
@@ -421,7 +427,7 @@
         </details>
         <details>
           <summary>¿Sirve en Mac o Linux?</summary>
-          <p>La descarga oficial es para Windows 10/11. El motor es Node.js y el código está en GitHub, así que se puede adaptar, pero el .exe y los accesos directos son de Windows.</p>
+          <p>Hay descarga oficial para <b>Windows 10/11</b> y para <b>Linux x86_64</b> (Ubuntu 20.04+, Debian 10+, Fedora 32+…). En Linux el paquete incluye Node.js y ffmpeg y se instala con <code>./install.sh</code>. El chat, el agente, la terminal, los archivos, el vídeo, la música, la voz, el móvil y la API funcionan; las funciones exclusivas de Windows (captura de pantalla, procesos, brillo, portapapeles) pueden no estar disponibles. En <b>Mac</b> no hay instalador: el motor es Node.js y el código está en GitHub, así que se puede adaptar.</p>
         </details>
         <details>
           <summary>¿Qué pasa con mi clave de Gemini?</summary>
