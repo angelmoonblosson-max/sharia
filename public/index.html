@@ -1791,7 +1791,7 @@
     <div class="danger-icon" aria-hidden="true">!</div>
     <h2 id="dangerTitle">Modo peligroso</h2>
     <p>La IA dejará de pedirte permiso. Podrá <b>crear, modificar y borrar archivos</b> y <b>ejecutar comandos</b> por su cuenta dentro de:</p>
-    <code class="danger-path" id="dangerPath">C:\Users\Cocoa_0.9\IA</code>
+    <code class="danger-path" id="dangerPath">tu carpeta IA</code>
     <p class="danger-note">Solo actúa dentro de esa carpeta. Los comandos que afectan a todo Windows siguen bloqueados. Puedes desactivarlo en cualquier momento.</p>
     <div class="danger-actions">
       <button class="btn" id="dangerCancel" type="button">Cancelar</button>
@@ -2507,7 +2507,7 @@
       setMode('auto');
       return;
     }
-    dangerPath.textContent = state.agent?.workdir || 'C:\\Users\\Cocoa_0.9\\IA';
+    dangerPath.textContent = state.agent?.workdir || 'tu carpeta IA';
     dangerDialog.showModal();
   }
 

@@ -162,7 +162,7 @@ SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instal
 
 1. En el PC, abre **Inicio → SharIA → Usar en el móvil** (o ejecuta `SharIA.exe --mobile`).
 2. Windows puede pedir permiso para abrir el puerto 8787 la primera vez. Acepta.
-3. Se abre una página con un **código QR** y un dominio automático (por ejemplo **http://sharia.192.168.1.5.sslip.io:8787/movil**). Escanea el QR con la cámara del celular: te lleva a la página de instalación.
+3. Se abre una página con un **código QR** y un dominio automático (por ejemplo **http://sharia.TU_IP.sslip.io:8787/movil**). Escanea el QR con la cámara del celular: te lleva a la página de instalación.
 4. En **iPhone/iPad**: Safari → **Compartir** → **Añadir a pantalla de inicio**. En **Android**: Chrome → menú **⋮** → **Instalar app** o **Añadir a pantalla de inicio**.
 5. La primera vez el celular pide la clave local. Puedes verla en el PC en **Inicio → SharIA → Ver mi clave**.
 
@@ -213,7 +213,7 @@ El programa **SharIA** abre directamente el **Centro de control** (`/panel`); de
 
 La IA deja de ser un chat: recibe herramientas reales y trabaja en tu equipo como un asistente.
 
-**Todo ocurre dentro de `AGENT_WORKDIR`** (`C:\Users\Cocoa_0.9\IA` por defecto). Cualquier ruta fuera de esa carpeta se rechaza, incluso con `..` o rutas absolutas.
+**Todo ocurre dentro de `AGENT_WORKDIR`** (por defecto, la carpeta `IA` de tu propio usuario, por ejemplo `C:\Users\TU_USUARIO\IA`). Cualquier ruta fuera de esa carpeta se rechaza, incluso con `..` o rutas absolutas.
 
 Herramientas disponibles:
 
@@ -329,7 +329,7 @@ Estado del agente local, su carpeta y sus herramientas.
 ```json
 {
   "enabled": true,
-  "workdir": "C:\\Users\\Cocoa_0.9\\IA",
+  "workdir": "C:\\Users\\TU_USUARIO\\IA",
   "autoApprove": false,
   "allowShell": true,
   "maxSteps": 10,
@@ -349,7 +349,7 @@ curl -X POST http://127.0.0.1:8787/v1/agent ^
 Eventos SSE:
 
 ```
-data: {"type":"start","model":"gemini-3.5-flash","mode":"auto","workdir":"C:\\Users\\Cocoa_0.9\\IA"}
+data: {"type":"start","model":"gemini-3.5-flash","mode":"auto","workdir":"C:\\Users\\TU_USUARIO\\IA"}
 data: {"type":"delta","text":"Voy a crear el archivo…"}
 data: {"type":"tool","phase":"start","id":"tool_1a2b","summary":"Escribir hola.txt","risk":"medium"}
 data: {"type":"approval","approval":{"id":"ap_9f3c","summary":"Escribir hola.txt","risk":"medium"}}
