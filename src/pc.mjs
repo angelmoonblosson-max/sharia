@@ -403,6 +403,7 @@ export function quickLocations() {
     ['Música', path.join(home, 'Music')],
     ['Carpeta de la IA', config.agentWorkdir],
   ];
+  if (!isWin) candidates.push(['Sistema', '/']);
   const seen = new Set();
   const locations = [];
   for (const [label, full] of candidates) {
@@ -414,6 +415,7 @@ export function quickLocations() {
 }
 
 export function drives() {
+  if (!isWin) return [];
   const found = [];
   for (let code = 65; code <= 90; code += 1) {
     const letter = String.fromCharCode(code);
@@ -448,7 +450,7 @@ export async function listFiles({ dir } = {}) {
   try {
     names = await fsp.readdir(target, { withFileTypes: true });
   } catch {
-    throw new Error('Windows no me deja leer esa carpeta.');
+    throw new Error('El sistema no me deja leer esa carpeta.');
   }
 
   const limited = names.slice(0, 800);
@@ -548,6 +550,16 @@ export async function previewFile({ file } = {}) {
 
 /* ----------------------------- Acciones ----------------------------- */
 
+function launchDetached(command, args) {
+  try {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true });
+    child.on('error', () => {});
+    child.unref();
+  } catch {
+    // Si el sistema no tiene el comando, la acción simplemente no abre nada.
+  }
+}
+
 export async function openItem({ target, reveal = false } = {}) {
   const full = path.resolve(String(target || ''));
   let stats;
@@ -558,14 +570,19 @@ export async function openItem({ target, reveal = false } = {}) {
   }
 
   if (reveal) {
-    spawn('explorer.exe', [`/select,${full}`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    if (isWin) {
+      launchDetached('explorer.exe', [`/select,${full}`]);
+    } else {
+      launchDetached('xdg-open', [stats.isDirectory() ? full : path.dirname(full)]);
+    }
     return { opened: 'reveal', path: full };
   }
   if (stats.isDirectory()) {
-    spawn('explorer.exe', [full], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    launchDetached(isWin ? 'explorer.exe' : 'xdg-open', [full]);
     return { opened: 'folder', path: full };
   }
-  spawn('cmd.exe', ['/c', 'start', '', full], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  if (isWin) launchDetached('cmd.exe', ['/c', 'start', '', full]);
+  else launchDetached('xdg-open', [full]);
   return { opened: 'file', path: full };
 }
 

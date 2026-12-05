@@ -171,8 +171,11 @@ start_server() {
     }
   fi
 
-  if is_running && health_ok; then
-    return 0
+  if is_running; then
+    if health_ok; then
+      return 0
+    fi
+    stop_server
   fi
   rm -f "$PID_FILE"
 
