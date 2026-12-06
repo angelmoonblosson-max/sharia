@@ -378,7 +378,7 @@
         </article>
         <article class="step">
           <h3>Abre SharIA</h3>
-          <p>Al terminar se abre sola y te pide tu clave de Google AI Studio. En Windows, si avisa SmartScreen, pulsa <i>Más información → Ejecutar de todos modos</i>. En Linux, ábrela con <code>sharia</code> desde el menú o la terminal.</p>
+          <p>Al terminar se abre sola y una ventana te pide tu clave de Google AI Studio (con botón Pegar). La clave local ya no hay que escribirla: en el PC se conecta sola. En Windows, si avisa SmartScreen, pulsa <i>Más información → Ejecutar de todos modos</i>. En Linux, ábrela con <code>sharia</code> desde el menú o la terminal.</p>
         </article>
       </div>
       <div class="callout">
@@ -389,7 +389,7 @@
         <br /><br />
         <b>Linux:</b> el paquete (<a href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-x86_64.tar.gz" target="_blank" rel="noopener" style="text-decoration:underline">SharIA-Linux-x86_64.tar.gz</a>, ~100 MB) también incluye Node.js y ffmpeg. Instala en <code>~/.local/share/SharIA</code>, crea el comando <code>sharia</code> y una entrada en el menú. Comandos: <code>sharia</code>, <code>sharia --chat</code>, <code>sharia --mobile</code>, <code>sharia --key</code>, <code>sharia --config</code>.
         <br /><br />
-        <b>También en el celular:</b> con SharIA abierta en el PC, entra en <b>Inicio → SharIA → Usar en el móvil</b> (o <code>sharia --mobile</code> en Linux) y escanea el QR. Funciona en iPhone y Android por la misma Wi-Fi, sin App Store.
+        <b>También en el celular:</b> con SharIA abierta en el PC, entra en <b>Inicio → SharIA → Usar en el móvil</b> (o <code>sharia --mobile</code> en Linux) y escanea el QR. El celular queda conectado solo, sin escribir la clave. Funciona en iPhone y Android por la misma Wi-Fi, sin App Store.
       </div>
     </div>
   </section>
@@ -415,11 +415,11 @@
         </details>
         <details>
           <summary>¿Dónde veo mi clave de acceso local?</summary>
-          <p>En Windows, al iniciar sesión SharIA te muestra tu clave local con un botón para copiarla. Si prefieres que no aparezca, marca <i>No volver a mostrar esta clave</i>. También puedes abrirla cuando quieras en <b>Inicio → SharIA → Ver mi clave</b> o ejecutando <code>SharIA.exe --key</code>. En Linux usa <code>sharia --key</code>.</p>
+          <p>En el PC ya no la necesitas: SharIA se conecta sola y muestra <b>Conectado automáticamente</b>. Si quieres verla o copiarla (por ejemplo, para otro dispositivo sin QR), en Windows abre <b>Inicio → SharIA → Ver mi clave</b> o ejecuta <code>SharIA.exe --key</code>. En Linux usa <code>sharia --key</code>.</p>
         </details>
         <details>
           <summary>¿Se puede usar en el celular?</summary>
-          <p>Sí. En el PC abre <b>Inicio → SharIA → Usar en el móvil</b> (en Linux: <code>sharia --mobile</code>) y escanea el QR con el celular (los dos en la misma Wi-Fi). La página te da un dominio automático (<b>sharia.TU_IP.sslip.io</b>); si tu red no lo resuelve, usa la IP que aparece bajo el QR. En iPhone: Safari → Compartir → <b>Añadir a pantalla de inicio</b>. En Android: Chrome → menú → <b>Instalar app</b>. El PC tiene que estar encendido y la primera vez el celular pide la clave local.</p>
+          <p>Sí. En el PC abre <b>Inicio → SharIA → Usar en el móvil</b> (en Linux: <code>sharia --mobile</code>) y escanea el QR con el celular (los dos en la misma Wi-Fi). La página te da un dominio automático (<b>sharia.TU_IP.sslip.io</b>); si tu red no lo resuelve, usa la IP que aparece bajo el QR. En iPhone: Safari → Compartir → <b>Añadir a pantalla de inicio</b>. En Android: Chrome → menú → <b>Instalar app</b>. El QR deja el celular conectado solo; el PC tiene que estar encendido.</p>
         </details>
         <details>
           <summary>¿Es gratis?</summary>
