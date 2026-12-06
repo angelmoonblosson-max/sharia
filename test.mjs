@@ -186,6 +186,21 @@ async function main() {
   const badAuth = await json('/v1/models', { key: 'sk-local-inventada' });
   ok('Rechaza una clave incorrecta (401)', badAuth.status === 401, `→ ${badAuth.status}`);
 
+  // 2b. La clave se inyecta en el PC, pero nunca en Tailscale Funnel.
+  const localPanel = await fetch(`${BASE}/panel`);
+  const localHtml = await localPanel.text();
+  ok('El PC recibe la clave local en el panel', localHtml.includes(KEY));
+
+  const funnelPanel = await fetch(`${BASE}/panel`, {
+    headers: { 'tailscale-funnel-request': '?1' },
+  });
+  const funnelHtml = await funnelPanel.text();
+  ok(
+    'Funnel no recibe la clave local',
+    funnelPanel.status === 200 && !funnelHtml.includes(KEY),
+    `→ ${funnelPanel.status}`,
+  );
+
   // 3. Modelos
   const models = await json('/v1/models');
   ok('Lista modelos', models.status === 200 && models.data.data?.length > 0);

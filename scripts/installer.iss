@@ -1,9 +1,9 @@
-﻿; Instalador de SharIA para Windows.
+; Instalador de SharIA para Windows.
 ; Compilar con: scripts\build-installer.ps1
 ; Genera: dist\SharIA-Setup.exe
 
 #define AppName "SharIA"
-#define AppVersion "1.3.2"
+#define AppVersion "1.3.3"
 #define AppPublisher "angelmoonblosson-max"
 #define AppURL "https://angelmoonblosson-max.github.io/sharia/"
 #define AppExe "SharIA.exe"
@@ -19,7 +19,7 @@ AppPublisherURL={#AppURL}
 AppSupportURL=https://github.com/angelmoonblosson-max/sharia/issues
 AppUpdatesURL=https://github.com/angelmoonblosson-max/sharia/releases
 AppCopyright=© 2026 {#AppPublisher}
-VersionInfoVersion=1.3.2.0
+VersionInfoVersion=1.3.3.0
 VersionInfoDescription=Instalador de SharIA
 VersionInfoProductName={#AppName}
 VersionInfoCompany={#AppPublisher}
@@ -68,6 +68,7 @@ Name: "{autoprograms}\SharIA\SharIA"; Filename: "{app}\{#AppExe}"; WorkingDir: "
 Name: "{autoprograms}\SharIA\Ver mi clave"; Filename: "{app}\{#AppExe}"; Parameters: "--key"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Usar en el móvil"; Filename: "{app}\{#AppExe}"; Parameters: "--mobile"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Modo solo PC"; Filename: "{app}\{#AppExe}"; Parameters: "--local"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
+Name: "{autoprograms}\SharIA\Acceso remoto"; Filename: "{app}\{#AppExe}"; Parameters: "--remote"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Detener SharIA"; Filename: "{app}\{#AppExe}"; Parameters: "--stop"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Configurar clave"; Filename: "{app}\CONFIGURAR.bat"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Desinstalar SharIA"; Filename: "{uninstallexe}"

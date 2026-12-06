@@ -235,8 +235,20 @@ function requireAuth(req) {
   }
 }
 
+/**
+ * Tailscale Funnel publica el puerto en Internet. Sus peticiones también
+ * llegan desde 127.0.0.1, así que NO deben tratarse como locales: si no,
+ * cualquiera con la URL recibiría la clave. Tailscale marca ese tráfico con
+ * la cabecera "Tailscale-Funnel-Request". El modo recomendado (Serve) no la
+ * envía y sigue siendo privado.
+ */
+function isFunnel(req) {
+  return req.headers['tailscale-funnel-request'] !== undefined;
+}
+
 /** True si la petición viene del propio equipo (localhost). */
 function isLoopback(req) {
+  if (isFunnel(req)) return false;
   const remote = req.socket.remoteAddress ?? '';
   return remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
 }

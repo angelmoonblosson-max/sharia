@@ -129,7 +129,7 @@ Usa el compilador de C# que ya trae Windows (.NET Framework 4.x); no descarga na
 2. Sigue el asistente. Por defecto deja activado **Iniciar SharIA con Windows** (conexión automática, sin ventanas); puedes desmarcarlo. SharIA queda lista en segundo plano y se conecta sola.
 3. Al terminar, SharIA se abre y te pide tu clave de Gemini.
 
-Crea los accesos **SharIA**, **Ver mi clave**, **Usar en el móvil**, **Modo solo PC**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.
+Crea los accesos **SharIA**, **Ver mi clave**, **Usar en el móvil**, **Modo solo PC**, **Acceso remoto**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.
 
 **Crear o actualizar el instalador** después de cambiar la app:
 
@@ -230,6 +230,8 @@ sharia              # Centro de control
 sharia --chat       # Chat
 sharia --mobile     # Modo móvil por Wi-Fi (QR); se recuerda tras reiniciar
 sharia --local      # Vuelve a modo solo PC
+sharia --remote     # Acceso privado desde cualquier sitio (Tailscale)
+sharia --remote-off # Desactiva el acceso remoto
 sharia --key        # Ver la clave local
 sharia --config     # Cambiar la clave de Gemini
 sharia --stop       # Detener el servidor
@@ -263,6 +265,23 @@ SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instal
 - Los dos tienen que estar en la **misma Wi-Fi** y el PC encendido con SharIA abierta.
 - `--mobile` reinicia el motor escuchando en la red local (`0.0.0.0`), abre el puerto 8787 en el firewall y **recuerda el modo**: al reiniciar el PC, SharIA vuelve a arrancar en modo móvil y el celular sigue entrando. Para volver a solo PC usa `SharIA.exe --local`.
 - El puerto solo queda abierto mientras usas el modo móvil. No la actives en una **Wi-Fi pública** (cafetería, aeropuerto): en casa o en una red de confianza.
+
+---
+
+## 0.5 Usarla desde cualquier sitio (Tailscale)
+
+La Wi-Fi de casa solo llega hasta la puerta. Para entrar desde el móvil en cualquier red (datos, trabajo, viaje) sin abrir puertos en el router, SharIA usa **Tailscale**: una red privada entre tus dispositivos.
+
+1. Instala Tailscale (gratis) en el PC: <https://tailscale.com/download/windows>
+2. Crea la cuenta e inicia sesión.
+3. Instala Tailscale en el iPhone/Android y entra con la **misma cuenta**.
+4. En el PC: **Inicio → SharIA → Acceso remoto** (o `SharIA.exe --remote`).
+5. SharIA te dará una dirección HTTPS parecida a `https://tu-pc.tu-red.ts.net`. Ábrela en el móvil (con Tailscale activo) y añádela a la pantalla de inicio.
+
+- La dirección es **privada**: solo los dispositivos conectados a tu cuenta de Tailscale pueden entrar. No se abre ningún puerto del router y el tráfico va cifrado.
+- El PC tiene que estar encendido y SharIA arrancando con Windows (el modo móvil o local da igual: Tailscale llega al puerto local).
+- Para desactivarlo: `SharIA.exe --remote-off`.
+- En Linux: `sharia --remote` y `sharia --remote-off`.
 
 ---
 

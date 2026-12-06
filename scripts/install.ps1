@@ -47,6 +47,7 @@ New-Shortcut (Join-Path $startMenu 'SharIA.lnk') '' 'Abrir SharIA (agente local)
 New-Shortcut (Join-Path $startMenu 'Ver mi clave.lnk') '--key' 'Ver la clave local de acceso de SharIA'
 New-Shortcut (Join-Path $startMenu 'Usar en el móvil.lnk') '--mobile' 'Usar SharIA desde el celular por Wi-Fi'
 New-Shortcut (Join-Path $startMenu 'Modo solo PC.lnk') '--local' 'Volver a usar SharIA solo en este PC'
+New-Shortcut (Join-Path $startMenu 'Acceso remoto.lnk') '--remote' 'Usar SharIA desde cualquier sitio con Tailscale'
 New-Shortcut (Join-Path $startMenu 'Detener SharIA.lnk') '--stop' 'Detener el servidor de SharIA'
 
 # Arranque con Windows: motor listo y clave conectada, sin ventanas.

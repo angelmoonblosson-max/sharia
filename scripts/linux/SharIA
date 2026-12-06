@@ -270,7 +270,7 @@ version() {
   "$NODE" -e '
 const fs = require("fs");
 try { console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version); }
-catch { console.log("1.3.2"); }
+catch { console.log("1.3.3"); }
 ' "$DIR/package.json"
 }
 
@@ -283,6 +283,8 @@ Uso:
   SharIA --chat          Abre el chat
   SharIA --mobile        Modo móvil por Wi-Fi (QR y dominio); se recuerda
   SharIA --local         Vuelve a modo solo PC y olvida el modo móvil
+  SharIA --remote        Acceso privado desde cualquier sitio (Tailscale)
+  SharIA --remote-off    Desactiva el acceso remoto
   SharIA --key           Muestra tu clave local de acceso
   SharIA --config        Configura la clave de Gemini
   SharIA --startup       Arranque silencioso (lo usa el inicio de sesión)
@@ -346,6 +348,35 @@ case "${1:-}" in
   --stop)
     stop_server
     echo "SharIA detenido."
+    ;;
+  --remote)
+    if ! command -v tailscale >/dev/null 2>&1; then
+      echo "Tailscale no esta instalado. Descargalo en https://tailscale.com/download/linux" >&2
+      exit 1
+    fi
+    if ! tailscale status --json 2>/dev/null | grep -q '"BackendState":"Running"'; then
+      echo "Inicia sesion en Tailscale primero: sudo tailscale up" >&2
+      exit 1
+    fi
+    mode_from_marker
+    start_server
+    if ! tailscale serve --bg --https=443 "http://127.0.0.1:$PORT" >/dev/null 2>&1; then
+      echo "No pude activar el acceso remoto como usuario normal." >&2
+      echo "Prueba: sudo tailscale serve --bg --https=443 http://127.0.0.1:$PORT" >&2
+      exit 1
+    fi
+    remote_url=$(tailscale serve status 2>/dev/null | grep -o 'https://[^[:space:]]*' | head -n1)
+    if [ -n "$remote_url" ]; then
+      printf 'Acceso remoto: %s\n' "$remote_url"
+      printf 'Solo tus dispositivos con Tailscale pueden entrar.\n'
+      open_url "$remote_url"
+    fi
+    ;;
+  --remote-off)
+    if command -v tailscale >/dev/null 2>&1; then
+      tailscale serve reset >/dev/null 2>&1 || sudo tailscale serve reset >/dev/null 2>&1 || true
+    fi
+    echo "Acceso remoto desactivado."
     ;;
   --chat)
     mode_from_marker

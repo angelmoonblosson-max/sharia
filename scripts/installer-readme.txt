@@ -1,4 +1,4 @@
-﻿SharIA 1.3.2
+SharIA 1.3.3
 ============
 
 Qué vas a instalar
@@ -25,7 +25,7 @@ Al terminar
 -----------
 Se creará un acceso directo "SharIA" en el Escritorio y en el menú
 Inicio. También tendrás "Ver mi clave", "Usar en el móvil",
-"Modo solo PC", "Detener SharIA" y "Desinstalar SharIA".
+"Modo solo PC", "Acceso remoto", "Detener SharIA" y "Desinstalar SharIA".
 
 En el PC ya no tienes que escribir la clave local: SharIA se conecta
 sola. Al iniciar Windows arranca directamente en segundo plano, sin
@@ -42,6 +42,19 @@ También puedes usarla desde el celular, sin App Store:
   5. El QR conecta el celular automáticamente: no hay que escribir clave.
      El modo móvil se recuerda al reiniciar el PC, así el celular sigue
      entrando. Para volver a solo PC: SharIA.exe --local.
+
+Desde cualquier sitio (fuera de casa)
+-------------------------------------
+La Wi-Fi solo funciona dentro de casa. Para entrar desde el movil en
+cualquier red, sin tocar el router, usa Tailscale (gratis):
+
+  1. Instala Tailscale en el PC: https://tailscale.com/download/windows
+  2. Inicia sesion y repite con la misma cuenta en el celular.
+  3. En el PC: Inicio -> SharIA -> Acceso remoto
+  4. Abre en el celular la direccion https://TU-PC.TU-RED.ts.net
+
+Solo tus dispositivos con Tailscale pueden entrar. Para desactivarlo:
+SharIA.exe --remote-off
 
 Si Windows muestra un aviso de SmartScreen, pulsa:
   Más información -> Ejecutar de todos modos

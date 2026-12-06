@@ -148,7 +148,7 @@ SharIA - LEEME PRIMERO
    - Si Windows muestra SmartScreen: "Más información" -> "Ejecutar de todos modos".
 
 4. Opcional: doble clic en "instalar.bat" para crear los accesos directos
-   "SharIA", "Ver mi clave", "Usar en el móvil", "Modo solo PC" y "Detener SharIA".
+   "SharIA", "Ver mi clave", "Usar en el móvil", "Modo solo PC", "Acceso remoto" y "Detener SharIA".
    También activa el arranque con Windows: la clave se conecta sola al
    iniciar sesión, sin ventanas ni claves.
 
@@ -159,6 +159,11 @@ SharIA - LEEME PRIMERO
    El modo móvil se recuerda al reiniciar; para volver a solo PC usa
    SharIA.exe --local. Misma Wi-Fi y PC encendido.
 
+6. Para usarla fuera de casa: instala Tailscale (gratis) en el PC y en el
+   celular, inicia sesión en ambos y abre "Acceso remoto" (o
+   SharIA.exe --remote). Te dará una dirección HTTPS privada: solo tus
+   dispositivos pueden entrar. El router no se toca.
+
 Cómo se usa:
   SharIA.exe            -> Centro de control
   SharIA.exe --chat     -> Chat directamente
@@ -167,6 +172,8 @@ Cómo se usa:
   SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (manual)
   SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR); se recuerda
   SharIA.exe --local    -> Volver a modo solo PC (desactiva modo móvil)
+  SharIA.exe --remote   -> Acceso privado desde cualquier sitio (Tailscale)
+  SharIA.exe --remote-off -> Desactiva el acceso remoto
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
 
@@ -189,7 +196,7 @@ SharIA - LEEME PRIMERO
    - Si Windows muestra SmartScreen: "Más información" -> "Ejecutar de todos modos".
 
 3. Opcional: doble clic en "instalar.bat" para crear los accesos directos
-   "SharIA", "Ver mi clave", "Usar en el móvil", "Modo solo PC" y "Detener SharIA".
+   "SharIA", "Ver mi clave", "Usar en el móvil", "Modo solo PC", "Acceso remoto" y "Detener SharIA".
    También activa el arranque con Windows: la clave se conecta sola al
    iniciar sesión, sin ventanas ni claves.
 
@@ -200,6 +207,11 @@ SharIA - LEEME PRIMERO
    El modo móvil se recuerda al reiniciar; para volver a solo PC usa
    SharIA.exe --local. Misma Wi-Fi y PC encendido.
 
+6. Para usarla fuera de casa: instala Tailscale (gratis) en el PC y en el
+   celular, inicia sesión en ambos y abre "Acceso remoto" (o
+   SharIA.exe --remote). Te dará una dirección HTTPS privada: solo tus
+   dispositivos pueden entrar. El router no se toca.
+
 Cómo se usa:
   SharIA.exe            -> Centro de control
   SharIA.exe --chat     -> Chat directamente
@@ -208,6 +220,8 @@ Cómo se usa:
   SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (manual)
   SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR); se recuerda
   SharIA.exe --local    -> Volver a modo solo PC (desactiva modo móvil)
+  SharIA.exe --remote   -> Acceso privado desde cualquier sitio (Tailscale)
+  SharIA.exe --remote-off -> Desactiva el acceso remoto
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
 

@@ -63,7 +63,7 @@ Linux: SharIA-Linux-x86_64.tar.gz
       cd SharIA-Linux
       ./install.sh
   - Deja la app en ~/.local/share/SharIA, el comando "sharia" y una entrada en el menú.
-  - Comandos: sharia, sharia --chat, sharia --mobile, sharia --key, sharia --config, sharia --stop.
+  - Comandos: sharia, sharia --chat, sharia --mobile, sharia --remote, sharia --key, sharia --config, sharia --stop.
 
 Novedades de esta versión
   - La clave local ya no se escribe: en el PC, SharIA se conecta sola.
@@ -76,6 +76,8 @@ Novedades de esta versión
   - Escanea el QR desde el iPhone o Android: abre la página de instalación (misma Wi-Fi).
   - En iPhone: Safari -> Compartir -> Añadir a pantalla de inicio. En Android: Chrome -> Instalar app.
   - El modo móvil se recuerda al reiniciar: el celular sigue entrando. Para volver a solo PC usa --local.
+  - Acceso desde cualquier sitio con Tailscale: --remote (privado, HTTPS y sin abrir puertos).
+  - Nuevos accesos en el menú de Inicio: "Modo solo PC" y "Acceso remoto".
   - La carpeta del agente usa la ruta del usuario de cada equipo (ya no una ruta fija).
   - En Linux, las funciones propias de Windows (captura de pantalla, procesos, brillo, portapapeles) pueden no estar disponibles; el chat, el agente, los archivos, el vídeo, la música, la voz, el móvil y la API sí funcionan.
 

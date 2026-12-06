@@ -1,4 +1,4 @@
-﻿// ------------------------------------------------------------------
+// ------------------------------------------------------------------
 //  SharIA - lanzador nativo (SharIA.exe)
 //  Arranca el motor Node si hace falta y abre el Centro de control.
 //  Uso:  SharIA.exe            -> Centro de control
@@ -8,6 +8,8 @@
 //        SharIA.exe --startup  -> Arranque silencioso (sin ventanas ni clave)
 //        SharIA.exe --local    -> Volver a modo solo PC (desactiva modo móvil)
 //        SharIA.exe --welcome  -> Ver la clave y abrir el Centro de control
+//        SharIA.exe --remote   -> Acceso privado desde cualquier sitio (Tailscale)
+//        SharIA.exe --remote-off -> Desactiva el acceso remoto
 // ------------------------------------------------------------------
 using System;
 using System.Diagnostics;
@@ -17,6 +19,7 @@ using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using WinForms = System.Windows.Forms;
 using Drawing = System.Drawing;
@@ -25,8 +28,8 @@ using Drawing = System.Drawing;
 [assembly: AssemblyDescription("Asistente local con control del PC")]
 [assembly: AssemblyProduct("SharIA")]
 [assembly: AssemblyCompany("SharIA")]
-[assembly: AssemblyVersion("1.3.2.0")]
-[assembly: AssemblyFileVersion("1.3.2.0")]
+[assembly: AssemblyVersion("1.3.3.0")]
+[assembly: AssemblyFileVersion("1.3.3.0")]
 
 static class MiIA
 {
@@ -50,6 +53,7 @@ static class MiIA
             string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";
 
             if (mode == "--stop") return StopServer();
+            if (mode == "--remote-off") return StopRemote();
 
             bool keyOnly = false;
             bool welcome = false;
@@ -58,6 +62,7 @@ static class MiIA
             bool mobile = false;
             bool localOnly = false;
             bool noOpen = false;
+            bool remote = false;
             foreach (string arg in args)
             {
                 switch (arg.ToLowerInvariant())
@@ -68,6 +73,8 @@ static class MiIA
                     case "--chat": chat = true; break;
                     case "--mobile": mobile = true; break;
                     case "--local": localOnly = true; break;
+                    case "--remote": remote = true; break;
+                    case "--remote-off": break;
                     case "--no-open": noOpen = true; break;
                 }
             }
@@ -173,6 +180,8 @@ static class MiIA
                       Path.Combine(root, "server-live.err") + "\n\n" + LastLogLine());
                 return 1;
             }
+
+            if (remote) return EnableRemote(noOpen);
 
             if (mobile)
             {
@@ -453,6 +462,153 @@ static class MiIA
             return 1;
         }
         Toast(stopped > 0 ? "SharIA se ha detenido." : "SharIA no estaba abierto.", 3);
+        return 0;
+    }
+
+    /* --------------------------- Acceso remoto --------------------------- */
+
+    /// <summary>Busca el cliente de Tailscale (gratis) instalado en Windows.</summary>
+    static string FindTailscale()
+    {
+        string[] candidates =
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tailscale", "tailscale.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Tailscale", "tailscale.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tailscale", "tailscale.exe"),
+        };
+        foreach (string candidate in candidates)
+            if (File.Exists(candidate)) return candidate;
+
+        string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (string dir in path.Split(';'))
+        {
+            if (string.IsNullOrWhiteSpace(dir)) continue;
+            try
+            {
+                string candidate = Path.Combine(dir.Trim(), "tailscale.exe");
+                if (File.Exists(candidate)) return candidate;
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    static int RunTailscale(string exe, string arguments, out string output, int timeoutMs)
+    {
+        output = "";
+        try
+        {
+            var info = new ProcessStartInfo(exe, arguments)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using (var process = Process.Start(info))
+            {
+                var stdout = process.StandardOutput.ReadToEndAsync();
+                var stderr = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(timeoutMs))
+                {
+                    try { process.Kill(); } catch { }
+                    output = "La operación tardó demasiado. Comprueba Tailscale y vuelve a intentarlo.";
+                    return -1;
+                }
+                output = ((stdout.Result ?? "") + "\n" + (stderr.Result ?? "")).Trim();
+                return process.ExitCode;
+            }
+        }
+        catch (Exception ex)
+        {
+            output = ex.Message;
+            return -1;
+        }
+    }
+
+    /// <summary>
+    /// Activa el acceso privado desde cualquier sitio con Tailscale: SharIA
+    /// sigue escuchando solo en 127.0.0.1, y Tailscale le pone HTTPS y una
+    /// dirección .ts.net a la que solo llegan tus dispositivos.
+    /// </summary>
+    static int EnableRemote(bool noOpen)
+    {
+        string ts = FindTailscale();
+        if (ts == null)
+        {
+            MessageBox(IntPtr.Zero,
+                "Para usar SharIA desde cualquier sitio hace falta Tailscale (gratis).\n\n" +
+                "1. Se abrirá la página de descarga.\n" +
+                "2. Instálalo e inicia sesión con tu cuenta, en este PC y en el celular.\n" +
+                "3. Vuelve a pulsar \"Acceso remoto\".\n\n" +
+                "Tus dispositivos quedan en una red privada: nadie más puede entrar.",
+                "SharIA - Acceso remoto", MB_OK | MB_ICONINFORMATION);
+            OpenUrl("https://tailscale.com/download/windows");
+            return 1;
+        }
+
+        string output;
+        RunTailscale(ts, "status --json", out output, 15000);
+        if (output.IndexOf("\"BackendState\":\"Running\"", StringComparison.Ordinal) < 0)
+        {
+            MessageBox(IntPtr.Zero,
+                "Tailscale está instalado pero aún no ha iniciado sesión.\n\n" +
+                "Se abrirá el inicio de sesión. Cuando termines, vuelve a pulsar\n" +
+                "\"Acceso remoto\".",
+                "SharIA - Acceso remoto", MB_OK | MB_ICONINFORMATION);
+            RunTailscale(ts, "up", out output, 180000);
+            RunTailscale(ts, "status --json", out output, 15000);
+            if (output.IndexOf("\"BackendState\":\"Running\"", StringComparison.Ordinal) < 0)
+            {
+                Error("Tailscale no ha iniciado sesión.\n\nAbre Tailscale, inicia sesión y vuelve a intentarlo.");
+                return 1;
+            }
+        }
+
+        int code = RunTailscale(ts, "serve --bg --https=443 http://127.0.0.1:8787", out output, 45000);
+        if (code != 0)
+        {
+            Error("No pude activar el acceso remoto.\n\n" + output);
+            return 1;
+        }
+
+        string url = "";
+        RunTailscale(ts, "serve status", out output, 15000);
+        Match match = Regex.Match(output, @"https://[^\s|]+");
+        if (match.Success) url = match.Value.TrimEnd('/');
+
+        if (url.Length == 0)
+        {
+            RunTailscale(ts, "status --json", out output, 15000);
+            Match dns = Regex.Match(output, "\"DNSName\"\\s*:\\s*\"([^\"]+)\"");
+            if (dns.Success) url = "https://" + dns.Groups[1].Value.TrimEnd('.');
+        }
+
+        if (url.Length == 0)
+        {
+            Error("Tailscale respondió, pero no pude leer la dirección remota.\n\n" + output);
+            return 1;
+        }
+
+        if (!noOpen)
+        {
+            OpenUrl(url);
+            Toast("Acceso remoto activado:\n" + url + "\n\nSolo tus dispositivos con Tailscale pueden entrar.", 6);
+        }
+        return 0;
+    }
+
+    static int StopRemote()
+    {
+        string ts = FindTailscale();
+        if (ts == null)
+        {
+            Toast("Tailscale no está instalado.", 4);
+            return 0;
+        }
+        string output;
+        RunTailscale(ts, "serve reset", out output, 20000);
+        Toast("Acceso remoto desactivado.", 4);
         return 0;
     }
 

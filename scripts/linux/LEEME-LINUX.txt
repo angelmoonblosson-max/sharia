@@ -41,6 +41,8 @@ Comandos
   sharia --chat       Abre el chat
   sharia --mobile     Modo móvil por Wi-Fi (QR, dominio e IP); se recuerda
   sharia --local      Vuelve a modo solo PC y olvida el modo móvil
+  sharia --remote     Acceso privado desde cualquier sitio (Tailscale)
+  sharia --remote-off Desactiva el acceso remoto
   sharia --key        Muestra tu clave local de acceso
   sharia --config     Cambia la clave de Gemini
   sharia --startup    Arranque silencioso (lo usa el inicio de sesión)
@@ -74,6 +76,20 @@ Si el firewall está activo, permite el puerto (una vez):
 
 SharIA recuerda el modo móvil al reiniciar. Para volver a escuchar solo en
 127.0.0.1 usa "sharia --local".
+
+Fuera de casa (Tailscale)
+-------------------------
+La Wi-Fi solo llega dentro de casa. Para entrar desde cualquier red sin
+abrir puertos en el router, usa Tailscale (gratis):
+
+1. Instala Tailscale en el PC: https://tailscale.com/download/linux
+2. Inicia sesión: sudo tailscale up
+3. Instala Tailscale en el iPhone/Android con la misma cuenta.
+4. En el PC: sharia --remote
+5. Abre en el celular la dirección https://TU-PC.TU-RED.ts.net que aparece.
+
+Solo tus dispositivos con Tailscale pueden entrar. Para desactivarlo:
+  sharia --remote-off
 
 Tus dos claves
 --------------
