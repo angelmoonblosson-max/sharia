@@ -23,8 +23,8 @@ using Drawing = System.Drawing;
 [assembly: AssemblyDescription("Asistente local con control del PC")]
 [assembly: AssemblyProduct("SharIA")]
 [assembly: AssemblyCompany("SharIA")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyFileVersion("1.3.1.0")]
 
 static class MiIA
 {
