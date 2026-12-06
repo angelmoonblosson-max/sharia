@@ -188,7 +188,7 @@
       <button id="copy" type="button">Copiar enlace</button>
     </div>
     <p class="hint" id="ipHint" hidden>Si tu celular no abre ese nombre, usa <a id="ipUrl" href="/"></a>.</p>
-    <p class="hint">Si el QR no aparece, escribe esa dirección en el navegador del celular.</p>
+    <p class="hint">El QR y este enlace conectan el celular solos, sin escribir clave. Si el enlace caduca, recarga esta página en el PC.</p>
     <a class="btn" href="/">Abrir SharIA en este equipo</a>
   </section>
 
@@ -336,7 +336,7 @@
       const connect = info.connectUrl || install;
       const ip = info.mobileUrl || info.url || '';
       const connectIp = info.connectMobileUrl || ip;
-      paint(connect, install);
+      paint(connect, connect);
       if (ip && ip !== install && ipHint && ipUrl) {
         ipUrl.textContent = ip;
         ipUrl.href = connectIp;
