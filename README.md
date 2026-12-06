@@ -88,7 +88,7 @@ No hay que abrir una terminal ni escribir comandos.
 | **SharIA** | Abre `SharIA.exe`: arranca el motor si hace falta y muestra el Centro de control |
 | **Detener SharIA** | Ejecuta `SharIA.exe --stop`: apaga el servidor y avisa con un mensaje que se cierra solo |
 
-También queda en el menú Inicio: pulsa `Windows`, escribe `SharIA` y aparece.
+También queda en el menú Inicio (pulsa `Windows`, escribe `SharIA`) y activa el arranque con Windows: SharIA se inicia en segundo plano y la clave se conecta sola, sin ventanas.
 
 **Opciones del ejecutable**
 
@@ -156,7 +156,7 @@ El ZIP incluye **todo**: la app, `node.exe`, `ffmpeg`, `ffprobe`, tu configuraci
 
 1. Descomprime el ZIP (clic derecho → *Extraer todo*) donde quieras.
 2. Entra en la carpeta y abre **`SharIA.exe`**.
-3. Opcional: doble clic en `instalar.bat` para crear los accesos directos.
+3. Opcional: doble clic en `instalar.bat` para crear los accesos directos y activar el arranque con Windows (la clave se conecta sola).
 
 > **Importante:** el ZIP contiene tu `GEMINI_API_KEY`. No lo compartas tal cual. Si quieres pasárselo a otra persona, borra esa línea del archivo `.env` y que esa persona ponga su propia clave.
 

@@ -24,7 +24,8 @@ Instalar
      ./install.sh
 4. Se instala en ~/.local/share/SharIA y crea el comando "sharia" y una
    entrada en el menú de aplicaciones. También deja un acceso en el
-   escritorio si existe.
+   escritorio si existe y activa el arranque automático al entrar en el
+   escritorio: la clave se conecta sola, sin escribirla.
 5. La primera vez te pide tu clave de Gemini. La consigues gratis en:
      https://aistudio.google.com/apikey
 
@@ -41,6 +42,7 @@ Comandos
   sharia --mobile     Modo móvil por Wi-Fi (QR, dominio e IP)
   sharia --key        Muestra tu clave local de acceso
   sharia --config     Cambia la clave de Gemini
+  sharia --startup    Arranque silencioso (lo usa el inicio de sesión)
   sharia --welcome    Muestra la clave y deja el motor listo
   sharia --stop       Detiene el servidor
   sharia --no-open    Arranca sin abrir el navegador
@@ -103,8 +105,10 @@ Diferencia con Windows
 - El Centro de control del PC y algunas acciones (captura de pantalla,
   procesos, brillo, portapapeles) usan funciones de Windows; en Linux esas
   partes pueden aparecer vacías o no disponibles.
-- Los accesos directos y el inicio automático al encender el PC son propios
-  de Windows. En Linux usa "sharia --key" o "sharia --welcome".
+- En Linux, install.sh activa el inicio automático del motor al entrar en
+  el escritorio. La clave se conecta sola al abrir SharIA con "sharia".
+- Los accesos directos del menú Inicio y el acceso "Ver mi clave" son
+  propios de Windows; en Linux usa "sharia --key" o "sharia --welcome".
 - El generador de imágenes local necesita Chrome/Chromium instalado; si no
   está, se usa la generación normal con Gemini.
 

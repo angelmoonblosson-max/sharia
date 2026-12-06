@@ -259,6 +259,7 @@ Uso:
   SharIA --mobile        Modo móvil por Wi-Fi (QR y dominio)
   SharIA --key           Muestra tu clave local de acceso
   SharIA --config        Configura la clave de Gemini
+  SharIA --startup       Arranque silencioso (lo usa el inicio de sesión)
   SharIA --welcome       Muestra la clave y deja el motor listo
   SharIA --stop          Detiene el servidor
   SharIA --no-open       Arranca sin abrir el navegador
@@ -276,6 +277,13 @@ case "${1:-}" in
   --config|--setup)
     ask_gemini
     show_key
+    ;;
+  --startup)
+    # Inicio de sesión: motor listo y clave conectada, sin ventanas.
+    if has_gemini; then
+      ensure_mode 0
+      start_server
+    fi
     ;;
   --welcome)
     if [ ! -f "$HOME/.config/SharIA/no-welcome" ]; then

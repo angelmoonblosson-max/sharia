@@ -3,6 +3,7 @@
 #  - genera el icono si falta
 #  - crea los accesos directos "SharIA" y "Detener SharIA" en el escritorio
 #  - añade "SharIA" al menú Inicio (aparece al buscar en Windows)
+#  - activa el arranque con Windows: la clave se conecta sola al iniciar sesión
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -47,6 +48,11 @@ New-Shortcut (Join-Path $startMenu 'Ver mi clave.lnk') '--key' 'Ver la clave loc
 New-Shortcut (Join-Path $startMenu 'Usar en el móvil.lnk') '--mobile' 'Usar SharIA desde el celular por Wi-Fi'
 New-Shortcut (Join-Path $startMenu 'Detener SharIA.lnk') '--stop' 'Detener el servidor de SharIA'
 
+# Arranque con Windows: motor listo y clave conectada, sin ventanas.
+$startup = [Environment]::GetFolderPath('Startup')
+New-Shortcut (Join-Path $startup 'SharIA.lnk') '--startup' 'Iniciar SharIA con Windows (conexión automática)'
+
 Write-Output ''
 Write-Output 'Listo. Abre "SharIA" desde el escritorio o búscalo en Inicio.'
+Write-Output 'SharIA arrancará sola al iniciar Windows y se conectará sin pedir la clave.'
 Write-Output ("Ejecutable: " + $exe)

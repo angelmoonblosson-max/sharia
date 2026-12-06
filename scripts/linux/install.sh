@@ -131,6 +131,22 @@ StartupNotify=true
 EOF
 chmod +x "$APPS_DIR/sharia.desktop"
 
+# Inicio automático al entrar en el escritorio: la clave se conecta sola.
+AUTOSTART_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
+mkdir -p "$AUTOSTART_DIR"
+cat > "$AUTOSTART_DIR/sharia.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=SharIA
+Comment=Inicia SharIA en segundo plano y conecta la clave automáticamente
+Exec="$TARGET/SharIA" --startup
+Icon=$TARGET/public/icon-512.png
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF
+chmod +x "$AUTOSTART_DIR/sharia.desktop"
+
 # Acceso directo en el escritorio (si existe).
 DESKTOP_DIR=$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP 2>/dev/null || true)
 [ -n "$DESKTOP_DIR" ] || DESKTOP_DIR="$HOME/Desktop"

@@ -138,9 +138,9 @@ SharIA - LEEME PRIMERO
 2. Configura tu clave de Gemini:
    - Doble clic en "CONFIGURAR.bat".
    - Abre https://aistudio.google.com/apikey, crea una clave y pégala.
-   - El programa te dará una clave local de acceso. Guárdala.
-   - Al iniciar sesión en Windows, SharIA te la recordará (puedes
-     desactivarlo). También: SharIA.exe --key.
+   - La clave local de acceso ya no se escribe: en el PC se conecta sola.
+   - Al iniciar Windows, SharIA arranca en segundo plano y se conecta
+     automáticamente, sin ventanas. Para verla: SharIA.exe --key.
 
 3. Entra en la carpeta y haz doble clic en "SharIA.exe".
    - Se abre el Centro de control en una ventana propia.
@@ -149,17 +149,21 @@ SharIA - LEEME PRIMERO
 
 4. Opcional: doble clic en "instalar.bat" para crear los accesos directos
    "SharIA", "Ver mi clave", "Usar en el móvil" y "Detener SharIA".
+   También activa el arranque con Windows: la clave se conecta sola al
+   iniciar sesión, sin ventanas ni claves.
 
 5. Para usarla en el celular: abre "Usar en el móvil" (o SharIA.exe --mobile),
    escanea el QR con el iPhone o Android y pulsa "Añadir a pantalla de inicio".
    El QR abre una página con un dominio automático de tu Wi-Fi (y la IP como
-   respaldo). Misma Wi-Fi y PC encendido.
+   respaldo). El QR conecta el celular solo, sin escribir la clave.
+   Misma Wi-Fi y PC encendido.
 
 Cómo se usa:
   SharIA.exe            -> Centro de control
   SharIA.exe --chat     -> Chat directamente
   SharIA.exe --key      -> Ver mi clave de acceso
-  SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (inicio de sesión)
+  SharIA.exe --startup  -> Arranque silencioso (lo usa el inicio de Windows)
+  SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (manual)
   SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR)
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
@@ -184,17 +188,21 @@ SharIA - LEEME PRIMERO
 
 3. Opcional: doble clic en "instalar.bat" para crear los accesos directos
    "SharIA", "Ver mi clave", "Usar en el móvil" y "Detener SharIA".
+   También activa el arranque con Windows: la clave se conecta sola al
+   iniciar sesión, sin ventanas ni claves.
 
 4. Para usarla en el celular: abre "Usar en el móvil" (o SharIA.exe --mobile),
    escanea el QR con el iPhone o Android y pulsa "Añadir a pantalla de inicio".
    El QR abre una página con un dominio automático de tu Wi-Fi (y la IP como
-   respaldo). Misma Wi-Fi y PC encendido.
+   respaldo). El QR conecta el celular solo, sin escribir la clave.
+   Misma Wi-Fi y PC encendido.
 
 Cómo se usa:
   SharIA.exe            -> Centro de control
   SharIA.exe --chat     -> Chat directamente
   SharIA.exe --key      -> Ver mi clave de acceso
-  SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (inicio de sesión)
+  SharIA.exe --startup  -> Arranque silencioso (lo usa el inicio de Windows)
+  SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (manual)
   SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR)
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
