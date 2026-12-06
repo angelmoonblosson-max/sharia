@@ -279,6 +279,7 @@ La Wi-Fi de casa solo llega hasta la puerta. Para entrar desde el móvil en cual
 5. SharIA te dará una dirección HTTPS parecida a `https://tu-pc.tu-red.ts.net`. Ábrela en el móvil (con Tailscale activo) y añádela a la pantalla de inicio.
 
 - La dirección es **privada**: solo los dispositivos conectados a tu cuenta de Tailscale pueden entrar. No se abre ningún puerto del router y el tráfico va cifrado.
+- Si Tailscale avisa de que **HTTPS no está activado**, actívalo en su panel web (**DNS → HTTPS**) y vuelve a pulsar **Acceso remoto**.
 - El PC tiene que estar encendido y SharIA arrancando con Windows (el modo móvil o local da igual: Tailscale llega al puerto local).
 - Para desactivarlo: `SharIA.exe --remote-off`.
 - En Linux: `sharia --remote` y `sharia --remote-off`.
