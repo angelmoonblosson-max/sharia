@@ -1,4 +1,4 @@
-﻿SharIA 1.3.1
+﻿SharIA 1.3.2
 ============
 
 Qué vas a instalar
@@ -25,7 +25,7 @@ Al terminar
 -----------
 Se creará un acceso directo "SharIA" en el Escritorio y en el menú
 Inicio. También tendrás "Ver mi clave", "Usar en el móvil",
-"Detener SharIA" y "Desinstalar SharIA".
+"Modo solo PC", "Detener SharIA" y "Desinstalar SharIA".
 
 En el PC ya no tienes que escribir la clave local: SharIA se conecta
 sola. Al iniciar Windows arranca directamente en segundo plano, sin
@@ -40,8 +40,12 @@ También puedes usarla desde el celular, sin App Store:
      y la IP por si tu red no resuelve el dominio.
   4. En iPhone: Compartir -> Añadir a pantalla de inicio
   5. El QR conecta el celular automáticamente: no hay que escribir clave.
+     El modo móvil se recuerda al reiniciar el PC, así el celular sigue
+     entrando. Para volver a solo PC: SharIA.exe --local.
 
 Si Windows muestra un aviso de SmartScreen, pulsa:
   Más información -> Ejecutar de todos modos
+No es un virus: el instalador todavía no tiene firma digital de editor.
+Cuando la tenga, Windows mostrará el nombre del editor sin ese aviso.
 
 Más información: https://angelmoonblosson-max.github.io/sharia/

@@ -98,7 +98,8 @@ También queda en el menú Inicio (pulsa `Windows`, escribe `SharIA`) y activa e
 "SharIA.exe" --key      :: Muestra la clave local de acceso (API_ACCESS_KEY)
 "SharIA.exe" --startup  :: Arranque silencioso: motor listo y clave conectada (lo que se ejecuta al iniciar sesión)
 "SharIA.exe" --welcome  :: Muestra la clave y deja el motor listo (manual)
-"SharIA.exe" --mobile   :: Abre SharIA en el celular por Wi-Fi (QR) y deja el motor listo
+"SharIA.exe" --mobile   :: Abre SharIA en el celular por Wi-Fi (QR) y recuerda el modo
+"SharIA.exe" --local    :: Vuelve a modo solo PC y desactiva el modo móvil guardado
 "SharIA.exe" --stop     :: Detiene el servidor
 "SharIA.exe" --no-open  :: Arranca el motor sin abrir el navegador (diagnóstico)
 ```
@@ -128,7 +129,7 @@ Usa el compilador de C# que ya trae Windows (.NET Framework 4.x); no descarga na
 2. Sigue el asistente. Por defecto deja activado **Iniciar SharIA con Windows** (conexión automática, sin ventanas); puedes desmarcarlo. SharIA queda lista en segundo plano y se conecta sola.
 3. Al terminar, SharIA se abre y te pide tu clave de Gemini.
 
-Crea los accesos **SharIA**, **Ver mi clave**, **Usar en el móvil**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.
+Crea los accesos **SharIA**, **Ver mi clave**, **Usar en el móvil**, **Modo solo PC**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.
 
 **Crear o actualizar el instalador** después de cambiar la app:
 
@@ -145,6 +146,38 @@ npm run publish:release
 ```
 
 Sube los dos archivos y actualiza las notas con sus SHA-256.
+
+### Quitar el aviso de SmartScreen (firma digital)
+
+Windows muestra **“Windows protegió tu PC”** cuando el `.exe` no tiene una firma digital reconocida. Eso **no se puede desactivar desde el código**: se resuelve firmando `SharIA.exe` y `SharIA-Setup.exe` con un certificado de firma de código.
+
+El proyecto ya está preparado para firmar automáticamente. Solo hay que darle un certificado:
+
+```powershell
+# Opción A: archivo .pfx
+$env:SHARIA_SIGN_PFX = 'C:\ruta\sharia.pfx'
+$env:SHARIA_SIGN_PFX_PASSWORD = 'tu-contraseña'
+
+# Opción B: certificado instalado en el almacén del usuario
+$env:SHARIA_SIGN_THUMBPRINT = 'ABCDEF012345...'
+```
+
+Después, cualquier `npm run build:setup` firma los ejecutables y comprueba la firma. Si no hay certificado, el build sigue funcionando y solo omite la firma.
+
+Opciones para conseguir el certificado:
+
+- **SignPath Foundation** (gratis para proyectos open source): hay que solicitarlo y conectar el repositorio.
+- **Certum Open Source Code Signing** (muy económico, también para open source).
+- **Azure Trusted Signing** (unos 10 USD/mes; pide antigüedad de empresa y no está disponible para todos).
+- **Certificado OV/EV normal** (unos 200–400 USD/año).
+
+Aun firmado, SmartScreen puede tardar en ganar reputación con las primeras descargas; lo que desaparece es el “editor desconocido”. Se puede comprobar con:
+
+```powershell
+Get-AuthenticodeSignature dist\SharIA-Setup.exe
+```
+
+Guía paso a paso, requisitos y texto listo para la solicitud de **SignPath Foundation** (gratis): [`docs/FIRMA-DIGITAL.md`](docs/FIRMA-DIGITAL.md).
 
 ---
 
@@ -195,7 +228,8 @@ Comandos:
 ```bash
 sharia              # Centro de control
 sharia --chat       # Chat
-sharia --mobile     # Modo móvil por Wi-Fi (QR)
+sharia --mobile     # Modo móvil por Wi-Fi (QR); se recuerda tras reiniciar
+sharia --local      # Vuelve a modo solo PC
 sharia --key        # Ver la clave local
 sharia --config     # Cambiar la clave de Gemini
 sharia --stop       # Detener el servidor
@@ -227,7 +261,7 @@ SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instal
 
 - El dominio se genera con la IP actual del PC (`sharia.TU_IP.sslip.io`) y siempre apunta a ella. Si el celular no lo abre (por ejemplo, sin internet), debajo del QR aparece la IP como respaldo.
 - Los dos tienen que estar en la **misma Wi-Fi** y el PC encendido con SharIA abierta.
-- `--mobile` reinicia el motor escuchando en la red local (`0.0.0.0`) y abre el puerto 8787 en el firewall. Al detener SharIA o abrirla de forma normal, vuelve a escuchar solo en este PC.
+- `--mobile` reinicia el motor escuchando en la red local (`0.0.0.0`), abre el puerto 8787 en el firewall y **recuerda el modo**: al reiniciar el PC, SharIA vuelve a arrancar en modo móvil y el celular sigue entrando. Para volver a solo PC usa `SharIA.exe --local`.
 - El puerto solo queda abierto mientras usas el modo móvil. No la actives en una **Wi-Fi pública** (cafetería, aeropuerto): en casa o en una red de confianza.
 
 ---

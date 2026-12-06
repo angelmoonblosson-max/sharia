@@ -39,7 +39,8 @@ Comandos
 --------
   sharia              Abre el Centro de control
   sharia --chat       Abre el chat
-  sharia --mobile     Modo móvil por Wi-Fi (QR, dominio e IP)
+  sharia --mobile     Modo móvil por Wi-Fi (QR, dominio e IP); se recuerda
+  sharia --local      Vuelve a modo solo PC y olvida el modo móvil
   sharia --key        Muestra tu clave local de acceso
   sharia --config     Cambia la clave de Gemini
   sharia --startup    Arranque silencioso (lo usa el inicio de sesión)
@@ -58,6 +59,8 @@ Celular por Wi-Fi (iPhone / Android)
    - Android: Chrome -> menú -> Instalar app o Añadir a pantalla de inicio.
 5. Si escaneas el QR, el celular queda conectado solo: no hay que escribir
    ninguna clave. Si abres la dirección a mano, usa sharia --key en el PC.
+   El modo móvil se recuerda al reiniciar: el celular sigue entrando. Para
+   volver a solo PC usa "sharia --local".
 
 La página muestra un dominio automático:
   http://sharia.TU_IP.sslip.io:8787/movil
@@ -69,7 +72,8 @@ Si el firewall está activo, permite el puerto (una vez):
   firewalld:  sudo firewall-cmd --add-port=8787/tcp
   nftables:   añade una regla para tcp/8787
 
-Al abrir SharIA normalmente vuelve a escuchar solo en 127.0.0.1.
+SharIA recuerda el modo móvil al reiniciar. Para volver a escuchar solo en
+127.0.0.1 usa "sharia --local".
 
 Tus dos claves
 --------------

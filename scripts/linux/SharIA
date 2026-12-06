@@ -7,6 +7,7 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ENV_FILE="$DIR/.env"
 PID_FILE="$DIR/.sharia.pid"
 LOG_FILE="$DIR/server.log"
+MOBILE_MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/SharIA/mobile-mode"
 
 if [ -x "$DIR/bin/node" ]; then
   NODE="$DIR/bin/node"
@@ -205,6 +206,30 @@ start_server() {
   exit 1
 }
 
+mobile_preferred() {
+  [ -f "$MOBILE_MARKER" ]
+}
+
+save_mobile() {
+  mkdir -p "$(dirname "$MOBILE_MARKER")"
+  printf '1\n' > "$MOBILE_MARKER"
+}
+
+clear_mobile() {
+  rm -f "$MOBILE_MARKER"
+}
+
+# Respeta el modo elegido la última vez (móvil o solo PC).
+mode_from_marker() {
+  if mobile_preferred; then
+    HOST=0.0.0.0
+    ensure_mode 1
+  else
+    HOST=127.0.0.1
+    ensure_mode 0
+  fi
+}
+
 ensure_mode() {
   want_lan=$1
   is_running || return 0
@@ -245,7 +270,7 @@ version() {
   "$NODE" -e '
 const fs = require("fs");
 try { console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version); }
-catch { console.log("1.3.1"); }
+catch { console.log("1.3.2"); }
 ' "$DIR/package.json"
 }
 
@@ -256,7 +281,8 @@ SharIA para Linux
 Uso:
   SharIA                 Abre el Centro de control
   SharIA --chat          Abre el chat
-  SharIA --mobile        Modo móvil por Wi-Fi (QR y dominio)
+  SharIA --mobile        Modo móvil por Wi-Fi (QR y dominio); se recuerda
+  SharIA --local         Vuelve a modo solo PC y olvida el modo móvil
   SharIA --key           Muestra tu clave local de acceso
   SharIA --config        Configura la clave de Gemini
   SharIA --startup       Arranque silencioso (lo usa el inicio de sesión)
@@ -281,7 +307,7 @@ case "${1:-}" in
   --startup)
     # Inicio de sesión: motor listo y clave conectada, sin ventanas.
     if has_gemini; then
-      ensure_mode 0
+      mode_from_marker
       start_server
     fi
     ;;
@@ -290,13 +316,21 @@ case "${1:-}" in
       show_key
     fi
     if has_gemini; then
-      ensure_mode 0
+      mode_from_marker
       start_server
     else
       echo "SharIA: configura tu clave de Gemini con: $DIR/SharIA --config" >&2
     fi
     ;;
+  --local)
+    clear_mobile
+    HOST=127.0.0.1
+    ensure_mode 0
+    start_server
+    open_url "http://127.0.0.1:$PORT/panel"
+    ;;
   --mobile)
+    save_mobile
     HOST=0.0.0.0
     ensure_mode 1
     start_server
@@ -314,17 +348,17 @@ case "${1:-}" in
     echo "SharIA detenido."
     ;;
   --chat)
-    ensure_mode 0
+    mode_from_marker
     start_server
     open_url "http://127.0.0.1:$PORT/"
     ;;
   --panel)
-    ensure_mode 0
+    mode_from_marker
     start_server
     open_url "http://127.0.0.1:$PORT/panel"
     ;;
   --no-open)
-    ensure_mode 0
+    mode_from_marker
     start_server
     show_urls
     ;;
@@ -335,7 +369,7 @@ case "${1:-}" in
     usage
     ;;
   '')
-    ensure_mode 0
+    mode_from_marker
     start_server
     open_url "http://127.0.0.1:$PORT/panel"
     ;;

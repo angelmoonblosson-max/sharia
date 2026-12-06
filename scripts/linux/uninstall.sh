@@ -52,6 +52,7 @@ rm -rf "$TARGET"
 rm -f "$HOME/.local/bin/sharia"
 rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/sharia.desktop"
 rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/sharia.desktop"
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/SharIA/mobile-mode"
 
 DESKTOP_DIR=$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP 2>/dev/null || true)
 [ -n "$DESKTOP_DIR" ] || DESKTOP_DIR="$HOME/Desktop"

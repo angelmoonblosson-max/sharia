@@ -64,6 +64,10 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) {
   throw 'La compilación falló.'
 }
 
+# Firma opcional: si hay certificado configurado, se firma el ejecutable.
+$sign = Join-Path $PSScriptRoot 'sign.ps1'
+if (Test-Path $sign) { & $sign $output }
+
 $size = [math]::Round((Get-Item $output).Length / 1KB, 1)
 Write-Output ''
 Write-Output ("Listo: " + $output + " (" + $size + " KB)")

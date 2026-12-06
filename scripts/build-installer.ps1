@@ -39,12 +39,20 @@ if (-not $candidates) {
 }
 $iscc = $candidates
 
+# El ejecutable que va dentro del instalador también se firma.
+$sign = Join-Path $PSScriptRoot 'sign.ps1'
+$stageExe = Join-Path $stage 'SharIA.exe'
+if ((Test-Path $sign) -and (Test-Path $stageExe)) { & $sign $stageExe }
+
 Write-Output 'Compilando SharIA-Setup.exe...'
 if (Test-Path $setup) { Remove-Item $setup -Force }
 & $iscc (Join-Path $PSScriptRoot 'installer.iss')
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setup)) {
   throw 'La compilación del instalador falló.'
 }
+
+# Firma del instalador completo.
+if (Test-Path $sign) { & $sign $setup }
 
 # --- Copias cómodas -------------------------------------------------------
 Copy-Item $setup (Join-Path $root 'SharIA-Setup.exe') -Force

@@ -148,7 +148,7 @@ SharIA - LEEME PRIMERO
    - Si Windows muestra SmartScreen: "Más información" -> "Ejecutar de todos modos".
 
 4. Opcional: doble clic en "instalar.bat" para crear los accesos directos
-   "SharIA", "Ver mi clave", "Usar en el móvil" y "Detener SharIA".
+   "SharIA", "Ver mi clave", "Usar en el móvil", "Modo solo PC" y "Detener SharIA".
    También activa el arranque con Windows: la clave se conecta sola al
    iniciar sesión, sin ventanas ni claves.
 
@@ -156,7 +156,8 @@ SharIA - LEEME PRIMERO
    escanea el QR con el iPhone o Android y pulsa "Añadir a pantalla de inicio".
    El QR abre una página con un dominio automático de tu Wi-Fi (y la IP como
    respaldo). El QR conecta el celular solo, sin escribir la clave.
-   Misma Wi-Fi y PC encendido.
+   El modo móvil se recuerda al reiniciar; para volver a solo PC usa
+   SharIA.exe --local. Misma Wi-Fi y PC encendido.
 
 Cómo se usa:
   SharIA.exe            -> Centro de control
@@ -164,7 +165,8 @@ Cómo se usa:
   SharIA.exe --key      -> Ver mi clave de acceso
   SharIA.exe --startup  -> Arranque silencioso (lo usa el inicio de Windows)
   SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (manual)
-  SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR)
+  SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR); se recuerda
+  SharIA.exe --local    -> Volver a modo solo PC (desactiva modo móvil)
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
 
@@ -187,7 +189,7 @@ SharIA - LEEME PRIMERO
    - Si Windows muestra SmartScreen: "Más información" -> "Ejecutar de todos modos".
 
 3. Opcional: doble clic en "instalar.bat" para crear los accesos directos
-   "SharIA", "Ver mi clave", "Usar en el móvil" y "Detener SharIA".
+   "SharIA", "Ver mi clave", "Usar en el móvil", "Modo solo PC" y "Detener SharIA".
    También activa el arranque con Windows: la clave se conecta sola al
    iniciar sesión, sin ventanas ni claves.
 
@@ -195,7 +197,8 @@ SharIA - LEEME PRIMERO
    escanea el QR con el iPhone o Android y pulsa "Añadir a pantalla de inicio".
    El QR abre una página con un dominio automático de tu Wi-Fi (y la IP como
    respaldo). El QR conecta el celular solo, sin escribir la clave.
-   Misma Wi-Fi y PC encendido.
+   El modo móvil se recuerda al reiniciar; para volver a solo PC usa
+   SharIA.exe --local. Misma Wi-Fi y PC encendido.
 
 Cómo se usa:
   SharIA.exe            -> Centro de control
@@ -203,7 +206,8 @@ Cómo se usa:
   SharIA.exe --key      -> Ver mi clave de acceso
   SharIA.exe --startup  -> Arranque silencioso (lo usa el inicio de Windows)
   SharIA.exe --welcome  -> Ver la clave y dejar el motor listo (manual)
-  SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR)
+  SharIA.exe --mobile   -> Usar en el celular por Wi-Fi (QR); se recuerda
+  SharIA.exe --local    -> Volver a modo solo PC (desactiva modo móvil)
   SharIA.exe --stop     -> Detener el servidor
   SharIA.exe --no-open  -> Arrancar sin abrir el navegador (diagnóstico)
 
@@ -215,6 +219,11 @@ IMPORTANTE:
 '@
 }
 [System.IO.File]::WriteAllText((Join-Path $stage 'LEEME PRIMERO.txt'), $readme, (New-Object System.Text.UTF8Encoding($true)))
+
+# --- Firma opcional del ejecutable ----------------------------------------
+$sign = Join-Path $PSScriptRoot 'sign.ps1'
+$stageExe = Join-Path $stage 'SharIA.exe'
+if ((Test-Path $sign) -and (Test-Path $stageExe)) { & $sign $stageExe }
 
 # --- Crear el ZIP ----------------------------------------------------------
 Write-Output 'Comprimiendo el paquete (puede tardar un poco)...'

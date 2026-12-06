@@ -414,12 +414,16 @@
           <p>En Windows, el <b>instalador .exe</b> es lo más fácil: un solo archivo, se instala sin administrador, crea los accesos directos y trae desinstalador. El <b>ZIP</b> es portátil: lo descomprimes donde quieras y ejecutas <code>SharIA.exe</code> sin instalar nada. En <b>Linux</b> descarga el <code>.tar.gz</code>, ejecuta <code>./install.sh</code> y usa el comando <code>sharia</code>.</p>
         </details>
         <details>
+          <summary>¿Por qué Windows avisa al instalar?</summary>
+          <p>Porque el ejecutable aún no tiene una firma digital de editor. No significa que tenga virus: pulsa <b>Más información → Ejecutar de todos modos</b>. Cuando el proyecto tenga certificado de firma, Windows mostrará el nombre del editor y ese aviso desaparecerá.</p>
+        </details>
+        <details>
           <summary>¿Dónde veo mi clave de acceso local?</summary>
           <p>En el PC ya no la necesitas: SharIA se conecta sola y muestra <b>Conectado automáticamente</b>. Al iniciar Windows arranca en segundo plano, sin ventanas ni claves. Si quieres verla o copiarla (por ejemplo, para otro dispositivo sin QR), en Windows abre <b>Inicio → SharIA → Ver mi clave</b> o ejecuta <code>SharIA.exe --key</code>. En Linux usa <code>sharia --key</code>.</p>
         </details>
         <details>
           <summary>¿Se puede usar en el celular?</summary>
-          <p>Sí. En el PC abre <b>Inicio → SharIA → Usar en el móvil</b> (en Linux: <code>sharia --mobile</code>) y escanea el QR con el celular (los dos en la misma Wi-Fi). La página te da un dominio automático (<b>sharia.TU_IP.sslip.io</b>); si tu red no lo resuelve, usa la IP que aparece bajo el QR. En iPhone: Safari → Compartir → <b>Añadir a pantalla de inicio</b>. En Android: Chrome → menú → <b>Instalar app</b>. El QR deja el celular conectado solo; el PC tiene que estar encendido.</p>
+          <p>Sí. En el PC abre <b>Inicio → SharIA → Usar en el móvil</b> (en Linux: <code>sharia --mobile</code>) y escanea el QR con el celular (los dos en la misma Wi-Fi). La página te da un dominio automático (<b>sharia.TU_IP.sslip.io</b>); si tu red no lo resuelve, usa la IP que aparece bajo el QR. En iPhone: Safari → Compartir → <b>Añadir a pantalla de inicio</b>. En Android: Chrome → menú → <b>Instalar app</b>. El QR deja el celular conectado solo; el PC tiene que estar encendido. El modo móvil se recuerda al reiniciar; para volver a solo PC usa <code>SharIA.exe --local</code>.</p>
         </details>
         <details>
           <summary>¿Es gratis?</summary>

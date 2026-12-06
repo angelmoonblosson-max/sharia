@@ -6,6 +6,7 @@
 //        SharIA.exe --stop     -> Detener el servidor
 //        SharIA.exe --key      -> Ver la clave local de acceso
 //        SharIA.exe --startup  -> Arranque silencioso (sin ventanas ni clave)
+//        SharIA.exe --local    -> Volver a modo solo PC (desactiva modo móvil)
 //        SharIA.exe --welcome  -> Ver la clave y abrir el Centro de control
 // ------------------------------------------------------------------
 using System;
@@ -24,8 +25,8 @@ using Drawing = System.Drawing;
 [assembly: AssemblyDescription("Asistente local con control del PC")]
 [assembly: AssemblyProduct("SharIA")]
 [assembly: AssemblyCompany("SharIA")]
-[assembly: AssemblyVersion("1.3.1.0")]
-[assembly: AssemblyFileVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.3.2.0")]
+[assembly: AssemblyFileVersion("1.3.2.0")]
 
 static class MiIA
 {
@@ -55,6 +56,7 @@ static class MiIA
             bool startup = false;
             bool chat = false;
             bool mobile = false;
+            bool localOnly = false;
             bool noOpen = false;
             foreach (string arg in args)
             {
@@ -65,11 +67,19 @@ static class MiIA
                     case "--startup": startup = true; break;
                     case "--chat": chat = true; break;
                     case "--mobile": mobile = true; break;
+                    case "--local": localOnly = true; break;
                     case "--no-open": noOpen = true; break;
                 }
             }
 
             if (keyOnly) { ShowKeyDialog(true); return 0; }
+
+            // El modo móvil se recuerda entre reinicios: si se activó una vez,
+            // el arranque automático y las aperturas normales siguen en modo
+            // móvil hasta usar --local.
+            if (mobile) SaveMobilePreferred(true);
+            if (localOnly) SaveMobilePreferred(false);
+            bool keepMobile = !localOnly && MobilePreferred();
 
             // Al iniciar sesión en Windows: el motor arranca en segundo plano
             // y la clave se conecta sola. Sin ventanas y sin pedir nada.
@@ -88,6 +98,7 @@ static class MiIA
             string target = BaseUrl + (chat ? "" : "panel");
             bool configuredNow = false;
             bool serverUp = HealthOk();
+            bool wantLan = mobile || keepMobile;
 
             if (!serverUp)
             {
@@ -126,27 +137,27 @@ static class MiIA
                     return 1;
                 }
 
-                if (!ServerRunning()) StartServer(false);
+                if (!ServerRunning()) StartServer(wantLan);
                 WaitForServer(25000);
             }
 
-            if (mobile)
+            if (wantLan)
             {
-                // El modo móvil necesita escuchar en toda la red local, no solo
-                // en este equipo. Si ya había un servidor local, se reinicia.
-                if (serverUp || ServerRunning())
+                // El modo móvil necesita escuchar en toda la red local. Si ya
+                // había un servidor local, se reinicia una sola vez.
+                if (serverUp && !IsLanMode())
                 {
                     KillServers();
                     WaitForServerDown(8000);
+                    StartServer(true);
+                    WaitForServer(25000);
                 }
                 EnsureFirewallRule();
-                StartServer(true);
-                WaitForServer(25000);
             }
             else if (serverUp && IsLanMode())
             {
-                // Si quedó expuesto para el celular, una apertura normal vuelve
-                // a escuchar solo en este PC.
+                // Modo solo PC: si quedó expuesto para el celular, se cierra
+                // al puerto local.
                 KillServers();
                 WaitForServerDown(8000);
                 StartServer(false);
@@ -165,7 +176,7 @@ static class MiIA
 
             if (mobile)
             {
-                OpenUrl(BaseUrl + "movil");
+                if (!noOpen) OpenUrl(BaseUrl + "movil");
                 return 0;
             }
 
@@ -554,6 +565,38 @@ static class MiIA
         {
             string file = WelcomeMarkerPath();
             if (File.Exists(file)) File.Delete(file);
+        }
+        catch { }
+    }
+
+    /// <summary>Recuerda si el modo móvil debe seguir activo tras reiniciar.</summary>
+    static string MobileMarkerPath()
+    {
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SharIA", "mobile-mode");
+    }
+
+    static bool MobilePreferred()
+    {
+        try { return File.Exists(MobileMarkerPath()); }
+        catch { return false; }
+    }
+
+    static void SaveMobilePreferred(bool active)
+    {
+        try
+        {
+            string file = MobileMarkerPath();
+            if (active)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
+                File.WriteAllText(file, "1");
+            }
+            else if (File.Exists(file))
+            {
+                File.Delete(file);
+            }
         }
         catch { }
     }

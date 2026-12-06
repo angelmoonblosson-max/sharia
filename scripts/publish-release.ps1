@@ -75,7 +75,7 @@ Novedades de esta versión
   - Dominio automático en tu Wi-Fi: http://sharia.TU_IP.sslip.io:8787 (la IP sigue disponible como respaldo).
   - Escanea el QR desde el iPhone o Android: abre la página de instalación (misma Wi-Fi).
   - En iPhone: Safari -> Compartir -> Añadir a pantalla de inicio. En Android: Chrome -> Instalar app.
-  - Se abre el puerto 8787 solo cuando usas el modo móvil; al abrirla normal vuelve a ser local.
+  - El modo móvil se recuerda al reiniciar: el celular sigue entrando. Para volver a solo PC usa --local.
   - La carpeta del agente usa la ruta del usuario de cada equipo (ya no una ruta fija).
   - En Linux, las funciones propias de Windows (captura de pantalla, procesos, brillo, portapapeles) pueden no estar disponibles; el chat, el agente, los archivos, el vídeo, la música, la voz, el móvil y la API sí funcionan.
 
