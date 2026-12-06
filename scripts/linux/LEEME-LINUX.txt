@@ -103,8 +103,8 @@ Diferencia con Windows
 - El Centro de control del PC y algunas acciones (captura de pantalla,
   procesos, brillo, portapapeles) usan funciones de Windows; en Linux esas
   partes pueden aparecer vacías o no disponibles.
-- Los accesos directos y el aviso de clave al iniciar sesión son propios de
-  Windows. En Linux usa "sharia --key" o "sharia --welcome".
+- Los accesos directos y el inicio automático al encender el PC son propios
+  de Windows. En Linux usa "sharia --key" o "sharia --welcome".
 - El generador de imágenes local necesita Chrome/Chromium instalado; si no
   está, se usa la generación normal con Gemini.
 

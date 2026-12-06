@@ -5,6 +5,7 @@
 //        SharIA.exe --chat     -> Chat
 //        SharIA.exe --stop     -> Detener el servidor
 //        SharIA.exe --key      -> Ver la clave local de acceso
+//        SharIA.exe --startup  -> Arranque silencioso (sin ventanas ni clave)
 //        SharIA.exe --welcome  -> Ver la clave y abrir el Centro de control
 // ------------------------------------------------------------------
 using System;
@@ -51,6 +52,7 @@ static class MiIA
 
             bool keyOnly = false;
             bool welcome = false;
+            bool startup = false;
             bool chat = false;
             bool mobile = false;
             bool noOpen = false;
@@ -60,6 +62,7 @@ static class MiIA
                 {
                     case "--key": keyOnly = true; break;
                     case "--welcome": welcome = true; break;
+                    case "--startup": startup = true; break;
                     case "--chat": chat = true; break;
                     case "--mobile": mobile = true; break;
                     case "--no-open": noOpen = true; break;
@@ -68,8 +71,14 @@ static class MiIA
 
             if (keyOnly) { ShowKeyDialog(true); return 0; }
 
-            // Al iniciar sesión en Windows se muestra la clave local y el
-            // motor queda listo en segundo plano, sin abrir el navegador.
+            // Al iniciar sesión en Windows: el motor arranca en segundo plano
+            // y la clave se conecta sola. Sin ventanas y sin pedir nada.
+            if (startup)
+            {
+                noOpen = true;
+            }
+
+            // Modo manual: muestra la clave y deja el motor listo.
             if (welcome)
             {
                 ShowKeyDialog(false);

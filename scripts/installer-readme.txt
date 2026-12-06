@@ -28,9 +28,9 @@ Inicio. También tendrás "Ver mi clave", "Usar en el móvil",
 "Detener SharIA" y "Desinstalar SharIA".
 
 En el PC ya no tienes que escribir la clave local: SharIA se conecta
-sola. Si quieres verla o copiarla (por ejemplo, para otro dispositivo
-que no use el QR): Inicio -> SharIA -> Ver mi clave. SharIA queda lista
-en segundo plano, sin abrir ninguna ventana.
+sola. Al iniciar Windows arranca directamente en segundo plano, sin
+ventanas y sin pedir nada. Si quieres verla o copiarla (por ejemplo,
+para otro dispositivo que no use el QR): Inicio -> SharIA -> Ver mi clave.
 
 También puedes usarla desde el celular, sin App Store:
   1. En el PC: Inicio -> SharIA -> Usar en el móvil

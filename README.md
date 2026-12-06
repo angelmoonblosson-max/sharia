@@ -96,7 +96,8 @@ También queda en el menú Inicio: pulsa `Windows`, escribe `SharIA` y aparece.
 "SharIA.exe"            :: Centro de control (lo normal)
 "SharIA.exe" --chat     :: Abre directamente el chat
 "SharIA.exe" --key      :: Muestra la clave local de acceso (API_ACCESS_KEY)
-"SharIA.exe" --welcome  :: Muestra la clave y deja el motor listo (lo que se ejecuta al iniciar sesión)
+"SharIA.exe" --startup  :: Arranque silencioso: motor listo y clave conectada (lo que se ejecuta al iniciar sesión)
+"SharIA.exe" --welcome  :: Muestra la clave y deja el motor listo (manual)
 "SharIA.exe" --mobile   :: Abre SharIA en el celular por Wi-Fi (QR) y deja el motor listo
 "SharIA.exe" --stop     :: Detiene el servidor
 "SharIA.exe" --no-open  :: Arranca el motor sin abrir el navegador (diagnóstico)
@@ -104,7 +105,7 @@ También queda en el menú Inicio: pulsa `Windows`, escribe `SharIA` y aparece.
 
 - Se puede abrir varias veces: si ya está en marcha, solo trae la ventana, no duplica el servidor.
 - La primera vez te pedirá tu nombre (pantalla *Personaliza tu experiencia*). La clave `API_ACCESS_KEY` se rellena sola en este PC: verás **Conectado automáticamente** en lugar del campo de clave.
-- **Al iniciar sesión en Windows** aparece una ventana con tu clave local de acceso, con botón **Copiar clave**. Ya no la necesitas para entrar en este PC; solo si conectas otro dispositivo a mano. Si no quieres verla más, marca *No volver a mostrar esta clave al iniciar sesión*; podrás seguir consultándola en **Inicio → SharIA → Ver mi clave**.
+- **Al iniciar sesión en Windows** SharIA arranca sola en segundo plano y la clave se conecta automáticamente: no aparece ninguna ventana ni hay que escribir nada. Si quieres verla o copiarla, usa **Inicio → SharIA → Ver mi clave**.
 - El icono es el mismo logo `///` de la interfaz, generado por `scripts/make-icon.ps1`.
 - Para que se abra sola al encender el equipo: `scripts\autostart-on.bat` (y `scripts\autostart-off.bat` para deshacerlo). El instalador lo activa por defecto.
 - Para quitarla del escritorio y del menú Inicio: `desinstalar.bat`. Tus archivos y conversaciones no se tocan.
@@ -124,7 +125,7 @@ Usa el compilador de C# que ya trae Windows (.NET Framework 4.x); no descarga na
 **`SharIA-Setup.exe`** es un único archivo de unos 78 MB que instala SharIA sin pedir administrador. Dentro van la app, Node.js y ffmpeg.
 
 1. Doble clic en **`SharIA-Setup.exe`**.
-2. Sigue el asistente. Por defecto deja activado **Mostrar mi clave al iniciar Windows** (puedes desmarcarlo). SharIA queda lista en segundo plano, sin abrir ventanas.
+2. Sigue el asistente. Por defecto deja activado **Iniciar SharIA con Windows** (conexión automática, sin ventanas); puedes desmarcarlo. SharIA queda lista en segundo plano y se conecta sola.
 3. Al terminar, SharIA se abre y te pide tu clave de Gemini.
 
 Crea los accesos **SharIA**, **Ver mi clave**, **Usar en el móvil**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.

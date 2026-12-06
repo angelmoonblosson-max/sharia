@@ -58,7 +58,7 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear un acceso directo en el Escritorio"; GroupDescription: "Accesos directos:"
-Name: "startup"; Description: "Mostrar mi clave al iniciar Windows (SharIA queda lista en segundo plano)"; GroupDescription: "Inicio automático:"
+Name: "startup"; Description: "Iniciar SharIA con Windows (conexión automática, sin ventanas)"; GroupDescription: "Inicio automático:"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LEEME PRIMERO.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -71,7 +71,7 @@ Name: "{autoprograms}\SharIA\Detener SharIA"; Filename: "{app}\{#AppExe}"; Param
 Name: "{autoprograms}\SharIA\Configurar clave"; Filename: "{app}\CONFIGURAR.bat"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Desinstalar SharIA"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\SharIA"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"; Tasks: desktopicon
-Name: "{userstartup}\SharIA"; Filename: "{app}\{#AppExe}"; Parameters: "--welcome"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"; Tasks: startup
+Name: "{userstartup}\SharIA"; Filename: "{app}\{#AppExe}"; Parameters: "--startup"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"; Tasks: startup
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Abrir SharIA ahora"; Flags: nowait postinstall skipifsilent

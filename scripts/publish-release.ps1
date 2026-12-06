@@ -67,6 +67,7 @@ Linux: SharIA-Linux-x86_64.tar.gz
 
 Novedades de esta versión
   - La clave local ya no se escribe: en el PC, SharIA se conecta sola.
+  - Al iniciar Windows, SharIA arranca en segundo plano y se conecta sin ventanas ni claves.
   - El QR del celular conecta el iPhone o Android automáticamente, sin teclear ninguna clave.
   - Configurar la clave de Gemini ahora es una ventana con botón Pegar y comprobación.
   - SharIA también para Linux: instalador .tar.gz con Node.js y ffmpeg incluidos.
