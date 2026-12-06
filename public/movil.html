@@ -152,6 +152,19 @@
   }
   .note b { display: block; margin-bottom: 4px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
   .note p { margin: 0; font-size: 13.5px; }
+  .connect-status {
+    margin: 16px 0 0;
+    border: 1px solid #bfe3bf;
+    border-left: 4px solid #1f8f1f;
+    border-radius: 12px;
+    background: #f2fff2;
+    padding: 13px 15px;
+  }
+  .connect-status b { display: block; font-size: 14px; color: #145c14; }
+  .connect-status span { display: block; margin-top: 2px; font-size: 12.5px; color: #3d6b3d; line-height: 1.45; }
+  .connect-status.error { border-color: #e3b3b3; border-left-color: #b42323; background: #fff4f4; }
+  .connect-status.error b { color: #7d1717; }
+  .connect-status.error span { color: #7d3b3b; }
   .foot { text-align: center; color: #9a9a9a; font-size: 12px; margin-top: 28px; }
   [hidden] { display: none !important; }
 </style>
@@ -182,6 +195,7 @@
   <section class="card" id="phoneCard" hidden>
     <h1>Instala SharIA<br />en tu celular.</h1>
     <p>Añádela a la <b>pantalla de inicio</b> para abrirla como una app, sin buscar la dirección cada vez. Sigue los pasos de abajo.</p>
+    <div class="connect-status" id="connectStatus" hidden></div>
     <a class="btn" href="/">Abrir SharIA ahora</a>
   </section>
 
@@ -209,7 +223,7 @@
 
   <div class="note">
     <b>Para que funcione</b>
-    <p>Deja el PC encendido y SharIA abierta con <b>Usar en el móvil</b>. La primera vez el celular te pedirá la clave local: puedes verla en el PC en <b>Inicio → SharIA → Ver mi clave</b>.</p>
+    <p>Deja el PC encendido y SharIA abierta con <b>Usar en el móvil</b>. Si escaneaste el QR, el celular se conecta solo: no tienes que escribir ninguna clave. Si abres la dirección a mano, sí te pedirá la clave local (en el PC: <b>Inicio → SharIA → Ver mi clave</b>).</p>
   </div>
 
   <p class="foot">SharIA · tu IA, en tu red local</p>
@@ -218,10 +232,13 @@
 <script src="/vendor/qrcode.js"></script>
 <script>
 (function () {
-  // Si se abre como app instalada, entra directo al chat en vez de a la guía.
+  var params = new URLSearchParams(location.search);
+  var token = params.get('t') || params.get('token') || '';
   var standalone = window.navigator.standalone === true ||
     window.matchMedia('(display-mode: standalone)').matches;
-  if (standalone) { location.replace('/'); return; }
+
+  // Si se abre como app instalada (sin token), entra directo al chat.
+  if (standalone && !token) { location.replace('/'); return; }
 
   const ua = navigator.userAgent || '';
   const platform = navigator.platform || '';
@@ -244,13 +261,14 @@
   const qrEl = document.getElementById('qr');
   const ipHint = document.getElementById('ipHint');
   const ipUrl = document.getElementById('ipUrl');
+  const statusEl = document.getElementById('connectStatus');
 
-  function paint(url) {
-    urlEl.textContent = url;
-    urlEl.href = url;
+  function paint(qrUrl, shownUrl) {
+    urlEl.textContent = shownUrl;
+    urlEl.href = shownUrl;
     try {
       const qr = qrcode(0, 'M');
-      qr.addData(url);
+      qr.addData(qrUrl);
       qr.make();
       qrEl.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 6, scalable: true, alt: 'Código QR de SharIA' });
     } catch (error) {
@@ -258,19 +276,76 @@
     }
   }
 
+  function showStatus(kind, title, detail) {
+    if (!statusEl) return;
+    statusEl.className = 'connect-status' + (kind === 'error' ? ' error' : '');
+    statusEl.innerHTML = '';
+    var strong = document.createElement('b');
+    strong.textContent = title;
+    var span = document.createElement('span');
+    span.textContent = detail;
+    statusEl.append(strong, span);
+    statusEl.hidden = false;
+  }
+
+  function saveKey(key) {
+    try { localStorage.setItem('mi-api-key', key); } catch (error) { }
+  }
+
+  function connected() {
+    showStatus('ok', 'Celular conectado',
+      'Ya puedes abrir SharIA. No tienes que escribir ninguna clave.');
+    try {
+      params.delete('t');
+      params.delete('token');
+      var rest = params.toString();
+      history.replaceState(null, '', location.pathname + (rest ? '?' + rest : ''));
+    } catch (error) { }
+  }
+
+  function connectWithToken() {
+    return fetch('/movil/connect', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: token }),
+    })
+      .then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok || !data.key) {
+            throw new Error(data.error && data.error.message
+              ? data.error.message
+              : 'El enlace caducó. Vuelve a escanear el QR del PC.');
+          }
+          saveKey(data.key);
+          connected();
+        });
+      })
+      .catch(function (error) {
+        showStatus('error', 'No se pudo conectar', error.message ||
+          'Vuelve a escanear el QR desde el PC.');
+      })
+      .finally(function () {
+        if (standalone) location.replace('/');
+      });
+  }
+
   fetch('/movil/info', { cache: 'no-store' })
-    .then((response) => response.json())
-    .then((info) => {
+    .then(function (response) { return response.json(); })
+    .then(function (info) {
       const install = info.installUrl || info.domainUrl || info.url || location.origin;
+      const connect = info.connectUrl || install;
       const ip = info.mobileUrl || info.url || '';
-      paint(install);
+      const connectIp = info.connectMobileUrl || ip;
+      paint(connect, install);
       if (ip && ip !== install && ipHint && ipUrl) {
         ipUrl.textContent = ip;
-        ipUrl.href = ip;
+        ipUrl.href = connectIp;
         ipHint.hidden = false;
       }
     })
-    .catch(() => paint(location.origin));
+    .catch(function () { paint(location.origin, location.origin); });
+
+  if (token) connectWithToken();
 
   document.getElementById('copy').addEventListener('click', async function () {
     const text = urlEl.textContent;

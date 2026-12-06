@@ -66,6 +66,9 @@ Linux: SharIA-Linux-x86_64.tar.gz
   - Comandos: sharia, sharia --chat, sharia --mobile, sharia --key, sharia --config, sharia --stop.
 
 Novedades de esta versión
+  - La clave local ya no se escribe: en el PC, SharIA se conecta sola.
+  - El QR del celular conecta el iPhone o Android automáticamente, sin teclear ninguna clave.
+  - Configurar la clave de Gemini ahora es una ventana con botón Pegar y comprobación.
   - SharIA también para Linux: instalador .tar.gz con Node.js y ffmpeg incluidos.
   - SharIA en el celular: Inicio -> SharIA -> Usar en el móvil (o SharIA.exe --mobile / sharia --mobile).
   - Dominio automático en tu Wi-Fi: http://sharia.TU_IP.sslip.io:8787 (la IP sigue disponible como respaldo).

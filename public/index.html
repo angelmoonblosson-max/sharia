@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
+<!--SHARIA_LOCAL_KEY-->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
@@ -32,6 +33,7 @@
   }
 
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { height: 100%; }
   body {
     margin: 0;
@@ -1548,6 +1550,47 @@
     padding-right: 30px;
   }
   .field select option { background: #0a0a0a; }
+  .field-hint {
+    color: var(--muted-2);
+    font-size: 10.5px;
+    line-height: 1.45;
+  }
+  .key-auto {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid #263126;
+    border-left: 3px solid #8fe28f;
+    border-radius: 9px;
+    background: #0c130c;
+    padding: 11px 12px;
+  }
+  .key-auto-text { min-width: 0; flex: 1; }
+  .key-auto-text b {
+    display: block;
+    color: #c9f5c9;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+  .key-auto-text span {
+    display: block;
+    margin-top: 2px;
+    color: #9eb49e;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .key-change {
+    flex: 0 0 auto;
+    background: transparent;
+    border: 1px solid #3b4d3b;
+    border-radius: 7px;
+    color: #d8f5d8;
+    font-size: 10.5px;
+    padding: 7px 9px;
+    cursor: pointer;
+  }
+  .key-change:hover { border-color: #8fe28f; }
   .onboard-error {
     margin-top: 14px;
     border: 1px solid #4a1f1f;
@@ -1843,9 +1886,18 @@
           </select>
         </div>
 
-        <div class="field">
+        <div class="field" id="keyField">
           <label for="pKey">Clave de acceso de la API</label>
           <input id="pKey" type="password" placeholder="sk-local-…" autocomplete="off" />
+          <small class="field-hint">En este PC se rellena sola. En el celular, usa el QR del modo móvil.</small>
+        </div>
+
+        <div class="key-auto" id="keyAuto" hidden>
+          <div class="key-auto-text">
+            <b>Conectado automáticamente</b>
+            <span>No tienes que escribir ninguna clave en este equipo.</span>
+          </div>
+          <button class="key-change" type="button" id="keyChange">Usar otra clave</button>
         </div>
       </div>
 
@@ -1853,7 +1905,7 @@
     </div>
 
     <div class="onboard-foot">
-      <span class="note">Se guarda solo en este navegador.<br />La clave vive en tu .env; al iniciar sesión te la recordamos.</span>
+      <span class="note">En el PC la clave se rellena sola.<br />En el celular, escanea el QR del modo móvil.</span>
       <div class="actions">
         <button class="btn" type="button" id="profileCancel">Cancelar</button>
         <button class="btn primary" type="submit" id="profileSave">Empezar a chatear</button>
@@ -1948,9 +2000,21 @@
     },
   };
 
+  const urlParams = new URLSearchParams(location.search);
+  const urlKey = urlParams.get('key') || urlParams.get('k') || '';
+  const autoKey = (typeof window.__SHARIA_LOCAL_KEY__ === 'string' ? window.__SHARIA_LOCAL_KEY__ : '') || urlKey;
+  const initialKey = autoKey || storage.get('mi-api-key');
+  if (autoKey) storage.set('mi-api-key', autoKey);
+  if (urlKey) {
+    urlParams.delete('key');
+    urlParams.delete('k');
+    const rest = urlParams.toString();
+    history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : ''));
+  }
+
   const savedChats = storage.getJSON('mi-api-chats', []);
   const state = {
-    key: storage.get('mi-api-key'),
+    key: initialKey,
     model: storage.get('mi-api-model'),
     profile: storage.getJSON('mi-api-profile', null),
     chats: Array.isArray(savedChats)
@@ -2123,6 +2187,8 @@
     $('pSlang').value = profile.slang ?? 'natural';
     $('pTone').value = profile.tone ?? 'cercano';
     $('pKey').value = state.key || '';
+    $('keyField').hidden = Boolean(state.key);
+    $('keyAuto').hidden = !state.key;
 
     $('profileError').hidden = true;
     $('profileSave').textContent = firstRun ? 'Empezar a chatear' : 'Guardar cambios';
@@ -2159,7 +2225,13 @@
     try {
       const response = await fetch('/v1/models', { headers: { 'x-api-key': state.key } });
       if (!response.ok) {
-        if (response.status === 401) openProfile(false);
+        if (response.status === 401) {
+          openProfile(false);
+          $('keyAuto').hidden = true;
+          $('keyField').hidden = false;
+          $('pKey').value = '';
+          $('pKey').focus();
+        }
         throw new Error('No se pudieron cargar los modelos.');
       }
       applyModelList(await response.json());
@@ -3292,6 +3364,13 @@
       });
     }
 
+    $('keyChange').addEventListener('click', () => {
+      $('keyAuto').hidden = true;
+      $('keyField').hidden = false;
+      $('pKey').focus();
+      $('pKey').select();
+    });
+
     profileCancel();
     profileForm.addEventListener('submit', saveProfile);
     profileDialog.addEventListener('cancel', (event) => {
@@ -3314,9 +3393,10 @@
   async function saveProfile(event) {
     event.preventDefault();
 
-    const key = $('pKey').value.trim();
+    const typedKey = $('pKey').value.trim();
+    const key = $('keyField').hidden ? (state.key || '') : typedKey;
     if (!key) {
-      showProfileError('Introduce la clave de acceso. Si no la recuerdas, ábrela en Inicio → SharIA → Ver mi clave.');
+      showProfileError('No hay clave de acceso. Abre SharIA desde este PC o escanea el QR del modo móvil.');
       return;
     }
 
@@ -3338,6 +3418,10 @@
     try {
       const response = await fetch('/v1/models', { headers: { 'x-api-key': key } });
       if (!response.ok) {
+        if (response.status === 401) {
+          $('keyAuto').hidden = true;
+          $('keyField').hidden = false;
+        }
         const data = await response.json().catch(() => ({}));
         throw new Error(data.error?.message ?? 'La clave no es válida o el servidor no responde.');
       }

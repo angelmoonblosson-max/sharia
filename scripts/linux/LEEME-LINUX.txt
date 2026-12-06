@@ -54,7 +54,8 @@ Celular por Wi-Fi (iPhone / Android)
 4. El QR abre la página de instalación:
    - iPhone/iPad: Safari -> Compartir -> Añadir a pantalla de inicio.
    - Android: Chrome -> menú -> Instalar app o Añadir a pantalla de inicio.
-5. La primera vez el celular pide la clave local (sharia --key).
+5. Si escaneas el QR, el celular queda conectado solo: no hay que escribir
+   ninguna clave. Si abres la dirección a mano, usa sharia --key en el PC.
 
 La página muestra un dominio automático:
   http://sharia.TU_IP.sslip.io:8787/movil

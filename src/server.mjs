@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { config, ensureEnvFile } from './config.mjs';
 import { ApiError, GeminiClient } from './gemini.mjs';
 import { SessionStore } from './sessions.mjs';
@@ -239,6 +239,48 @@ function requireAuth(req) {
 function isLoopback(req) {
   const remote = req.socket.remoteAddress ?? '';
   return remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+}
+
+/**
+ * En el propio PC la clave se escribe sola en la página. Nunca se inyecta
+ * en peticiones que llegan por la red local.
+ */
+function withLocalKey(req, html) {
+  if (!isLoopback(req) || !config.accessKey) return html;
+  if (!html.includes('<!--SHARIA_LOCAL_KEY-->')) return html;
+  const keyJson = JSON.stringify(config.accessKey).replace(/</g, '\\u003c');
+  return html.replace(
+    '<!--SHARIA_LOCAL_KEY-->',
+    `<script>window.__SHARIA_LOCAL_KEY__=${keyJson};</script>`,
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Conexión automática del celular por QR                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * El PC genera un enlace de un solo uso para el QR. El celular lo canjea
+ * por la clave local sin que el usuario tenga que escribirla.
+ */
+const connectTokens = new Map();
+const CONNECT_TOKEN_TTL_MS = 10 * 60_000;
+
+function createConnectToken() {
+  const now = Date.now();
+  for (const [token, expires] of connectTokens) {
+    if (expires <= now) connectTokens.delete(token);
+  }
+  const token = randomBytes(18).toString('base64url');
+  connectTokens.set(token, now + CONNECT_TOKEN_TTL_MS);
+  return token;
+}
+
+function takeConnectToken(token) {
+  if (!token) return false;
+  const expires = connectTokens.get(token);
+  connectTokens.delete(token);
+  return Boolean(expires && Date.now() <= expires);
 }
 
 function requireRateLimit(req) {
@@ -1247,19 +1289,20 @@ async function route(req, res) {
 
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
     if (!fs.existsSync(indexPath)) throw new ApiError(404, 'Interfaz web no disponible.', 'not_found');
-    const page = fs.readFileSync(indexPath);
+    const page = withLocalKey(req, fs.readFileSync(indexPath, 'utf8'));
+    const body = Buffer.from(page);
     res.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
-      'content-length': page.length,
+      'content-length': body.length,
       'cache-control': 'no-cache',
     });
-    res.end(page);
+    res.end(body);
     return;
   }
 
   if (req.method === 'GET' && (pathname === '/panel' || pathname === '/panel.html')) {
     if (!fs.existsSync(panelPath)) throw new ApiError(404, 'Centro de control no disponible.', 'not_found');
-    const page = fs.readFileSync(panelPath);
+    const page = Buffer.from(withLocalKey(req, fs.readFileSync(panelPath, 'utf8')));
     res.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
       'content-length': page.length,
@@ -1277,18 +1320,33 @@ async function route(req, res) {
   if (req.method === 'GET' && pathname === '/movil/info') {
     const address = lanAddress();
     const domain = `sharia.${address}.sslip.io`;
+    const installUrl = `http://${domain}:${config.port}/movil`;
+    const mobileUrl = `http://${address}:${config.port}/movil`;
+    const token = isLoopback(req) ? createConnectToken() : '';
     sendJson(res, 200, {
       url: `http://${address}:${config.port}`,
-      mobileUrl: `http://${address}:${config.port}/movil`,
+      mobileUrl,
       domain,
       domainUrl: `http://${domain}:${config.port}`,
-      installUrl: `http://${domain}:${config.port}/movil`,
+      installUrl,
+      connectUrl: token ? `${installUrl}?t=${token}` : '',
+      connectMobileUrl: token ? `${mobileUrl}?t=${token}` : '',
       address,
       port: config.port,
       hostname: os.hostname(),
       version: appVersion,
       lan: config.host === '0.0.0.0',
     });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/movil/connect') {
+    requireRateLimit(req);
+    const body = await readJson(req, 4_096);
+    if (!takeConnectToken(String(body.token ?? ''))) {
+      throw new ApiError(401, 'El enlace de conexión caducó. Vuelve a escanear el QR del PC.', 'token_expired');
+    }
+    sendJson(res, 200, { key: config.accessKey });
     return;
   }
 

@@ -84,15 +84,16 @@ static class MiIA
             {
                 if (!HasGeminiKey())
                 {
-                    string config = Path.Combine(root, "CONFIGURAR.bat");
+                    string config = Path.Combine(root, "scripts", "configurar.ps1");
                     if (File.Exists(config))
                     {
                         MessageBox(IntPtr.Zero,
                             "Antes de abrir SharIA, configura tu clave de Gemini.\n\n" +
-                            "Se abrirá CONFIGURAR.bat. Pega tu clave y, cuando termine,\n" +
-                            "SharIA seguirá arrancando sola.",
+                            "Se abrirá una ventana para pegarla. Es gratis y solo se guarda\n" +
+                            "en este PC. Cuando termines, SharIA seguirá arrancando sola.",
                             "SharIA", MB_OK | MB_ICONINFORMATION);
-                        Process setup = Process.Start(new ProcessStartInfo(config)
+                        Process setup = Process.Start(new ProcessStartInfo("powershell.exe",
+                            "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + config + "\"")
                         {
                             UseShellExecute = true,
                             WorkingDirectory = root,
@@ -640,8 +641,8 @@ static class MiIA
 
             form.Controls.Add(new WinForms.Label
             {
-                Text = "Es la clave que SharIA te pide al entrar (no es tu clave de Gemini).\n" +
-                       "Se guarda solo en este equipo; no la compartas con nadie.",
+                Text = "Es la clave que protege tu SharIA (no es tu clave de Gemini).\n" +
+                       "En este PC se rellena sola; en el celular llega con el QR.",
                 ForeColor = Drawing.Color.FromArgb(64, 64, 64),
                 Location = new Drawing.Point(28, 104),
                 Size = new Drawing.Size(504, 42),
@@ -671,7 +672,7 @@ static class MiIA
 
             form.Controls.Add(new WinForms.Label
             {
-                Text = "Pulsa Copiar y pégala cuando SharIA te la pida.",
+                Text = "Ya no tienes que escribirla en este equipo. Solo hace falta si conectas otro dispositivo a mano.",
                 ForeColor = Drawing.Color.FromArgb(110, 110, 110),
                 AutoSize = true,
                 Location = new Drawing.Point(28, 218),

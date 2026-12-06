@@ -1,4 +1,4 @@
-﻿SharIA 1.3.0
+﻿SharIA 1.3.1
 ============
 
 Qué vas a instalar
@@ -18,8 +18,8 @@ Qué necesitas
   - Windows 10 u 11 de 64 bits
   - Una clave gratuita de Google AI Studio (Gemini)
 
-La primera vez que abras SharIA te pedirá esa clave y la guardará
-solo en tu equipo. Nada se sube a GitHub.
+La primera vez que abras SharIA se abre una ventana para pegar esa
+clave. Solo se guarda en tu equipo; nada se sube a GitHub.
 
 Al terminar
 -----------
@@ -27,11 +27,10 @@ Se creará un acceso directo "SharIA" en el Escritorio y en el menú
 Inicio. También tendrás "Ver mi clave", "Usar en el móvil",
 "Detener SharIA" y "Desinstalar SharIA".
 
-La primera vez que inicies sesión en Windows, SharIA te mostrará tu
-clave local de acceso (la que te pide al entrar). Podrás copiarla y
-elegir que no vuelva a aparecer. SharIA queda lista en segundo plano,
-sin abrir ninguna ventana. Para verla cuando quieras:
-  Inicio -> SharIA -> Ver mi clave
+En el PC ya no tienes que escribir la clave local: SharIA se conecta
+sola. Si quieres verla o copiarla (por ejemplo, para otro dispositivo
+que no use el QR): Inicio -> SharIA -> Ver mi clave. SharIA queda lista
+en segundo plano, sin abrir ninguna ventana.
 
 También puedes usarla desde el celular, sin App Store:
   1. En el PC: Inicio -> SharIA -> Usar en el móvil
@@ -40,7 +39,7 @@ También puedes usarla desde el celular, sin App Store:
   3. La página te da un dominio automático (sharia.TU_IP.sslip.io)
      y la IP por si tu red no resuelve el dominio.
   4. En iPhone: Compartir -> Añadir a pantalla de inicio
-  5. La primera vez el celular pide la clave local (Inicio -> Ver mi clave)
+  5. El QR conecta el celular automáticamente: no hay que escribir clave.
 
 Si Windows muestra un aviso de SmartScreen, pulsa:
   Más información -> Ejecutar de todos modos

@@ -10,7 +10,7 @@ El instalador de Windows es un único `.exe` e incluye la app, Node.js y ffmpeg.
 
 1. Ejecuta **`SharIA-Setup.exe`**.
 2. Sigue el asistente (no pide administrador).
-3. Al terminar, SharIA se abre y te pide tu clave de [Google AI Studio](https://aistudio.google.com/apikey).
+3. Al terminar, se abre una ventana para pegar tu clave de [Google AI Studio](https://aistudio.google.com/apikey). La clave local de acceso ya no hay que escribirla: en el PC se conecta sola.
 
 En **Linux** hay un paquete `.tar.gz` que también incluye Node.js y ffmpeg:
 
@@ -103,8 +103,8 @@ También queda en el menú Inicio: pulsa `Windows`, escribe `SharIA` y aparece.
 ```
 
 - Se puede abrir varias veces: si ya está en marcha, solo trae la ventana, no duplica el servidor.
-- La primera vez te pedirá tu nombre y la clave `API_ACCESS_KEY` del `.env` (pantalla *Personaliza tu experiencia*). Se guarda en ese navegador y no vuelve a preguntar.
-- **Al iniciar sesión en Windows** aparece una ventana con tu clave local de acceso, con botón **Copiar clave**. Si no quieres verla más, marca *No volver a mostrar esta clave al iniciar sesión*; podrás seguir consultándola en **Inicio → SharIA → Ver mi clave**.
+- La primera vez te pedirá tu nombre (pantalla *Personaliza tu experiencia*). La clave `API_ACCESS_KEY` se rellena sola en este PC: verás **Conectado automáticamente** en lugar del campo de clave.
+- **Al iniciar sesión en Windows** aparece una ventana con tu clave local de acceso, con botón **Copiar clave**. Ya no la necesitas para entrar en este PC; solo si conectas otro dispositivo a mano. Si no quieres verla más, marca *No volver a mostrar esta clave al iniciar sesión*; podrás seguir consultándola en **Inicio → SharIA → Ver mi clave**.
 - El icono es el mismo logo `///` de la interfaz, generado por `scripts/make-icon.ps1`.
 - Para que se abra sola al encender el equipo: `scripts\autostart-on.bat` (y `scripts\autostart-off.bat` para deshacerlo). El instalador lo activa por defecto.
 - Para quitarla del escritorio y del menú Inicio: `desinstalar.bat`. Tus archivos y conversaciones no se tocan.
@@ -222,7 +222,7 @@ SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instal
 2. Windows puede pedir permiso para abrir el puerto 8787 la primera vez. Acepta.
 3. Se abre una página con un **código QR** y un dominio automático (por ejemplo **http://sharia.TU_IP.sslip.io:8787/movil**). Escanea el QR con la cámara del celular: te lleva a la página de instalación.
 4. En **iPhone/iPad**: Safari → **Compartir** → **Añadir a pantalla de inicio**. En **Android**: Chrome → menú **⋮** → **Instalar app** o **Añadir a pantalla de inicio**.
-5. La primera vez el celular pide la clave local. Puedes verla en el PC en **Inicio → SharIA → Ver mi clave**.
+5. Si escaneaste el QR, el celular queda conectado solo: no hay que escribir ninguna clave. Si abres la dirección a mano, sí te pedirá la clave local (en el PC: **Inicio → SharIA → Ver mi clave**).
 
 - El dominio se genera con la IP actual del PC (`sharia.TU_IP.sslip.io`) y siempre apunta a ella. Si el celular no lo abre (por ejemplo, sin internet), debajo del QR aparece la IP como respaldo.
 - Los dos tienen que estar en la **misma Wi-Fi** y el PC encendido con SharIA abierta.
@@ -250,7 +250,7 @@ Verás:
   Centro:       http://127.0.0.1:8787/panel
 ```
 
-El programa **SharIA** abre directamente el **Centro de control** (`/panel`); desde ahí se entra al chat. También puedes abrir `http://127.0.0.1:8787` en el navegador. La primera vez aparece la pantalla **«Personaliza tu experiencia»**: nombre, idioma de las respuestas, país, jerga, tono y la clave `API_ACCESS_KEY` de tu `.env`. A partir de ahí la IA adapta su forma de hablarte y todo queda guardado en tu navegador.
+El programa **SharIA** abre directamente el **Centro de control** (`/panel`); desde ahí se entra al chat. También puedes abrir `http://127.0.0.1:8787` en el navegador. La primera vez aparece la pantalla **«Personaliza tu experiencia»**: nombre, idioma de las respuestas, país, jerga y tono. La clave `API_ACCESS_KEY` se rellena sola en el PC y se muestra como **Conectado automáticamente**; en el celular llega con el QR. A partir de ahí la IA adapta su forma de hablarte y todo queda guardado en tu navegador.
 
 > No hace falta `npm install`: el proyecto usa solo módulos nativos de Node (fetch, http, crypto).
 
@@ -441,7 +441,7 @@ Sube un archivo (JSON con base64) a `uploads/` dentro de la carpeta de trabajo. 
 Devuelve `{ "path": "uploads/20261124…-informe.pdf", "name": "informe.pdf", "size": 123456 }`. Las imágenes y PDF se envían al modelo como contenido nativo.
 
 ### `GET /panel`
-Centro de control del equipo. Página independiente del chat con módulos de **Inicio** (resumen real del PC), **Rendimiento**, **Archivos**, **Componentes**, **Procesos**, **Red**, **Pantalla** y **La IA**. Usa la misma clave local del chat para los endpoints `/pc/*`; si falta, muestra una pantalla para pegarla.
+Centro de control del equipo. Página independiente del chat con módulos de **Inicio** (resumen real del PC), **Rendimiento**, **Archivos**, **Componentes**, **Procesos**, **Red**, **Pantalla** y **La IA**. Usa la misma clave local del chat para los endpoints `/pc/*`; en el propio PC se conecta sola y solo muestra la pantalla de clave si se abre desde otro dispositivo sin el QR.
 
 ### `GET /movil` y `GET /movil/info`
 Página para usar SharIA desde el celular: muestra la dirección de la red local, un **dominio automático** (`sharia.TU_IP.sslip.io`) y un **código QR**, con instrucciones para añadirla a la pantalla de inicio en iPhone/iPad y Android. El QR abre la propia página de instalación (`installUrl`), no el chat. `/movil/info` devuelve la URL LAN, la URL de instalación, el dominio, la IP, el puerto y si el motor está escuchando en toda la red (`lan`). Solo tiene sentido con `HOST=0.0.0.0` (lo activa `SharIA.exe --mobile`).
