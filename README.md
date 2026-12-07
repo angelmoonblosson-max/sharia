@@ -788,7 +788,7 @@ node scripts/check-models.mjs gemini-3.5-flash gemini-3.5-flash-lite gemini-3-fl
 npm test
 ```
 
-Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fallback, memoria, streaming, compatibilidad OpenAI, uso, agente local, herramientas de control del equipo, centro de control (`/panel` y `/pc/*`), medios protegidos, subida de archivos, autorizaciones, validaciones, salud y la lógica de actualizaciones (versiones, huellas SHA-256 y descarga verificada). Resultado actual: **54/54**.
+Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fallback, memoria, streaming, compatibilidad OpenAI, uso, agente local, herramientas de control del equipo, centro de control (`/panel` y `/pc/*`), medios protegidos, subida de archivos, autorizaciones, validaciones, salud y la lógica de actualizaciones (versiones, huellas SHA-256, firma Ed25519 del manifiesto, actualización pequeña y rollback). Resultado actual: **61/61**.
 
 ---
 
