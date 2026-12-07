@@ -5,8 +5,19 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  compareVersions,
+  createUpdater,
+  downloadToFile,
+  isAllowedDownloadUrl,
+  normalizeDigest,
+  parseChecksums,
+  pickAsset,
+} from './src/update.mjs';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -160,6 +171,144 @@ async function main() {
     process.exit(1);
   }
 
+  // 0. Actualizaciones: lógica pura, sin tocar la red ni instalar nada.
+  const testHash = 'a'.repeat(64);
+  ok('Compara versiones correctamente', compareVersions('1.4.0', '1.3.3') === 1 && compareVersions('1.4.0', '1.4.0') === 0);
+  ok('Una versión estable gana a una beta', compareVersions('1.4.0', '1.4.0-beta') === 1);
+  ok('Normaliza la huella SHA-256', normalizeDigest(`sha256:${testHash}`) === testHash);
+  ok(
+    'Lee el archivo SHA256SUMS',
+    parseChecksums(`${testHash}  SharIA-Setup.exe\n`).get('SharIA-Setup.exe') === testHash,
+  );
+  ok(
+    'Elige el paquete de Windows y Linux',
+    pickAsset({ assets: [{ name: 'SharIA-Setup.exe' }] }, 'win32')?.name === 'SharIA-Setup.exe' &&
+      pickAsset({ assets: [{ name: 'SharIA-Linux-x86_64.tar.gz' }] }, 'linux')?.name ===
+        'SharIA-Linux-x86_64.tar.gz',
+  );
+  ok(
+    'Solo acepta descargas de GitHub por HTTPS',
+    isAllowedDownloadUrl('https://github.com/a/b/releases/download/v1/x.exe') &&
+      !isAllowedDownloadUrl('https://example.com/x.exe') &&
+      !isAllowedDownloadUrl('http://github.com/x.exe'),
+  );
+
+  const release = {
+    tag_name: 'v1.5.0',
+    name: 'SharIA 1.5.0',
+    html_url: 'https://github.com/angelmoonblosson-max/sharia/releases/tag/v1.5.0',
+    published_at: new Date().toISOString(),
+    body: 'Novedades de prueba',
+    assets: [
+      {
+        name: 'SharIA-Setup.exe',
+        size: 123,
+        digest: `sha256:${testHash}`,
+        browser_download_url:
+          'https://github.com/angelmoonblosson-max/sharia/releases/download/v1.5.0/SharIA-Setup.exe',
+      },
+    ],
+  };
+  const fakeRelease = (payload) =>
+    new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  const updater = createUpdater({
+    currentVersion: '1.4.0',
+    platform: 'win32',
+    fetchImpl: async () => fakeRelease(release),
+  });
+  const update = await updater.check({ force: true });
+  ok(
+    'Detecta una versión nueva y su huella',
+    update.available &&
+      update.latestVersion === '1.5.0' &&
+      update.canInstall &&
+      update.sha256 === testHash,
+    `→ ${JSON.stringify(update)}`,
+  );
+
+  const upToDate = createUpdater({
+    currentVersion: '1.5.0',
+    platform: 'win32',
+    fetchImpl: async () => fakeRelease(release),
+  });
+  const noUpdate = await upToDate.check({ force: true });
+  ok('No anuncia una actualización que ya está instalada', noUpdate.available === false);
+
+  const releaseWithoutDigest = {
+    ...release,
+    assets: [
+      {
+        name: 'SharIA-Setup.exe',
+        size: 123,
+        digest: null,
+        browser_download_url:
+          'https://github.com/angelmoonblosson-max/sharia/releases/download/v1.5.0/SharIA-Setup.exe',
+      },
+      {
+        name: 'SHA256SUMS.txt',
+        browser_download_url:
+          'https://github.com/angelmoonblosson-max/sharia/releases/download/v1.5.0/SHA256SUMS.txt',
+      },
+    ],
+  };
+  const checksumUpdater = createUpdater({
+    currentVersion: '1.4.0',
+    platform: 'win32',
+    fetchImpl: async (url) => {
+      if (String(url).includes('SHA256SUMS.txt')) {
+        return new Response(`${testHash}  SharIA-Setup.exe\n`, { status: 200 });
+      }
+      return fakeRelease(releaseWithoutDigest);
+    },
+  });
+  const checksumUpdate = await checksumUpdater.check({ force: true });
+  ok(
+    'Usa SHA256SUMS si GitHub no da el digest',
+    checksumUpdate.canInstall && checksumUpdate.sha256 === testHash,
+  );
+
+  const downloadPayload = Buffer.from('SHARIA-UPDATE-TEST');
+  const downloadServer = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-length': downloadPayload.length });
+    res.end(downloadPayload);
+  });
+  await new Promise((resolve) => downloadServer.listen(0, '127.0.0.1', resolve));
+  const downloadPort = downloadServer.address().port;
+  const downloadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sharia-update-test-'));
+  const downloadDest = path.join(downloadDir, 'paquete.bin');
+  const downloadHash = createHash('sha256').update(downloadPayload).digest('hex');
+  try {
+    await downloadToFile({
+      url: `http://127.0.0.1:${downloadPort}/paquete.bin`,
+      dest: downloadDest,
+      expectedSha256: downloadHash,
+    });
+    ok(
+      'Descarga y verifica el SHA-256',
+      fs.existsSync(downloadDest) &&
+        fs.readFileSync(downloadDest).equals(downloadPayload),
+    );
+
+    let rejected = false;
+    try {
+      await downloadToFile({
+        url: `http://127.0.0.1:${downloadPort}/paquete.bin`,
+        dest: downloadDest,
+        expectedSha256: '0'.repeat(64),
+      });
+    } catch {
+      rejected = true;
+    }
+    ok('Borra el archivo si la huella no coincide', rejected && !fs.existsSync(downloadDest));
+  } finally {
+    await new Promise((resolve) => downloadServer.close(resolve));
+    fs.rmSync(downloadDir, { recursive: true, force: true });
+  }
+
   if (!(await serverIsUp())) {
     console.log('· El servidor no está levantado, iniciándolo temporalmente…\n');
     serverProcess = spawn(process.execPath, ['src/server.mjs'], {
@@ -181,6 +330,16 @@ async function main() {
   // 1. Sin autenticación
   const noAuth = await json('/v1/models', { key: '' });
   ok('Rechaza peticiones sin clave (401)', noAuth.status === 401, `→ ${noAuth.status}`);
+
+  const noAuthUpdate = await json('/update/check', { key: '' });
+  ok('La actualización exige clave (401)', noAuthUpdate.status === 401, `→ ${noAuthUpdate.status}`);
+
+  const updateCheck = await json('/update/check');
+  ok(
+    'El panel puede comprobar actualizaciones',
+    updateCheck.status === 200 && typeof updateCheck.data.currentVersion === 'string',
+    `→ ${updateCheck.status} ${JSON.stringify(updateCheck.data).slice(0, 160)}`,
+  );
 
   // 2. Clave incorrecta
   const badAuth = await json('/v1/models', { key: 'sk-local-inventada' });
@@ -458,6 +617,7 @@ async function main() {
   // 9. Health
   const health = await json('/health');
   ok('Health responde ok', health.status === 200 && health.data.status === 'ok');
+  ok('Health informa de la versión', health.data.version === '1.4.0', `→ ${health.data.version}`);
 
   console.log(`\n\x1b[1mResultado:\x1b[0m \x1b[32m${passed} correctos\x1b[0m, ${failed ? `\x1b[31m${failed} fallidos\x1b[0m` : '0 fallidos'}\n`);
 

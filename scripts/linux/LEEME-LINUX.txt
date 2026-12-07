@@ -51,6 +51,20 @@ Comandos
   sharia --no-open    Arranca sin abrir el navegador
   sharia --version    Muestra la versión
 
+Actualizaciones automáticas
+---------------------------
+A partir de la 1.4.0, SharIA comprueba si hay una versión nueva al
+arrancar y cada 6 horas. Si la hay, el Centro de control muestra un
+aviso con el botón "Actualizar ahora".
+
+  - Descarga el .tar.gz y comprueba su huella SHA-256.
+  - Si la huella no coincide, borra el archivo y no ejecuta nada.
+  - Ejecuta el install.sh incluido con la misma carpeta, conserva tu
+    .env y vuelve a arrancar sola, respetando el modo móvil.
+
+La primera vez hay que instalar esta 1.4.0 a mano. Las siguientes
+versiones ya se actualizan desde el panel.
+
 Celular por Wi-Fi (iPhone / Android)
 ------------------------------------
 1. En el PC: sharia --mobile

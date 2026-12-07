@@ -183,6 +183,16 @@
   .clock { text-align: right; line-height: 1.1; }
   .clock b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
   .clock span { color: var(--dim); font-size: 11px; text-transform: capitalize; }
+  .version-chip {
+    color: var(--dim);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 9px;
+    font-size: 10px;
+    letter-spacing: .08em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
   .status {
     display: inline-flex; align-items: center; gap: 7px;
     border: 1px solid var(--line);
@@ -330,6 +340,39 @@
     font-weight: 900; letter-spacing: -2px; font-size: 17px;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* --------------------------- Actualización ------------------------- */
+  .update-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    margin-bottom: 16px;
+    padding: 18px 20px;
+    border-color: rgba(255,255,255,.24);
+    background:
+      radial-gradient(120% 160% at 0% 0%, rgba(255,255,255,.09), transparent 55%),
+      linear-gradient(180deg, #151515, #0b0b0b);
+  }
+  .update-card[hidden] { display: none; }
+  .update-copy { min-width: 0; }
+  .update-kicker {
+    display: inline-flex; align-items: center; gap: 7px;
+    color: var(--muted); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; font-weight: 600;
+  }
+  .update-kicker i {
+    width: 7px; height: 7px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 12px rgba(255,255,255,.8);
+  }
+  .update-card h3 { margin: 8px 0 0; font-size: 18px; letter-spacing: -.02em; }
+  .update-card p { margin: 6px 0 0; color: var(--muted); font-size: 12px; max-width: 720px; line-height: 1.55; }
+  .update-notes { color: var(--dim) !important; font-size: 11px !important; white-space: pre-line; max-height: 72px; overflow: hidden; }
+  .update-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; flex-wrap: wrap; }
+  .update-version { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 11px; }
+  @media (max-width: 720px) {
+    .update-card { align-items: flex-start; flex-direction: column; }
+    .update-actions { width: 100%; }
+  }
 
   /* ------------------------------- Stats ----------------------------- */
   .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
@@ -622,7 +665,7 @@
     .rail-foot { border-top: 0; padding-top: 0; flex-direction: row; }
     .stage { height: auto; flex: 1; min-height: 0; }
     .topbar { padding: 14px 16px; }
-    .topbar p, .clock span, .status span { display: none; }
+    .topbar p, .clock span, .status span, .version-chip { display: none; }
     .clock b { font-size: 17px; }
     .views { padding: 18px 16px calc(30px + env(safe-area-inset-bottom)); }
     .stats-grid, .component-grid, .suggestions { grid-template-columns: 1fr; }
@@ -711,6 +754,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
           Descargar app
         </a>
+        <span class="version-chip" id="appVersion">v—</span>
         <div class="status" id="statusPill"><i></i><span>En línea</span></div>
         <div class="clock"><b id="clockTime">--:--</b><span id="clockDate">—</span></div>
         <a class="btn light" href="/">Abrir la IA <span aria-hidden="true">↗</span></a>
@@ -733,6 +777,21 @@
           </div>
           <div class="hero-orbit" aria-hidden="true"><div class="orbit-ring"></div><div class="orbit-core">///</div></div>
         </div>
+
+        <article class="card update-card" id="updateCard" hidden>
+          <div class="update-copy">
+            <span class="update-kicker"><i></i> Actualización disponible</span>
+            <h3 id="updateTitle">Hay una versión nueva de SharIA</h3>
+            <p id="updateText">Se descargará el instalador, se comprobará su huella SHA-256 y se reiniciará sola.</p>
+            <p class="update-notes" id="updateNotes" hidden></p>
+          </div>
+          <div class="update-actions">
+            <span class="update-version" id="updateVersion"></span>
+            <a class="btn ghost" id="updateManual" href="#" target="_blank" rel="noopener" hidden>Descargar a mano</a>
+            <button class="btn light" id="updateNow" type="button">Actualizar ahora</button>
+            <button class="btn ghost" id="updateLater" type="button">Más tarde</button>
+          </div>
+        </article>
 
         <div class="grid stats-grid">
           <article class="card stat">
@@ -1040,6 +1099,9 @@
     procFilter: '',
     timers: {},
     toastTimer: null,
+    update: null,
+    updateDismissed: '',
+    updating: false,
   };
 
   const VIEWS = {
@@ -1140,6 +1202,122 @@
     return data;
   }
 
+  /* --------------------------- Actualizaciones ----------------------- */
+
+  function setAppVersion(version) {
+    const clean = String(version ?? '').replace(/^v/i, '');
+    if (clean) $('#appVersion').textContent = `v${clean}`;
+  }
+
+  function renderUpdate(data) {
+    const card = $('#updateCard');
+    const manual = $('#updateManual');
+    const now = $('#updateNow');
+    const later = $('#updateLater');
+    if (!data?.available || state.updateDismissed === data.latestVersion) {
+      card.hidden = true;
+      return;
+    }
+
+    card.hidden = false;
+    $('#updateTitle').textContent = `SharIA ${data.latestVersion} ya está aquí`;
+    $('#updateVersion').textContent = `v${data.currentVersion} → v${data.latestVersion}`;
+    $('#updateText').textContent = data.canInstall
+      ? `Se descargará el instalador y se comprobará su huella SHA-256 antes de instalar. SharIA se reiniciará sola al terminar.`
+      : data.reason || 'Hay una versión nueva. Descárgala desde la página de la versión.';
+
+    const notes = $('#updateNotes');
+    if (data.notes) {
+      notes.textContent = data.notes;
+      notes.hidden = false;
+    } else {
+      notes.hidden = true;
+    }
+
+    now.hidden = !data.canInstall;
+    now.disabled = false;
+    now.textContent = 'Actualizar ahora';
+    later.hidden = false;
+    later.disabled = false;
+    later.textContent = 'Más tarde';
+    manual.hidden = data.canInstall || !data.manualUrl;
+    if (data.manualUrl) manual.href = data.manualUrl;
+  }
+
+  async function checkUpdates() {
+    if (state.updating) return;
+    try {
+      const data = await api('/update/check');
+      setAppVersion(data.currentVersion);
+      state.update = data;
+      renderUpdate(data);
+    } catch (error) {
+      // En el móvil o sin conexión esta comprobación no aplica: no molestamos.
+      if (error.status === 401 || error.status === 403) return;
+      if (error.status) return;
+    }
+  }
+
+  async function waitForRestart(version) {
+    const started = Date.now();
+    while (Date.now() - started < 4 * 60_000) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      try {
+        const response = await fetch('/health', { cache: 'no-store' });
+        if (!response.ok) continue;
+        const health = await response.json();
+        if (health.version && health.version === version) {
+          location.reload();
+          return;
+        }
+      } catch {
+        /* El servidor está reiniciándose. */
+      }
+    }
+    toast('La actualización tarda más de lo previsto. Recarga la página en un minuto.', 'error');
+  }
+
+  async function installUpdate() {
+    const data = state.update;
+    if (!data?.canInstall || state.updating) return;
+    const confirmed = await askConfirm({
+      title: `Actualizar a SharIA ${data.latestVersion}`,
+      text: `Se descargarán ${fmtBytes(data.asset?.size ?? 0)} y se verificará la huella SHA-256. La app se cerrará y volverá a abrir sola.`,
+      confirmLabel: 'Actualizar ahora',
+    });
+    if (!confirmed) return;
+
+    state.updating = true;
+    const now = $('#updateNow');
+    const later = $('#updateLater');
+    const manual = $('#updateManual');
+    now.disabled = true;
+    now.textContent = 'Descargando y verificando…';
+    later.disabled = true;
+    manual.hidden = true;
+    $('#updateText').textContent = 'Descargando el instalador y comprobando su huella. Puede tardar un par de minutos.';
+
+    try {
+      const result = await api('/update/apply', { method: 'POST' });
+      $('#updateTitle').textContent = `Instalando SharIA ${result.version}…`;
+      $('#updateText').textContent = 'La página se reconectará sola cuando el equipo termine. No cierres esta pestaña.';
+      now.hidden = true;
+      later.hidden = true;
+      manual.hidden = true;
+      setStatus(false, 'Actualizando…');
+      await waitForRestart(result.version);
+    } catch (error) {
+      state.updating = false;
+      now.disabled = false;
+      now.textContent = 'Actualizar ahora';
+      later.disabled = false;
+      $('#updateText').textContent = data.canInstall
+        ? 'La actualización no se pudo completar. Puedes intentarlo otra vez.'
+        : data.reason || 'Descarga la versión nueva desde GitHub.';
+      toast(error.message, 'error');
+    }
+  }
+
   /* ------------------------------ Reloj ------------------------------ */
 
   function startClock() {
@@ -1195,6 +1373,7 @@
   async function boot() {
     clearInterval(state.timers.perf);
     clearInterval(state.timers.proc);
+    clearInterval(state.timers.update);
     setStatus(false, 'Conectando…');
     try {
       await loadOverview();
@@ -1206,6 +1385,10 @@
     refreshPerformance().catch(() => {});
     refreshTopProcesses().catch(() => {});
     loadNetwork().catch(() => {});
+    checkUpdates().catch(() => {});
+    state.timers.update = setInterval(() => {
+      if (!document.hidden) checkUpdates().catch(() => {});
+    }, 30 * 60_000);
     const initial = location.hash.replace('#', '');
     if (VIEWS[initial] && initial !== 'home') switchView(initial);
   }
@@ -1987,6 +2170,14 @@
       } catch (error) {
         toast(error.message, 'error');
       }
+    });
+
+    $('#updateNow').addEventListener('click', () => {
+      installUpdate().catch((error) => toast(error.message, 'error'));
+    });
+    $('#updateLater').addEventListener('click', () => {
+      state.updateDismissed = state.update?.latestVersion ?? '';
+      $('#updateCard').hidden = true;
     });
 
     $('#lockBtn').addEventListener('click', lockPc);

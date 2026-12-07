@@ -14,6 +14,7 @@ import {
   settleApproval,
 } from './agent.mjs';
 import * as pc from './pc.mjs';
+import { createUpdater, UpdateError } from './update.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Arranque y estado                                                  */
@@ -64,6 +65,14 @@ let appVersion = '';
 try {
   appVersion = JSON.parse(fs.readFileSync(path.join(config.rootDir, 'package.json'), 'utf8')).version ?? '';
 } catch { }
+
+const updater = config.updateEnabled
+  ? createUpdater({
+      currentVersion: appVersion,
+      repo: config.updateRepo,
+      rootDir: config.rootDir,
+    })
+  : null;
 
 /** Dirección IPv4 de la red local, para el acceso desde el celular. */
 function lanAddress() {
@@ -564,6 +573,7 @@ function trimContents(contents, { maxMessages = 24, maxChars = 30_000 } = {}) {
 async function handleHealth(req, res) {
   sendJson(res, 200, {
     status: 'ok',
+    version: appVersion,
     model: config.defaultModel,
     uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
     activeSessions: sessions.size,
@@ -606,6 +616,67 @@ async function handleUsage(req, res) {
     },
     corsHeaders(req),
   );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Actualizaciones                                                    */
+/* ------------------------------------------------------------------ */
+
+function requireUpdateLocal(req) {
+  requireAuth(req);
+  if (!isLoopback(req)) {
+    throw new ApiError(
+      403,
+      'Las actualizaciones solo se pueden instalar desde el propio PC.',
+      'forbidden',
+    );
+  }
+}
+
+function toUpdateError(error) {
+  if (error instanceof ApiError) return error;
+  const code = error instanceof UpdateError ? error.code : 'update_failed';
+  const message =
+    error instanceof Error && error.message
+      ? error.message
+      : 'No pude completar la actualización.';
+  return new ApiError(502, message, code);
+}
+
+async function handleUpdateCheck(req, res, force = false) {
+  if (!updater) {
+    throw new ApiError(403, 'Las actualizaciones están desactivadas.', 'updates_disabled');
+  }
+  requireUpdateLocal(req);
+  try {
+    sendJson(res, 200, await updater.check({ force }), corsHeaders(req));
+  } catch (error) {
+    throw toUpdateError(error);
+  }
+}
+
+async function handleUpdateApply(req, res) {
+  if (!updater) {
+    throw new ApiError(403, 'Las actualizaciones están desactivadas.', 'updates_disabled');
+  }
+  requireUpdateLocal(req);
+  requireRateLimit(req);
+  try {
+    const result = await updater.install();
+    log(`Actualización ${result.version} descargada y verificada. Instalando…`);
+    sendJson(
+      res,
+      200,
+      {
+        ok: true,
+        version: result.version,
+        message: 'Descarga verificada. SharIA se reiniciará sola al terminar.',
+      },
+      corsHeaders(req),
+    );
+  } catch (error) {
+    throw toUpdateError(error);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1436,6 +1507,16 @@ async function route(req, res) {
     return;
   }
 
+  if (pathname === '/update/check' && req.method === 'GET') {
+    await handleUpdateCheck(req, res, url.searchParams.get('force') === '1');
+    return;
+  }
+
+  if (pathname === '/update/apply' && req.method === 'POST') {
+    await handleUpdateApply(req, res);
+    return;
+  }
+
   if (pathname === '/v1' && req.method === 'GET') {
     sendJson(
       res,
@@ -1448,6 +1529,8 @@ async function route(req, res) {
           'GET /panel': 'Centro de control del equipo (interfaz)',
           'GET /movil': 'Cómo usar SharIA desde el celular (QR e instalación en pantalla de inicio)',
           'GET /descargar': 'Descarga la app completa en un ZIP (solo desde este equipo)',
+          'GET /update/check': 'Comprueba si hay una versión nueva (solo desde este equipo)',
+          'POST /update/apply': 'Descarga, verifica e instala la versión nueva (solo desde este equipo)',
           'GET /pc/overview': 'Resumen del PC: CPU, memoria, discos y sistema',
           'GET /pc/performance': 'Rendimiento en vivo (CPU y memoria)',
           'GET /pc/components': 'Componentes y especificaciones del equipo',
@@ -1701,6 +1784,23 @@ server.listen(config.port, config.host, () => {
   console.log('  Pulsa Ctrl+C para detener el servidor.');
   console.log('');
 });
+
+if (updater) {
+  const checkSilently = () => {
+    updater
+      .check()
+      .then((result) => {
+        if (result.available) {
+          log(`Actualización disponible: ${result.latestVersion} (tienes ${result.currentVersion})`);
+        }
+      })
+      .catch(() => {
+        /* Sin conexión no es un error: se reintenta en la próxima comprobación. */
+      });
+  };
+  setTimeout(checkSilently, 8_000).unref();
+  setInterval(checkSilently, config.updateCheckMinutes * 60_000).unref();
+}
 
 function shutdown(signal) {
   console.log(`\n[${signal}] Cerrando servidor…`);

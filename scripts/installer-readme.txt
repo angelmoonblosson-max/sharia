@@ -1,4 +1,4 @@
-SharIA 1.3.3
+SharIA 1.4.0
 ============
 
 Qué vas a instalar
@@ -55,6 +55,20 @@ cualquier red, sin tocar el router, usa Tailscale (gratis):
 
 Solo tus dispositivos con Tailscale pueden entrar. Para desactivarlo:
 SharIA.exe --remote-off
+
+Actualizaciones automáticas
+---------------------------
+A partir de la 1.4.0, SharIA comprueba si hay una versión nueva al
+arrancar y cada 6 horas. Si la hay, el Centro de control muestra un
+aviso con el botón "Actualizar ahora".
+
+  - Descarga el instalador y comprueba su huella SHA-256.
+  - Si la huella no coincide, borra el archivo y no ejecuta nada.
+  - Instala en silencio, conserva tus claves y vuelve a arrancar sola,
+    respetando el modo móvil que tuvieras guardado.
+
+La primera vez hay que instalar esta 1.4.0 a mano. Las siguientes
+versiones ya se actualizan desde el panel.
 
 Si Windows muestra un aviso de SmartScreen, pulsa:
   Más información -> Ejecutar de todos modos

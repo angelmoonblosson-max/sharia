@@ -15,6 +15,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $setup = Join-Path $root 'dist\SharIA-Setup.exe'
 $zip = Join-Path $root 'dist\SharIA-public.zip'
 $linux = Join-Path $root 'dist\SharIA-Linux-x86_64.tar.gz'
+$checksums = Join-Path $root 'dist\SHA256SUMS.txt'
 
 foreach ($file in @($setup, $zip, $linux)) {
   if (-not (Test-Path $file)) {
@@ -46,6 +47,15 @@ $shaSetup = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 $shaZip = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 $shaLinux = (Get-FileHash $linux -Algorithm SHA256).Hash.ToLower()
 
+# Archivo de huellas que usa el actualizador como respaldo si GitHub no
+# devuelve el digest del asset. Formato estándar de sha256sum.
+$checksumText = @(
+  "$shaSetup  SharIA-Setup.exe"
+  "$shaZip  SharIA.zip"
+  "$shaLinux  SharIA-Linux-x86_64.tar.gz"
+) -join "`n"
+[IO.File]::WriteAllText($checksums, $checksumText + "`n", (New-Object System.Text.UTF8Encoding($false)))
+
 $body = @"
 SharIA $version - Asistente de IA local para Windows y Linux.
 
@@ -66,20 +76,14 @@ Linux: SharIA-Linux-x86_64.tar.gz
   - Comandos: sharia, sharia --chat, sharia --mobile, sharia --remote, sharia --key, sharia --config, sharia --stop.
 
 Novedades de esta versión
-  - La clave local ya no se escribe: en el PC, SharIA se conecta sola.
-  - Al iniciar Windows, SharIA arranca en segundo plano y se conecta sin ventanas ni claves.
-  - El QR del celular conecta el iPhone o Android automáticamente, sin teclear ninguna clave.
-  - Configurar la clave de Gemini ahora es una ventana con botón Pegar y comprobación.
-  - SharIA también para Linux: instalador .tar.gz con Node.js y ffmpeg incluidos.
-  - SharIA en el celular: Inicio -> SharIA -> Usar en el móvil (o SharIA.exe --mobile / sharia --mobile).
-  - Dominio automático en tu Wi-Fi: http://sharia.TU_IP.sslip.io:8787 (la IP sigue disponible como respaldo).
-  - Escanea el QR desde el iPhone o Android: abre la página de instalación (misma Wi-Fi).
-  - En iPhone: Safari -> Compartir -> Añadir a pantalla de inicio. En Android: Chrome -> Instalar app.
-  - El modo móvil se recuerda al reiniciar: el celular sigue entrando. Para volver a solo PC usa --local.
-  - Acceso desde cualquier sitio con Tailscale: --remote (privado, HTTPS y sin abrir puertos).
-  - Nuevos accesos en el menú de Inicio: "Modo solo PC" y "Acceso remoto".
-  - La carpeta del agente usa la ruta del usuario de cada equipo (ya no una ruta fija).
-  - En Linux, las funciones propias de Windows (captura de pantalla, procesos, brillo, portapapeles) pueden no estar disponibles; el chat, el agente, los archivos, el vídeo, la música, la voz, el móvil y la API sí funcionan.
+  - Actualización automática: SharIA revisa GitHub, avisa en el Centro de control y se actualiza con un solo clic.
+  - El instalador se descarga con verificación SHA-256; si la huella no coincide, se borra y no se ejecuta.
+  - Tras actualizar, SharIA se reinicia sola en segundo plano conservando tus claves y tu modo móvil.
+  - En Linux, la actualización se aplica con el instalador incluido y también se reinicia sola.
+  - Se mantiene todo lo anterior: clave local automática, QR del celular, modo móvil recordado, Tailscale y Linux.
+
+  La primera vez hay que instalar esta 1.4.0 a mano. A partir de aquí, las siguientes
+  versiones se actualizan desde el propio panel.
 
 Web: https://$owner.github.io/$repo/
 
@@ -118,7 +122,8 @@ if ($release) {
 # --- Reemplazar assets con el mismo nombre ------------------------------
 $assets = Invoke-RestMethod -Uri "https://api.github.com/repos/$slug/releases/$($release.id)/assets" -Headers $headers -TimeoutSec 30
 foreach ($asset in $assets) {
-  if ($asset.name -eq 'SharIA-Setup.exe' -or $asset.name -eq 'SharIA.zip' -or $asset.name -eq 'SharIA-Linux-x86_64.tar.gz') {
+  if ($asset.name -eq 'SharIA-Setup.exe' -or $asset.name -eq 'SharIA.zip' -or
+      $asset.name -eq 'SharIA-Linux-x86_64.tar.gz' -or $asset.name -eq 'SHA256SUMS.txt') {
     Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$slug/releases/assets/$($asset.id)" -Headers $headers -TimeoutSec 30
     Write-Output "asset anterior borrado: $($asset.name)"
   }
@@ -127,7 +132,8 @@ foreach ($asset in $assets) {
 foreach ($item in @(
   @{ Path = $setup; Name = 'SharIA-Setup.exe'; Type = 'application/vnd.microsoft.portable-executable' },
   @{ Path = $zip; Name = 'SharIA.zip'; Type = 'application/zip' },
-  @{ Path = $linux; Name = 'SharIA-Linux-x86_64.tar.gz'; Type = 'application/gzip' }
+  @{ Path = $linux; Name = 'SharIA-Linux-x86_64.tar.gz'; Type = 'application/gzip' },
+  @{ Path = $checksums; Name = 'SHA256SUMS.txt'; Type = 'text/plain' }
 )) {
   $size = [math]::Round((Get-Item $item.Path).Length / 1MB, 1)
   Write-Output "Subiendo $($item.Name) ($size MB)..."
@@ -140,4 +146,5 @@ Write-Output ''
 Write-Output "Descarga instalador: https://github.com/$slug/releases/latest/download/SharIA-Setup.exe"
 Write-Output "Descarga Linux:      https://github.com/$slug/releases/latest/download/SharIA-Linux-x86_64.tar.gz"
 Write-Output "Descarga ZIP:        https://github.com/$slug/releases/latest/download/SharIA.zip"
+Write-Output "Huellas SHA-256:     https://github.com/$slug/releases/latest/download/SHA256SUMS.txt"
 Write-Output "Web:                 https://$owner.github.io/$repo/"

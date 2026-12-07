@@ -3,7 +3,7 @@
 ; Genera: dist\SharIA-Setup.exe
 
 #define AppName "SharIA"
-#define AppVersion "1.3.3"
+#define AppVersion "1.4.0"
 #define AppPublisher "angelmoonblosson-max"
 #define AppURL "https://angelmoonblosson-max.github.io/sharia/"
 #define AppExe "SharIA.exe"
@@ -19,7 +19,7 @@ AppPublisherURL={#AppURL}
 AppSupportURL=https://github.com/angelmoonblosson-max/sharia/issues
 AppUpdatesURL=https://github.com/angelmoonblosson-max/sharia/releases
 AppCopyright=© 2026 {#AppPublisher}
-VersionInfoVersion=1.3.3.0
+VersionInfoVersion=1.4.0.0
 VersionInfoDescription=Instalador de SharIA
 VersionInfoProductName={#AppName}
 VersionInfoCompany={#AppPublisher}
@@ -77,6 +77,9 @@ Name: "{userstartup}\SharIA"; Filename: "{app}\{#AppExe}"; Parameters: "--startu
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Abrir SharIA ahora"; Flags: nowait postinstall skipifsilent
+; Actualización automática: el instalador se ejecuta en silencio y, al terminar,
+; vuelve a arrancar SharIA en segundo plano respetando el modo móvil recordado.
+Filename: "{app}\{#AppExe}"; Parameters: "--startup"; Flags: nowait runhidden; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{app}\{#AppExe}"; Parameters: "--stop"; Flags: runhidden; RunOnceId: "SharIAStop"

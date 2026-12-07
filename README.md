@@ -4,7 +4,7 @@ Asistente de inteligencia artificial propio, construido **desde cero** sobre Nod
 
 ## Descargar
 
-**[⬇ Descargar SharIA-Setup.exe](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Setup.exe)** · **[Linux (.tar.gz)](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-x86_64.tar.gz)** · **[ZIP portátil](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip)** · **[Página web](https://angelmoonblosson-max.github.io/sharia/)**
+**[⬇ Descargar SharIA-Setup.exe](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Setup.exe)** · **[Linux (.tar.gz)](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-x86_64.tar.gz)** · **[ZIP portátil](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip)** · **[Huellas SHA-256](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SHA256SUMS.txt)** · **[Página web](https://angelmoonblosson-max.github.io/sharia/)**
 
 El instalador de Windows es un único `.exe` e incluye la app, Node.js y ffmpeg. No hace falta instalar nada más:
 
@@ -286,6 +286,24 @@ La Wi-Fi de casa solo llega hasta la puerta. Para entrar desde el móvil en cual
 
 ---
 
+## 0.6 Actualizaciones automáticas
+
+A partir de la **1.4.0**, SharIA mira si hay una versión nueva al arrancar y cada 6 horas. Si la hay, aparece un aviso en el **Centro de control → Inicio** con el botón **Actualizar ahora**.
+
+1. Pulsa **Actualizar ahora** y confirma.
+2. SharIA descarga el instalador y comprueba su **SHA-256** contra el que publica GitHub. Si no coincide, borra el archivo y no ejecuta nada.
+3. El instalador se abre en modo silencioso, conserva tu `.env` y tus claves, y SharIA vuelve a arrancar sola en segundo plano (con el modo móvil que tuvieras guardado).
+4. La página del panel se reconecta sola cuando el servidor nuevo está listo.
+
+- En **Linux**, la actualización usa el `.tar.gz`, lo verifica y ejecuta el instalador incluido con `--prefix` en la misma carpeta, conservando `.env`.
+- Las actualizaciones solo se pueden lanzar **desde el propio PC** (o desde un dispositivo de tu tailnet con Tailscale Serve). El teléfono por Wi-Fi no puede instalar nada.
+- Si GitHub no publica una huella SHA-256 para un paquete, SharIA **no lo instala automáticamente**; muestra el enlace para descargarlo a mano. El script `publish-release.ps1` sube siempre `SHA256SUMS.txt`.
+- Para desactivar las comprobaciones: `UPDATE_ENABLED=false` en `.env`.
+
+> La primera vez hay que instalar la 1.4.0 a mano: las versiones anteriores (1.3.3 y menores) no tienen el actualizador. A partir de la 1.4.0, las siguientes se instalan desde el panel.
+
+---
+
 ## 1. Arrancar
 
 **Opción A (Windows):** doble clic en **SharIA** (después de `instalar.bat`) o en `SharIA.exe`. Para ver la consola con los registros, usa `start.bat`.
@@ -498,6 +516,9 @@ Devuelve `{ "path": "uploads/20261124…-informe.pdf", "name": "informe.pdf", "s
 ### `GET /panel`
 Centro de control del equipo. Página independiente del chat con módulos de **Inicio** (resumen real del PC), **Rendimiento**, **Archivos**, **Componentes**, **Procesos**, **Red**, **Pantalla** y **La IA**. Usa la misma clave local del chat para los endpoints `/pc/*`; en el propio PC se conecta sola y solo muestra la pantalla de clave si se abre desde otro dispositivo sin el QR.
 
+### `GET /update/check` y `POST /update/apply`
+Comprueban y aplican actualizaciones. Exigen `x-api-key` y **solo funcionan desde el propio PC** (`403` desde la red local). `GET /update/check` devuelve la versión instalada, la última, las notas y la huella SHA-256; `?force=1` ignora la caché de 10 minutos. `POST /update/apply` descarga el paquete, verifica la huella, lo borra si no coincide y lanza el instalador en silencio. No acepta una URL del cliente: siempre usa la Release de GitHub configurada en `UPDATE_REPO`.
+
 ### `GET /movil` y `GET /movil/info`
 Página para usar SharIA desde el celular: muestra la dirección de la red local, un **dominio automático** (`sharia.TU_IP.sslip.io`) y un **código QR**, con instrucciones para añadirla a la pantalla de inicio en iPhone/iPad y Android. El QR abre la propia página de instalación (`installUrl`), no el chat. `/movil/info` devuelve la URL LAN, la URL de instalación, el dominio, la IP, el puerto y si el motor está escuchando en toda la red (`lan`). Solo tiene sentido con `HOST=0.0.0.0` (lo activa `SharIA.exe --mobile`).
 
@@ -666,6 +687,9 @@ data: [DONE]
 | `AGENT_MAX_STEPS` | `24` | Máximo de pasos modelo→herramienta por petición |
 | `AGENT_APPROVAL_TIMEOUT_MIN` | `10` | Minutos que espera una autorización |
 | `UPLOAD_MAX_BYTES` | `26214400` | Tamaño máximo por archivo subido |
+| `UPDATE_ENABLED` | `true` | Comprueba si hay versiones nuevas en GitHub |
+| `UPDATE_REPO` | `angelmoonblosson-max/sharia` | Repositorio del que se leen las Releases |
+| `UPDATE_CHECK_MINUTES` | `360` | Cada cuántos minutos se vuelve a comprobar |
 
 Si un modelo está saturado (`503`), sin cupo (`429`) o retirado (`404`), la API prueba automáticamente los `FALLBACK_MODELS` y te informa del modelo real que respondió en el campo `model`.
 
@@ -693,7 +717,7 @@ node scripts/check-models.mjs gemini-3.5-flash gemini-3.5-flash-lite gemini-3-fl
 npm test
 ```
 
-Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fallback, memoria, streaming, compatibilidad OpenAI, uso, agente local, herramientas de control del equipo, centro de control (`/panel` y `/pc/*`), medios protegidos, subida de archivos, autorizaciones, validaciones y salud. Resultado actual: **38/38**.
+Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fallback, memoria, streaming, compatibilidad OpenAI, uso, agente local, herramientas de control del equipo, centro de control (`/panel` y `/pc/*`), medios protegidos, subida de archivos, autorizaciones, validaciones, salud y la lógica de actualizaciones (versiones, huellas SHA-256 y descarga verificada). Resultado actual: **54/54**.
 
 ---
 

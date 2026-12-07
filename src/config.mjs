@@ -82,6 +82,11 @@ export const config = {
   agentAutoLowRisk: bool('AGENT_AUTO_LOW_RISK', true),
   agentApprovalTimeoutMs: int('AGENT_APPROVAL_TIMEOUT_MIN', 10, 1) * 60_000,
   uploadMaxBytes: int('UPLOAD_MAX_BYTES', 25 * 1024 * 1024, 1_024),
+
+  /* --- Actualizaciones --- */
+  updateEnabled: bool('UPDATE_ENABLED', true),
+  updateRepo: str('UPDATE_REPO', 'angelmoonblosson-max/sharia'),
+  updateCheckMinutes: int('UPDATE_CHECK_MINUTES', 360, 5),
 };
 
 /**
