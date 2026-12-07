@@ -1,0 +1,466 @@
+package com.sharia.app;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+
+/**
+ * Envoltorio nativo de SharIA para Android.
+ *
+ * No es un navegador genérico: abre directamente la SharIA de tu PC en pantalla
+ * completa, guarda la dirección y la clave local, y permite cambiarlas desde la
+ * propia app. La IA sigue corriendo en el PC; esto es la ventana del celular.
+ */
+public class MainActivity extends Activity {
+
+    private static final String PREFS = "sharia";
+    private static final String PREF_URL = "base_url";
+    private static final String PREF_KEY = "api_key";
+    private static final int REQ_FILE = 1001;
+
+    private WebView web;
+    private SharedPreferences prefs;
+    private ValueCallback<Uri[]> fileCallback;
+    private boolean triedKeyInjection = false;
+    private String lastLoadedUrl = "";
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF070707);
+        web = new WebView(this);
+        root.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setUserAgentString(settings.getUserAgentString() + " SharIAApp/" + versionName());
+
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+
+        web.addJavascriptInterface(new Bridge(), "ShariaApp");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleUrl(url);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                injectKeyOnce();
+                injectDownloadBridge();
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                try {
+                    Intent intent = params.createIntent();
+                    startActivityForResult(intent, REQ_FILE);
+                    return true;
+                } catch (Exception error) {
+                    fileCallback = null;
+                    return false;
+                }
+            }
+
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    boolean needsAudio = false;
+                    boolean needsVideo = false;
+                    for (String resource : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) needsAudio = true;
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) needsVideo = true;
+                    }
+                    if (needsAudio && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 2001);
+                    }
+                    if (needsVideo && checkSelfPermission(android.Manifest.permission.CAMERA)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 2002);
+                    }
+                    request.grant(request.getResources());
+                });
+            }
+        });
+
+        web.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition,
+                                        String mimeType, long contentLength) {
+                if (url == null || url.startsWith("blob:")) {
+                    Toast.makeText(MainActivity.this,
+                            "Esta descarga hay que hacerla desde el navegador.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                try {
+                    String name = URLUtil.guessFileName(url, contentDisposition, mimeType);
+                    DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                    request.setMimeType(mimeType);
+                    request.addRequestHeader("User-Agent", userAgent);
+                    String cookie = CookieManager.getInstance().getCookie(url);
+                    if (cookie != null) request.addRequestHeader("Cookie", cookie);
+                    request.setNotificationVisibility(
+                            DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    request.setDestinationInExternalPublicDir(
+                            Environment.DIRECTORY_DOWNLOADS, name);
+                    DownloadManager manager =
+                            (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                    manager.enqueue(request);
+                    Toast.makeText(MainActivity.this, "Descargando " + name, Toast.LENGTH_SHORT).show();
+                } catch (Exception error) {
+                    Toast.makeText(MainActivity.this, "No pude descargar el archivo.",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+
+        String saved = prefs.getString(PREF_URL, "");
+        if (saved == null || saved.isEmpty()) {
+            showSetupDialog(true);
+        } else {
+            load(saved);
+        }
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception error) {
+            return "1.6.0";
+        }
+    }
+
+    /* ------------------------------ Navegación ------------------------------ */
+
+    private boolean handleUrl(String url) {
+        if (url == null) return false;
+        if (url.startsWith("http://") || url.startsWith("https://")) {
+            String saved = prefs.getString(PREF_URL, "");
+            if (!saved.isEmpty() && sameHost(saved, url)) {
+                web.loadUrl(url);
+            } else if (saved.isEmpty()) {
+                web.loadUrl(url);
+            } else {
+                openExternally(url);
+            }
+            return true;
+        }
+        if (url.startsWith("intent:")) {
+            try {
+                startActivity(Intent.parseUri(url, Intent.URI_INTENT_SCHEME));
+            } catch (Exception ignored) {
+                openExternally(url);
+            }
+            return true;
+        }
+        if (url.startsWith("mailto:") || url.startsWith("tel:") || url.startsWith("sms:")) {
+            openExternally(url);
+            return true;
+        }
+        return false;
+    }
+
+    private void openExternally(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception ignored) {
+            Toast.makeText(this, "No hay ninguna app para abrir ese enlace.",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private boolean sameHost(String a, String b) {
+        try {
+            return Uri.parse(a).getHost().equalsIgnoreCase(Uri.parse(b).getHost());
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    private void load(String url) {
+        lastLoadedUrl = url;
+        triedKeyInjection = false;
+        web.loadUrl(url);
+    }
+
+    private String normalize(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        if (value.isEmpty()) return "";
+        if (!value.startsWith("http://") && !value.startsWith("https://")) {
+            value = "http://" + value;
+        }
+        while (value.endsWith("/")) value = value.substring(0, value.length() - 1);
+        return value;
+    }
+
+    /* --------------------------- Dirección y clave -------------------------- */
+
+    private void showSetupDialog(boolean firstRun) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+
+        TextView hint = new TextView(this);
+        hint.setText("Escribe la dirección que muestra SharIA en el PC, por ejemplo:\n" +
+                "http://192.168.1.5:8787\n\n" +
+                "El celular y el PC deben estar en la misma Wi-Fi, o conectados por Tailscale.");
+        hint.setTextColor(0xFFAAAAAA);
+        hint.setTextSize(13);
+        box.addView(hint);
+
+        EditText urlField = new EditText(this);
+        urlField.setHint("http://192.168.1.5:8787");
+        urlField.setText(prefs.getString(PREF_URL, ""));
+        urlField.setSingleLine(true);
+        box.addView(urlField);
+
+        EditText keyField = new EditText(this);
+        keyField.setHint("Clave local (opcional)");
+        keyField.setText(prefs.getString(PREF_KEY, ""));
+        keyField.setSingleLine(true);
+        box.addView(keyField);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(firstRun ? "Conectar con tu SharIA" : "Cambiar conexión")
+                .setView(box)
+                .setCancelable(!firstRun)
+                .setPositiveButton("Guardar", null)
+                .setNegativeButton(firstRun ? "Salir" : "Cancelar", (dialog, which) -> {
+                    if (firstRun) finish();
+                });
+        if (!firstRun) {
+            builder.setNeutralButton("Borrar clave", (dialog, which) -> {
+                prefs.edit().remove(PREF_KEY).apply();
+                Toast.makeText(this, "Clave borrada", Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        AlertDialog dialog = builder.create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String url = normalize(urlField.getText().toString());
+            if (url.isEmpty()) {
+                Toast.makeText(this, "Escribe la dirección de tu PC.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            String key = keyField.getText().toString().trim();
+            prefs.edit().putString(PREF_URL, url).putString(PREF_KEY, key).apply();
+            dialog.dismiss();
+            load(url);
+        });
+    }
+
+    private void injectKeyOnce() {
+        if (triedKeyInjection) return;
+        triedKeyInjection = true;
+        final String key = prefs.getString(PREF_KEY, "");
+        if (key == null || key.isEmpty()) return;
+        String js = "(function(){try{var had=!!localStorage.getItem('mi-api-key');" +
+                "localStorage.setItem('mi-api-key'," + quote(key) + ");" +
+                "return had?'ok':'set';}catch(e){return 'error';}})()";
+        web.evaluateJavascript(js, value -> {
+            if (value != null && value.contains("set")) {
+                web.reload();
+            }
+        });
+    }
+
+    /** Descargas generadas en el propio navegador (chats en JSON, imágenes...). */
+    private void injectDownloadBridge() {
+        String js = "(function(){if(window.__shariaBlobHooked)return;" +
+                "window.__shariaBlobHooked=true;var blobs={};var origCreate=URL.createObjectURL;" +
+                "URL.createObjectURL=function(b){var u=origCreate.call(URL,b);try{if(b instanceof Blob)blobs[u]=b;}catch(e){}return u;};" +
+                "var origClick=HTMLAnchorElement.prototype.click;" +
+                "HTMLAnchorElement.prototype.click=function(){" +
+                "try{var href=this.getAttribute('href')||'';" +
+                "if(href.indexOf('blob:')===0&&blobs[href]&&window.ShariaApp){" +
+                "var blob=blobs[href];var name=this.getAttribute('download')||'sharia';" +
+                "var reader=new FileReader();" +
+                "reader.onloadend=function(){var data=String(reader.result||'');" +
+                "var comma=data.indexOf(',');" +
+                "window.ShariaApp.saveBase64(name,blob.type||'application/octet-stream',data.slice(comma+1));};" +
+                "reader.readAsDataURL(blob);return;}}catch(e){}" +
+                "return origClick.apply(this,arguments);};})()";
+        web.evaluateJavascript(js, null);
+    }
+
+    private class Bridge {
+        @JavascriptInterface
+        public void saveBase64(String name, String mime, String base64) {
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                String safe = name == null || name.trim().isEmpty() ? "sharia" :
+                        name.replaceAll("[\\\\/:*?\"<>|]", "_");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    Uri uri = getContentResolver()
+                            .insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri != null) {
+                        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                            if (out != null) out.write(bytes);
+                        }
+                        values.clear();
+                        values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                        getContentResolver().update(uri, values, null, null);
+                        toast("Guardado en Descargas: " + safe);
+                        return;
+                    }
+                }
+                File dir = new File(getExternalFilesDir(null), "descargas");
+                if (!dir.exists() && !dir.mkdirs()) throw new IOException("sin carpeta");
+                File file = new File(dir, safe);
+                try (FileOutputStream out = new FileOutputStream(file)) {
+                    out.write(bytes);
+                }
+                toast("Guardado en " + file.getAbsolutePath());
+            } catch (Exception error) {
+                toast("No pude guardar el archivo.");
+            }
+        }
+    }
+
+    private void toast(String message) {
+        runOnUiThread(() -> Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show());
+    }
+
+    private static String quote(String value) {
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    /* ------------------------------- Sistema -------------------------------- */
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (web.canGoBack()) {
+                web.goBack();
+                return true;
+            }
+            showSetupDialog(false);
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE) {
+            if (fileCallback != null) {
+                Uri[] results = null;
+                if (resultCode == RESULT_OK && data != null) {
+                    if (data.getClipData() != null) {
+                        int count = data.getClipData().getItemCount();
+                        results = new Uri[count];
+                        for (int i = 0; i < count; i++) {
+                            results[i] = data.getClipData().getItemAt(i).getUri();
+                        }
+                    } else if (data.getData() != null) {
+                        results = new Uri[]{data.getData()};
+                    }
+                }
+                fileCallback.onReceiveValue(results);
+                fileCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        web.saveState(outState);
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle state) {
+        super.onRestoreInstanceState(state);
+        web.restoreState(state);
+    }
+
+    @Override
+    protected void onPause() {
+        web.onPause();
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            web.destroy();
+        }
+        super.onDestroy();
+    }
+}

@@ -1,0 +1,29 @@
+plugins {
+    id 'com.android.application'
+}
+
+def appVersion = (project.findProperty('versionName') ?: '1.6.0').toString()
+
+android {
+    namespace 'com.sharia.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.sharia.app'
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName appVersion
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
