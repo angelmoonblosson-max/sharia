@@ -16,3 +16,7 @@ dist/
 
 # Registros del servidor
 server-live.*
+
+# Salidas de pruebas locales
+server-test.out
+server-test.err

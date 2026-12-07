@@ -200,6 +200,7 @@ function shellQuote(value) {
 export function createUpdater({
   currentVersion = '0.0.0',
   repo = DEFAULT_REPO,
+  channel = 'stable',
   platform = process.platform,
   rootDir = process.cwd(),
   fetchImpl = fetch,
@@ -215,10 +216,13 @@ export function createUpdater({
   let installing = false;
 
   async function fetchRelease() {
-    const url = `${RELEASE_API}/${repo}/releases/latest`;
+    const endpoint =
+      channel === 'beta'
+        ? `${RELEASE_API}/${repo}/releases?per_page=30`
+        : `${RELEASE_API}/${repo}/releases/latest`;
     let response;
     try {
-      response = await fetchImpl(url, {
+      response = await fetchImpl(endpoint, {
         headers: { accept: 'application/vnd.github+json', 'user-agent': 'SharIA' },
         signal: timeoutSignal(CHECK_TIMEOUT_MS),
       });
@@ -235,8 +239,27 @@ export function createUpdater({
       );
     }
     try {
-      return await response.json();
-    } catch {
+      const data = await response.json();
+      if (channel !== 'beta') return data;
+
+      // Canal beta: la versión más alta, incluidas las publicadas como preliminares.
+      const releases = Array.isArray(data) ? data : [];
+      const usable = releases.filter((item) => {
+        if (!item || item.draft) return false;
+        return Boolean(parseVersion(String(item.tag_name ?? item.name ?? '').replace(/^v/i, '')));
+      });
+      if (!usable.length) {
+        throw new UpdateError('El canal beta no tiene versiones publicadas.', 'check_failed');
+      }
+      usable.sort((a, b) =>
+        compareVersions(
+          String(b.tag_name ?? b.name ?? '').replace(/^v/i, ''),
+          String(a.tag_name ?? a.name ?? '').replace(/^v/i, ''),
+        ),
+      );
+      return usable[0];
+    } catch (error) {
+      if (error instanceof UpdateError) throw error;
       throw new UpdateError('GitHub devolvió una respuesta que no entiendo.', 'check_failed');
     }
   }
@@ -286,6 +309,7 @@ export function createUpdater({
       available,
       currentVersion,
       latestVersion,
+      channel,
       tag: release.tag_name ?? '',
       name: release.name ?? '',
       notes: trimNotes(release.body),
@@ -302,6 +326,7 @@ export function createUpdater({
       sha256,
       canInstall,
       reason,
+      checkedAt: new Date(now()).toISOString(),
     };
     cached = result;
     cachedAt = now();

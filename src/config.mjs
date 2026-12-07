@@ -45,9 +45,23 @@ const bool = (name, fallback) => {
   return ['1', 'true', 'si', 'sí', 'yes', 'on'].includes(raw);
 };
 
+/**
+ * Carpeta de datos que sobrevive a las actualizaciones (logs, uso, respaldos).
+ * No se usa la carpeta de la app porque el instalador la reemplaza.
+ */
+const dataDir = path.resolve(
+  str(
+    'SHARIA_DATA_DIR',
+    process.platform === 'win32'
+      ? path.join(process.env.LOCALAPPDATA || os.homedir(), 'SharIA')
+      : path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'SharIA'),
+  ),
+);
+
 export const config = {
   rootDir,
   envPath,
+  dataDir,
   host: str('HOST', '127.0.0.1'),
   port: int('PORT', 8787, 1),
   geminiApiKey: str('GEMINI_API_KEY', ''),
@@ -83,9 +97,15 @@ export const config = {
   agentApprovalTimeoutMs: int('AGENT_APPROVAL_TIMEOUT_MIN', 10, 1) * 60_000,
   uploadMaxBytes: int('UPLOAD_MAX_BYTES', 25 * 1024 * 1024, 1_024),
 
+  /* --- Uso y coste estimado (precios en USD por millón de tokens) --- */
+  priceInputPerM: Number.parseFloat(process.env.PRICE_INPUT_PER_M ?? '0.30') || 0,
+  priceOutputPerM: Number.parseFloat(process.env.PRICE_OUTPUT_PER_M ?? '2.50') || 0,
+  dailyTokenLimit: int('DAILY_TOKEN_LIMIT', 0, 0),
+
   /* --- Actualizaciones --- */
   updateEnabled: bool('UPDATE_ENABLED', true),
   updateRepo: str('UPDATE_REPO', 'angelmoonblosson-max/sharia'),
+  updateChannel: str('UPDATE_CHANNEL', 'stable').toLowerCase() === 'beta' ? 'beta' : 'stable',
   updateCheckMinutes: int('UPDATE_CHECK_MINUTES', 360, 5),
 };
 

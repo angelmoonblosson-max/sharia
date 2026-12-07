@@ -73,10 +73,11 @@ async function* sseEvents(body) {
 }
 
 export class GeminiClient {
-  constructor({ apiKey, baseUrl, timeoutMs = 120_000 }) {
+  constructor({ apiKey, baseUrl, timeoutMs = 120_000, onUsage = null }) {
     this.apiKey = apiKey;
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.timeoutMs = timeoutMs;
+    this.onUsage = typeof onUsage === 'function' ? onUsage : null;
     // Modelos que acaban de dar 429/503: se evitan un rato para no pagar la espera.
     this.coolUntil = new Map();
     this.cooldownMs = 60_000;
@@ -249,13 +250,15 @@ export class GeminiClient {
           throw new ApiError(502, 'El proveedor devolvió una respuesta vacía.', 'empty_response');
         }
 
+        const usage = mapUsage(data.usageMetadata);
+        this.onUsage?.({ model, usage });
         return {
           model,
           text: extractText(candidate),
           toolCalls: extractToolCalls(candidate),
           parts: candidate.content?.parts ?? [],
           finishReason: candidate.finishReason ?? null,
-          usage: mapUsage(data.usageMetadata),
+          usage,
         };
       } catch (error) {
         if (!this.shouldFallback(error)) throw error;
@@ -318,6 +321,7 @@ export class GeminiClient {
         }
       }
 
+      this.onUsage?.({ model, usage });
       yield {
         type: 'end',
         model,

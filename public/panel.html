@@ -402,6 +402,67 @@
   .span-4 { grid-column: span 4; }
   .span-8 { grid-column: span 8; }
   .span-12 { grid-column: span 12; }
+  .usage-strip {
+    display: grid;
+    grid-template-columns: 1.1fr .8fr 1.2fr 1.6fr;
+    gap: 18px;
+    align-items: center;
+  }
+  .usage-item { min-width: 0; }
+  .usage-item > span {
+    display: block;
+    font-family: var(--mono);
+    font-size: 8.5px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+  .usage-item b { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
+  .usage-item small { display: block; color: var(--dim); font-size: 10.5px; margin-top: 3px; }
+  .usage-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 40px;
+    padding-bottom: 14px;
+  }
+  .usage-bars i {
+    flex: 1 1 0;
+    min-width: 8px;
+    max-width: 28px;
+    min-height: 3px;
+    background: #2a2a2a;
+    border-radius: 3px 3px 0 0;
+    position: relative;
+    transition: height .25s;
+  }
+  .usage-bars i.today { background: var(--white); }
+  .usage-bars i span {
+    position: absolute;
+    left: 0; right: 0; bottom: -15px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 7.5px;
+    color: #5c5c5c;
+  }
+  .usage-limit { height: 6px; border-radius: 999px; background: #1b1b1b; overflow: hidden; margin-top: 8px; }
+  .usage-limit i { display: block; height: 100%; background: var(--white); border-radius: inherit; }
+  .diagnostics-card pre {
+    margin: 0;
+    max-height: 220px;
+    overflow: auto;
+    background: #0a0a0a;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.55;
+    color: #9a9a9a;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
 
   .chart-wrap { position: relative; }
   .chart-wrap canvas { display: block; width: 100%; height: 190px; }
@@ -654,6 +715,7 @@
     .span-7, .span-5, .span-6, .span-4, .span-8 { grid-column: span 12; }
     .network-grid { grid-template-columns: 1fr; }
     .hero-orbit { display: none; }
+    .usage-strip { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 720px) {
     .app { flex-direction: column; }
@@ -669,6 +731,7 @@
     .clock b { font-size: 17px; }
     .views { padding: 18px 16px calc(30px + env(safe-area-inset-bottom)); }
     .stats-grid, .component-grid, .suggestions { grid-template-columns: 1fr; }
+    .usage-strip { grid-template-columns: 1fr; }
     .file-row { grid-template-columns: 22px minmax(0,1fr) 78px; }
     .file-row .fdate { display: none; }
     .assistant-form { flex-direction: column; }
@@ -823,6 +886,35 @@
             <div class="stat-sub" id="netExtra" style="margin-top:10px">—</div>
           </article>
         </div>
+
+        <article class="card" style="margin-bottom:16px">
+          <div class="card-head">
+            <div><h3>Uso de la IA</h3><p>Tokens de hoy y coste estimado · se guarda en este PC</p></div>
+            <span class="pill" id="usagePrice">—</span>
+          </div>
+          <div class="usage-strip">
+            <div class="usage-item">
+              <span>Hoy</span>
+              <b id="usageTokens">—</b>
+              <small id="usageCost">—</small>
+            </div>
+            <div class="usage-item">
+              <span>Peticiones</span>
+              <b id="usageRequests">—</b>
+              <small id="usageModels">—</small>
+            </div>
+            <div class="usage-item">
+              <span>Límite diario</span>
+              <b id="usageLimitLabel">—</b>
+              <div class="usage-limit"><i id="usageLimitBar" style="width:0%"></i></div>
+              <small id="usageRemaining">—</small>
+            </div>
+            <div class="usage-item">
+              <span>Últimos 7 días</span>
+              <div class="usage-bars" id="usageBars"></div>
+            </div>
+          </div>
+        </article>
 
         <div class="grid main-grid">
           <article class="card span-7">
@@ -1036,6 +1128,17 @@
             <button class="suggestion" type="button" data-prompt="Monta un vídeo corto de 8 segundos sobre mi equipo, con narración y música."><b>Montar un vídeo</b><span>Escenas, voz y música</span></button>
           </div>
         </div>
+
+        <article class="card diagnostics-card" style="margin-top:16px">
+          <div class="card-head">
+            <div><h3>Diagnóstico</h3><p>Versión, rutas y últimas líneas del registro · solo desde este PC</p></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn small ghost" id="diagnosticsRefresh" type="button">Actualizar</button>
+              <button class="btn small light" id="diagnosticsDownload" type="button">Descargar</button>
+            </div>
+          </div>
+          <pre id="diagnosticsPreview">Pulsa «Actualizar» para leer el estado del servidor.</pre>
+        </article>
       </section>
     </main>
   </div>
@@ -1102,6 +1205,8 @@
     update: null,
     updateDismissed: '',
     updating: false,
+    usage: null,
+    diagnostics: null,
   };
 
   const VIEWS = {
@@ -1368,12 +1473,121 @@
     }
   }
 
+  /* ---------------------- Uso y diagnóstico -------------------------- */
+
+  function fmtNumber(value) {
+    return new Intl.NumberFormat('es-ES').format(Number(value) || 0);
+  }
+
+  function fmtCost(value) {
+    const amount = Number(value) || 0;
+    if (!amount) return '$0.00';
+    if (amount < 0.0001) return '< $0.0001';
+    if (amount < 0.01) return `≈ $${amount.toFixed(4)}`;
+    return `≈ $${amount.toFixed(2)}`;
+  }
+
+  function renderUsage(data) {
+    const today = data.today ?? {};
+    $('#usageTokens').textContent = fmtNumber(today.totalTokens);
+    $('#usageCost').textContent = `${fmtCost(today.costUsd)} estimado`;
+    $('#usageRequests').textContent = fmtNumber(today.requests);
+    const models = Object.keys(today.models ?? {});
+    $('#usageModels').textContent = models.length
+      ? `${models.length} modelo${models.length === 1 ? '' : 's'} · ${models[0]}`
+      : 'Sin datos todavía';
+    $('#usagePrice').textContent =
+      `$${Number(data.prices?.inputPerMillion ?? 0).toFixed(2)} / $${Number(data.prices?.outputPerMillion ?? 0).toFixed(2)} por 1M`;
+
+    const limit = Number(data.dailyLimit) || 0;
+    if (limit > 0) {
+      const percent = clampPercent((today.totalTokens / limit) * 100);
+      $('#usageLimitLabel').textContent = `${Math.round(percent)}%`;
+      $('#usageLimitBar').style.width = `${percent}%`;
+      $('#usageRemaining').textContent = `${fmtNumber(data.remaining ?? 0)} tokens disponibles`;
+    } else {
+      $('#usageLimitLabel').textContent = 'Sin límite';
+      $('#usageLimitBar').style.width = '0%';
+      $('#usageRemaining').textContent = 'Configura DAILY_TOKEN_LIMIT';
+    }
+
+    const bars = $('#usageBars');
+    bars.innerHTML = '';
+    const days = data.last7Days ?? [];
+    const max = Math.max(1, ...days.map((day) => Number(day.totalTokens) || 0));
+    for (const day of days) {
+      const bar = document.createElement('i');
+      const height = Math.max(6, Math.round((Number(day.totalTokens) / max) * 100));
+      bar.style.height = `${height}%`;
+      bar.title = `${day.day}: ${fmtNumber(day.totalTokens)} tokens · ${fmtCost(day.costUsd)}`;
+      if (day.day === today.day) bar.classList.add('today');
+      const label = document.createElement('span');
+      label.textContent = day.day.slice(8);
+      bar.append(label);
+      bars.append(bar);
+    }
+  }
+
+  async function loadUsage() {
+    if (!state.key) return;
+    try {
+      const data = await api('/v1/usage/today');
+      state.usage = data;
+      renderUsage(data);
+    } catch {
+      /* El panel sigue funcionando aunque el contador no esté disponible. */
+    }
+  }
+
+  function diagnosticsText(data) {
+    if (!data) return 'Sin datos.';
+    const lines = [
+      `SharIA ${data.app.version} · Node ${data.runtime.node} · ${data.runtime.platform}/${data.runtime.arch}`,
+      `Arrancado: ${data.app.startedAt} · ${data.app.uptimeSeconds} s · PID ${data.app.pid}`,
+      `Sistema: ${data.system.hostname} · ${data.system.release} · ${data.system.cpus} CPU`,
+      `Servidor: ${data.config.host}:${data.config.port} · modelo ${data.config.model}`,
+      `Agente: ${data.config.agentWorkdir}`,
+      `Datos: ${data.paths.data}`,
+      `Registro: ${data.paths.logs}`,
+      `Actualización: ${data.update ? `${data.update.currentVersion} → ${data.update.latestVersion} (${data.update.available ? 'disponible' : 'al día'})` : 'sin comprobar'}`,
+      '',
+      data.log || '(registro vacío)',
+    ];
+    return lines.join('\n');
+  }
+
+  async function loadDiagnostics(download = false) {
+    const preview = $('#diagnosticsPreview');
+    preview.textContent = 'Leyendo…';
+    try {
+      const data = await api('/diagnostics');
+      state.diagnostics = data;
+      preview.textContent = diagnosticsText(data);
+      if (download) {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `sharia-diagnostico-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast('Diagnóstico descargado');
+      }
+    } catch (error) {
+      preview.textContent = error.message;
+      if (download) toast(error.message, 'error');
+    }
+  }
+
   /* ------------------------------ Arranque --------------------------- */
 
   async function boot() {
     clearInterval(state.timers.perf);
     clearInterval(state.timers.proc);
     clearInterval(state.timers.update);
+    clearInterval(state.timers.usage);
     setStatus(false, 'Conectando…');
     try {
       await loadOverview();
@@ -1385,10 +1599,14 @@
     refreshPerformance().catch(() => {});
     refreshTopProcesses().catch(() => {});
     loadNetwork().catch(() => {});
+    loadUsage();
     checkUpdates().catch(() => {});
     state.timers.update = setInterval(() => {
       if (!document.hidden) checkUpdates().catch(() => {});
     }, 30 * 60_000);
+    state.timers.usage = setInterval(() => {
+      if (!document.hidden) loadUsage();
+    }, 60_000);
     const initial = location.hash.replace('#', '');
     if (VIEWS[initial] && initial !== 'home') switchView(initial);
   }
@@ -2165,12 +2383,15 @@
     $('#refreshHome').addEventListener('click', async () => {
       try {
         await loadOverview();
-        await Promise.all([refreshPerformance(), refreshTopProcesses(), loadNetwork()]);
+        await Promise.all([refreshPerformance(), refreshTopProcesses(), loadNetwork(), loadUsage()]);
         toast('Datos actualizados');
       } catch (error) {
         toast(error.message, 'error');
       }
     });
+
+    $('#diagnosticsRefresh').addEventListener('click', () => loadDiagnostics(false));
+    $('#diagnosticsDownload').addEventListener('click', () => loadDiagnostics(true));
 
     $('#updateNow').addEventListener('click', () => {
       installUpdate().catch((error) => toast(error.message, 'error'));

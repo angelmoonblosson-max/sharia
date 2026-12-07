@@ -76,14 +76,18 @@ Linux: SharIA-Linux-x86_64.tar.gz
   - Comandos: sharia, sharia --chat, sharia --mobile, sharia --remote, sharia --key, sharia --config, sharia --stop.
 
 Novedades de esta versión
-  - Actualización automática: SharIA revisa GitHub, avisa en el Centro de control y se actualiza con un solo clic.
-  - El instalador se descarga con verificación SHA-256; si la huella no coincide, se borra y no se ejecuta.
-  - Tras actualizar, SharIA se reinicia sola en segundo plano conservando tus claves y tu modo móvil.
-  - En Linux, la actualización se aplica con el instalador incluido y también se reinicia sola.
-  - Se mantiene todo lo anterior: clave local automática, QR del celular, modo móvil recordado, Tailscale y Linux.
+  - Exportar e importar tus chats: descarga todas tus conversaciones en un JSON y vuelve a cargarlas cuando quieras.
+  - Aviso al terminar: una notificación del navegador si la respuesta llega mientras estás en otra pestaña o aplicación.
+  - Medidor de uso: tokens de hoy, coste estimado, peticiones, modelos e histórico de 7 días en el Centro de control.
+  - Límite diario opcional de tokens (DAILY_TOKEN_LIMIT) y precios configurables (PRICE_INPUT_PER_M, PRICE_OUTPUT_PER_M).
+  - Diagnóstico desde el panel: versión, memoria, rutas, última actualización y registro rotativo; se puede descargar en JSON.
+  - Registro en archivo (logs/sharia.log) que se conserva entre actualizaciones.
+  - API documentada con OpenAPI en /openapi.json.
+  - Canal de actualizaciones estable o beta (UPDATE_CHANNEL).
+  - Se mantiene la actualización automática con verificación SHA-256, la clave local, el QR del celular y Linux.
 
-  La primera vez hay que instalar esta 1.4.0 a mano. A partir de aquí, las siguientes
-  versiones se actualizan desde el propio panel.
+  Si vienes de la 1.3.3 o anterior, instala esta versión a mano una vez. Desde la 1.4.0
+  las siguientes se actualizan desde el propio panel.
 
 Web: https://$owner.github.io/$repo/
 

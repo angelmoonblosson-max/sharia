@@ -15,6 +15,8 @@ import {
 } from './agent.mjs';
 import * as pc from './pc.mjs';
 import { createUpdater, UpdateError } from './update.mjs';
+import { createUsageTracker } from './usage.mjs';
+import { openApiDocument } from './openapi.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Arranque y estado                                                  */
@@ -31,10 +33,18 @@ if (!config.accessKey) {
   process.exit(1);
 }
 
+const usageTracker = createUsageTracker({
+  file: path.join(config.dataDir, 'usage.json'),
+  inputPricePerM: config.priceInputPerM,
+  outputPricePerM: config.priceOutputPerM,
+  dailyTokenLimit: config.dailyTokenLimit,
+});
+
 const gemini = new GeminiClient({
   apiKey: config.geminiApiKey,
   baseUrl: config.geminiBaseUrl,
   timeoutMs: config.requestTimeoutMs,
+  onUsage: (event) => usageTracker.record(event),
 });
 
 const sessions = new SessionStore({
@@ -70,6 +80,7 @@ const updater = config.updateEnabled
   ? createUpdater({
       currentVersion: appVersion,
       repo: config.updateRepo,
+      channel: config.updateChannel,
       rootDir: config.rootDir,
     })
   : null;
@@ -108,13 +119,47 @@ function serveFile(res, file, type, cache = 'public, max-age=86400') {
 const rateBuckets = new Map();
 const startedAt = Date.now();
 
+const logsDir = path.join(config.dataDir, 'logs');
+const logFile = path.join(logsDir, 'sharia.log');
+try {
+  fs.mkdirSync(logsDir, { recursive: true });
+} catch {
+  /* Sin permisos: se registra solo en la consola. */
+}
+
 /* ------------------------------------------------------------------ */
 /*  Utilidades HTTP                                                    */
 /* ------------------------------------------------------------------ */
 
+function rotateLog() {
+  try {
+    const stats = fs.statSync(logFile);
+    if (stats.size > 2 * 1024 * 1024) {
+      fs.renameSync(logFile, path.join(logsDir, 'sharia.log.1'));
+    }
+  } catch {
+    /* El archivo aún no existe. */
+  }
+}
+
 function log(message) {
   const time = new Date().toLocaleTimeString('es-ES', { hour12: false });
   console.log(`[${time}] ${message}`);
+  try {
+    rotateLog();
+    fs.appendFileSync(logFile, `${new Date().toISOString()} ${message}\n`);
+  } catch {
+    /* El registro en archivo es opcional. */
+  }
+}
+
+function readLogTail(maxLines = 200) {
+  try {
+    const lines = fs.readFileSync(logFile, 'utf8').split(/\r?\n/);
+    return lines.slice(-maxLines).join('\n');
+  } catch {
+    return '';
+  }
 }
 
 function corsHeaders(req) {
@@ -328,6 +373,18 @@ function requireRateLimit(req) {
       if (now >= value.resetAt) rateBuckets.delete(key);
     }
   }
+}
+
+/** Límite diario de tokens (0 = sin límite). */
+function requireDailyBudget() {
+  if (config.dailyTokenLimit <= 0) return;
+  if (usageTracker.todayTotal() < config.dailyTokenLimit) return;
+  throw new ApiError(
+    429,
+    `Has alcanzado el límite diario de ${config.dailyTokenLimit.toLocaleString('es-ES')} tokens. ` +
+      'Se renueva mañana o cambia DAILY_TOKEN_LIMIT en .env.',
+    'daily_token_limit',
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -680,6 +737,80 @@ async function handleUpdateApply(req, res) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Diagnóstico                                                        */
+/* ------------------------------------------------------------------ */
+
+function handleDiagnostics(req, res) {
+  requireAuth(req);
+  if (!isLoopback(req)) {
+    throw new ApiError(
+      403,
+      'El diagnóstico completo solo está disponible desde el propio PC.',
+      'forbidden',
+    );
+  }
+  const memory = process.memoryUsage();
+  const update = updater?.state?.lastCheck ?? null;
+  sendJson(
+    res,
+    200,
+    {
+      app: {
+        name: 'SharIA',
+        version: appVersion,
+        startedAt: new Date(startedAt).toISOString(),
+        uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+        pid: process.pid,
+      },
+      runtime: {
+        node: process.version,
+        platform: process.platform,
+        arch: process.arch,
+        memory: {
+          rss: memory.rss,
+          heapUsed: memory.heapUsed,
+          heapTotal: memory.heapTotal,
+        },
+      },
+      system: {
+        hostname: os.hostname(),
+        release: os.release(),
+        totalMemory: os.totalmem(),
+        freeMemory: os.freemem(),
+        cpus: os.cpus().length,
+      },
+      config: {
+        host: config.host,
+        port: config.port,
+        model: config.defaultModel,
+        agentWorkdir: config.agentWorkdir,
+        agentEnabled: config.agentEnabled,
+        updateRepo: config.updateRepo,
+        updateChannel: config.updateChannel,
+        dailyTokenLimit: config.dailyTokenLimit,
+      },
+      paths: {
+        root: config.rootDir,
+        data: config.dataDir,
+        logs: logFile,
+      },
+      update: update
+        ? {
+            currentVersion: update.currentVersion,
+            latestVersion: update.latestVersion,
+            available: update.available,
+            canInstall: update.canInstall,
+            checkedAt: new Date(update.checkedAt ?? Date.now()).toISOString(),
+          }
+        : null,
+      usage: usageTracker.snapshot(),
+      log: readLogTail(250),
+    },
+    corsHeaders(req),
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  Agente local: archivos, terminal y autorizaciones                  */
 /* ------------------------------------------------------------------ */
 
@@ -798,6 +929,7 @@ async function handleApproval(req, res) {
 async function handleAgent(req, res) {
   const tools = requireAgent();
   requireRateLimit(req);
+  requireDailyBudget();
   const body = await readJson(req);
 
   const model = parseModel(body.model);
@@ -1047,6 +1179,7 @@ function resolveSystemParts(body, systemParts) {
 
 async function handleNativeChat(req, res) {
   requireRateLimit(req);
+  requireDailyBudget();
   const body = await readJson(req);
 
   const model = parseModel(body.model);
@@ -1205,6 +1338,7 @@ function toOpenAIUsage(usage) {
 
 async function handleOpenAIChat(req, res) {
   requireRateLimit(req);
+  requireDailyBudget();
   const body = await readJson(req);
 
   try {
@@ -1517,6 +1651,16 @@ async function route(req, res) {
     return;
   }
 
+  if (pathname === '/diagnostics' && req.method === 'GET') {
+    handleDiagnostics(req, res);
+    return;
+  }
+
+  if (pathname === '/openapi.json' && req.method === 'GET') {
+    sendJson(res, 200, openApiDocument(appVersion, { defaultModel: config.defaultModel }), corsHeaders(req));
+    return;
+  }
+
   if (pathname === '/v1' && req.method === 'GET') {
     sendJson(
       res,
@@ -1541,6 +1685,9 @@ async function route(req, res) {
           'GET /pc/screenshot': 'Captura de pantalla actual',
           'GET /v1/models': 'Modelos disponibles',
           'GET /v1/usage': 'Uso del límite de peticiones de tu IP',
+          'GET /v1/usage/today': 'Tokens y coste estimado de hoy',
+          'GET /diagnostics': 'Diagnóstico del servidor (solo desde este equipo)',
+          'GET /openapi.json': 'Especificación OpenAPI de esta API',
           'GET /v1/agent': 'Estado del agente local y sus herramientas',
           'POST /v1/agent': 'Agente con control del PC (streaming SSE)',
           'POST /v1/agent/approve': 'Autorizar o denegar una acción pendiente',
@@ -1701,6 +1848,10 @@ async function route(req, res) {
     }
     if (pathname === '/v1/usage' && req.method === 'GET') {
       await handleUsage(req, res);
+      return;
+    }
+    if (pathname === '/v1/usage/today' && req.method === 'GET') {
+      sendJson(res, 200, usageTracker.snapshot(), corsHeaders(req));
       return;
     }
     if (pathname === '/v1/agent' && req.method === 'GET') {

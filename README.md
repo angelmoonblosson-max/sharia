@@ -39,6 +39,9 @@ sharia/
 │   ├── tools.mjs         # Archivos, terminal, búsqueda y web (sandbox)
 │   ├── pc.mjs            # Datos reales del PC para el Centro de control
 │   ├── sessions.mjs      # Memoria de conversación con caducidad
+│   ├── usage.mjs         # Contador de tokens y coste estimado por día
+│   ├── update.mjs        # Comprobación, verificación SHA-256 e instalación de versiones
+│   ├── openapi.mjs       # Especificación OpenAPI de la API
 │   └── config.mjs        # Lectura de .env y configuración
 ├── public/
 │   ├── index.html        # Interfaz web de chat
@@ -63,7 +66,7 @@ sharia/
 │   ├── install.ps1       # Crea los accesos directos al .exe
 │   └── uninstall.ps1     # Los elimina
 ├── .env                  # Secretos (NO compartir, NO subir a git)
-├── test.mjs              # 38 pruebas automáticas de extremo a extremo
+├── test.mjs              # 54 pruebas automáticas de extremo a extremo
 ├── instalar.bat          # Instala SharIA como programa (doble clic)
 ├── desinstalar.bat       # Quita los accesos directos
 └── start.bat             # Arranque con consola visible (modo desarrollo)
@@ -336,7 +339,15 @@ El programa **SharIA** abre directamente el **Centro de control** (`/panel`); de
 - **Adjuntar archivos** con el clip, arrastrando o pegando (imágenes, PDF, código, texto…). Se guardan en `uploads/` dentro de la carpeta de trabajo.
 - **Interruptor Preguntar / Auto**: en *Preguntar* la IA te muestra cada acción y espera tu permiso; en *Auto* actúa sola dentro de su carpeta.
 - **Actividad visible**: cada herramienta aparece con su resultado y su salida se puede desplegar.
+- **Exportar / Importar chats**: botones al pie de la barra lateral. La exportación descarga un `.json` con todas tus conversaciones; la importación lo combina con las actuales (los chats con el mismo identificador se reemplazan).
+- **Aviso al terminar**: si activas «Avisarme cuando termine» en tu perfil, el navegador lanza una notificación cuando la respuesta llega mientras estás en otra pestaña o aplicación.
 - Las conversaciones se guardan en `localStorage`; no salen de tu equipo.
+
+### Centro de control: uso, diagnóstico y API
+
+- **Uso de la IA**: tarjeta en *Inicio* con los tokens de hoy, el coste estimado en dólares, el número de peticiones, los modelos usados y el histórico de los últimos 7 días. Se guarda en `%LOCALAPPDATA%\SharIA\usage.json` (Linux: `~/.local/state/SharIA/usage.json`).
+- **Diagnóstico**: al final de *Inicio*, botones **Actualizar** y **Descargar**. Muestra versión, tiempo activo, memoria del proceso, rutas, estado de la actualización y las últimas 250 líneas del registro (`logs/sharia.log`, rotado a 2 MB). Solo responde desde el propio PC.
+- **OpenAPI**: `GET /openapi.json` publica la especificación de la API para Postman, Insomnia o el SDK de OpenAI.
 
 ---
 
@@ -453,6 +464,33 @@ Uso del límite de peticiones de tu IP (la interfaz lo consulta para el indicado
   "resetsInSeconds": 42
 }
 ```
+
+### `GET /v1/usage/today`
+Tokens consumidos hoy y coste estimado. El servidor lo alimenta con cada respuesta del modelo (chat, agente y API compatible con OpenAI).
+
+```json
+{
+  "today": {
+    "day": "2026-12-07",
+    "promptTokens": 1820,
+    "completionTokens": 640,
+    "totalTokens": 2460,
+    "requests": 9,
+    "models": { "gemini-3.5-flash": { "promptTokens": 1820, "completionTokens": 640, "requests": 9 } },
+    "costUsd": 0.0021
+  },
+  "last7Days": [{ "day": "2026-12-07", "totalTokens": 2460, "requests": 9, "costUsd": 0.0021 }],
+  "prices": { "inputPerMillion": 0.3, "outputPerMillion": 2.5, "currency": "USD" },
+  "dailyLimit": 0,
+  "remaining": null
+}
+```
+
+### `GET /diagnostics`
+Estado del servidor para soporte: versión, tiempo activo, memoria, rutas, última comprobación de actualización, uso del día y las últimas 250 líneas del registro. **Solo responde desde el propio PC** (loopback); desde el móvil devuelve 403.
+
+### `GET /openapi.json`
+Especificación OpenAPI 3.1 de toda la API, lista para importar en Postman, Insomnia o generar un cliente.
 
 ### `GET /v1/agent`
 Estado del agente local, su carpeta y sus herramientas.
@@ -689,7 +727,12 @@ data: [DONE]
 | `UPLOAD_MAX_BYTES` | `26214400` | Tamaño máximo por archivo subido |
 | `UPDATE_ENABLED` | `true` | Comprueba si hay versiones nuevas en GitHub |
 | `UPDATE_REPO` | `angelmoonblosson-max/sharia` | Repositorio del que se leen las Releases |
+| `UPDATE_CHANNEL` | `stable` | `stable` (última Release estable) o `beta` (incluye versiones preliminares) |
 | `UPDATE_CHECK_MINUTES` | `360` | Cada cuántos minutos se vuelve a comprobar |
+| `PRICE_INPUT_PER_M` | `0.30` | Precio orientativo por millón de tokens de entrada (USD) para el medidor |
+| `PRICE_OUTPUT_PER_M` | `2.50` | Precio orientativo por millón de tokens de salida (USD) para el medidor |
+| `DAILY_TOKEN_LIMIT` | `0` | Tope diario de tokens (`0` = sin límite); al alcanzarlo responde 429 |
+| `SHARIA_DATA_DIR` | `%LOCALAPPDATA%\SharIA` | Carpeta de datos que sobrevive a las actualizaciones (logs y uso) |
 
 Si un modelo está saturado (`503`), sin cupo (`429`) o retirado (`404`), la API prueba automáticamente los `FALLBACK_MODELS` y te informa del modelo real que respondió en el campo `model`.
 

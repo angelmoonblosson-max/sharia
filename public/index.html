@@ -330,6 +330,30 @@
     border-top: 1px solid var(--line);
     padding: 10px;
   }
+  .side-tools {
+    display: flex;
+    gap: 6px;
+    margin: 0 4px 8px;
+  }
+  .side-tool {
+    flex: 1;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted-2);
+    border-radius: 7px;
+    padding: 6px 4px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .side-tool:hover {
+    color: var(--white);
+    border-color: #3a3a3a;
+    background: #101010;
+  }
   .profile-card {
     display: flex;
     align-items: center;
@@ -1555,6 +1579,27 @@
     font-size: 10.5px;
     line-height: 1.45;
   }
+  .check-field {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .check-field:hover { border-color: #333; background: #0b0b0b; }
+  .check-field input {
+    width: 15px;
+    height: 15px;
+    margin: 1px 0 0;
+    accent-color: #fff;
+    flex: 0 0 auto;
+  }
+  .check-field b { display: block; font-size: 12px; font-weight: 600; }
+  .check-field small { display: block; color: var(--muted-2); font-size: 10.5px; margin-top: 3px; line-height: 1.4; }
   .key-auto {
     grid-column: 1 / -1;
     display: flex;
@@ -1746,6 +1791,10 @@
   </div>
 
   <div class="side-foot">
+    <div class="side-tools">
+      <button class="side-tool" id="exportChats" type="button" title="Descargar una copia de todos los chats">Exportar</button>
+      <button class="side-tool" id="importChats" type="button" title="Importar chats desde un archivo JSON">Importar</button>
+    </div>
     <button class="profile-card" id="profileBtn" type="button" title="Editar tu perfil">
       <span class="profile-avatar" id="profileInitial">✦</span>
       <span class="profile-text">
@@ -1886,6 +1935,14 @@
           </select>
         </div>
 
+        <label class="check-field" for="pNotify">
+          <input id="pNotify" type="checkbox" />
+          <span>
+            <b>Avisarme cuando termine</b>
+            <small>Muestra una notificación del navegador si la respuesta llega mientras estás en otra pestaña o aplicación. En el móvil por Wi-Fi puede requerir HTTPS.</small>
+          </span>
+        </label>
+
         <div class="field" id="keyField">
           <label for="pKey">Clave de acceso de la API</label>
           <input id="pKey" type="password" placeholder="sk-local-…" autocomplete="off" />
@@ -1913,6 +1970,8 @@
     </div>
   </form>
 </dialog>
+
+<input type="file" id="chatsFileInput" accept="application/json,.json" hidden />
 
 <script>
 (() => {
@@ -2186,6 +2245,7 @@
     $('pCountry').value = profile.country ?? 'internacional';
     $('pSlang').value = profile.slang ?? 'natural';
     $('pTone').value = profile.tone ?? 'cercano';
+    $('pNotify').checked = storage.get('sharia-notify') === '1';
     $('pKey').value = state.key || '';
     $('keyField').hidden = Boolean(state.key);
     $('keyAuto').hidden = !state.key;
@@ -2274,6 +2334,89 @@
       if (chat.messages.length > 200) chat.messages = chat.messages.slice(-200);
     }
     storage.setJSON('mi-api-chats', state.chats);
+  }
+
+  /* ---------------------- Copia de conversaciones -------------------- */
+
+  function exportChats() {
+    const payload = {
+      app: 'SharIA',
+      type: 'chats',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      chats: state.chats,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `sharia-chats-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`Copia descargada: ${state.chats.length} chat${state.chats.length === 1 ? '' : 's'}`);
+  }
+
+  function normalizeImportedChat(chat) {
+    if (!chat || typeof chat.id !== 'string' || !Array.isArray(chat.messages)) return null;
+    const messages = chat.messages
+      .filter((message) => message && (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string')
+      .map((message) => ({
+        role: message.role,
+        content: message.content,
+        ...(typeof message.meta === 'string' ? { meta: message.meta } : {}),
+        ...(Array.isArray(message.tools) ? { tools: message.tools } : {}),
+        ...(Number.isFinite(message.at) ? { at: message.at } : {}),
+      }));
+    if (!messages.length) return null;
+    const now = Date.now();
+    return {
+      id: chat.id,
+      title: typeof chat.title === 'string' && chat.title.trim() ? chat.title.trim().slice(0, 120) : 'Chat importado',
+      createdAt: Number.isFinite(chat.createdAt) ? chat.createdAt : now,
+      updatedAt: Number.isFinite(chat.updatedAt) ? chat.updatedAt : now,
+      messages,
+    };
+  }
+
+  async function importChatsFile(file) {
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      toast('Ese archivo no es un JSON válido');
+      return;
+    }
+    const list = Array.isArray(data) ? data : Array.isArray(data?.chats) ? data.chats : [];
+    const chats = list.map(normalizeImportedChat).filter(Boolean);
+    if (!chats.length) {
+      toast('No hay conversaciones válidas en ese archivo');
+      return;
+    }
+    const confirmed = window.confirm(
+      `Voy a importar ${chats.length} chat${chats.length === 1 ? '' : 's'}.\n\n` +
+      'Se combinan con los actuales. Si un chat tiene el mismo identificador, se reemplaza.\n\n¿Continuar?',
+    );
+    if (!confirmed) return;
+
+    let added = 0;
+    let replaced = 0;
+    for (const chat of chats) {
+      const index = state.chats.findIndex((item) => item.id === chat.id);
+      if (index >= 0) {
+        state.chats[index] = chat;
+        replaced += 1;
+      } else {
+        state.chats.push(chat);
+        added += 1;
+      }
+    }
+    state.chats.sort((a, b) => b.updatedAt - a.updatedAt);
+    saveChats();
+    renderChatList();
+    renderThread();
+    toast(`Importados: ${added} nuevos, ${replaced} actualizados`);
   }
 
   function createChat(firstText) {
@@ -3169,6 +3312,7 @@
       saveChats();
       renderChatList();
       refreshUsage();
+      notifyDone(answer);
 
       if (workdir && state.agent) {
         agentHint.textContent = `Agente · ${workdir}`;
@@ -3246,7 +3390,22 @@
     toastTimer = setTimeout(() => box.remove(), 6000);
   }
 
-  /* ---------------------------- Sidebar ----------------------------- */
+  /* --------------------------- Notificaciones ----------------------- */
+
+  function notifyDone(text) {
+    if (storage.get('sharia-notify') !== '1') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!document.hidden) return;
+    const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
+    const body = clean.length > 160 ? `${clean.slice(0, 160)}…` : (clean || 'La respuesta está lista.');
+    try {
+      new Notification('SharIA ha terminado', { body, tag: 'sharia-done', icon: '/icon-192.png' });
+    } catch {
+      /* El navegador no permite notificaciones en este contexto. */
+    }
+  }
+
+  /* ------------------------------ Sidebar ----------------------------- */
 
   const mobileQuery = window.matchMedia('(max-width: 900px)');
 
@@ -3336,6 +3495,19 @@
       fileInput.value = '';
     });
 
+    $('exportChats').addEventListener('click', exportChats);
+    $('importChats').addEventListener('click', () => $('chatsFileInput').click());
+    $('chatsFileInput').addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      try {
+        await importChatsFile(file);
+      } catch {
+        toast('No pude leer ese archivo');
+      }
+    });
+
     inputEl.addEventListener('paste', (event) => {
       const files = [...(event.clipboardData?.files ?? [])];
       if (files.length) {
@@ -3400,6 +3572,15 @@
       return;
     }
 
+    const wantsNotify = $('pNotify').checked;
+    if (wantsNotify && 'Notification' in window && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        /* El navegador puede no permitir notificaciones en este contexto. */
+      }
+    }
+
     const profile = {
       name: $('pName').value.trim().slice(0, 40),
       language: $('pLang').value,
@@ -3431,6 +3612,8 @@
       state.profile = profile;
       storage.set('mi-api-key', key);
       storage.setJSON('mi-api-profile', profile);
+      const notifyGranted = wantsNotify && 'Notification' in window && Notification.permission === 'granted';
+      storage.set('sharia-notify', notifyGranted ? '1' : '0');
 
       applyModelList(data);
       refreshProfileUi();
@@ -3439,7 +3622,11 @@
       if (!getActiveChat()) renderThread();
       refreshUsage();
       loadAgentInfo();
-      toast('Perfil actualizado');
+      if (wantsNotify && !notifyGranted) {
+        toast('Perfil guardado, pero el navegador bloqueó los avisos');
+      } else {
+        toast(notifyGranted ? 'Perfil actualizado · avisos activados' : 'Perfil actualizado');
+      }
     } catch (error) {
       const message = /fetch|network/i.test(error.message)
         ? 'No se pudo conectar con el servidor. Comprueba que esté arrancado.'
