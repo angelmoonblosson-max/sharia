@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   compareVersions,
@@ -17,7 +17,10 @@ import {
   normalizeDigest,
   parseChecksums,
   pickAsset,
+  validateManifest,
+  verifyManifestSignature,
 } from './src/update.mjs';
+import { applyJob } from './src/apply-update.mjs';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -309,14 +312,154 @@ async function main() {
     fs.rmSync(downloadDir, { recursive: true, force: true });
   }
 
+  /* ---------- 0.1 Actualización pequeña firmada y rollback ---------- */
+
+  const signing = generateKeyPairSync('ed25519');
+  const publicPem = signing.publicKey.export({ type: 'spki', format: 'pem' });
+  const manifestSample = {
+    schema: 1,
+    app: 'sharia',
+    version: '1.5.0',
+    createdAt: new Date().toISOString(),
+    package: { name: 'SharIA-app-1.5.0.tar.gz', size: 1024, sha256: testHash },
+    files: [
+      { path: 'package.json', size: 10, sha256: testHash },
+      { path: 'src/server.mjs', size: 10, sha256: testHash },
+    ],
+  };
+  const manifestBytes = Buffer.from(JSON.stringify(manifestSample), 'utf8');
+  const manifestSignature = sign(null, manifestBytes, signing.privateKey).toString('base64');
+  ok('Verifica la firma Ed25519 del manifiesto', verifyManifestSignature(manifestBytes, manifestSignature, publicPem));
+  ok(
+    'Rechaza un manifiesto manipulado',
+    !verifyManifestSignature(
+      Buffer.from(JSON.stringify({ ...manifestSample, version: '9.9.9' }), 'utf8'),
+      manifestSignature,
+      publicPem,
+    ),
+  );
+  ok('Acepta un manifiesto válido', validateManifest(manifestSample, { currentVersion: '1.4.1' }).ok);
+  ok(
+    'Rechaza rutas fuera de la app',
+    !validateManifest(
+      { ...manifestSample, files: [{ path: '../evil.mjs', size: 1, sha256: testHash }] },
+      { currentVersion: '1.4.1' },
+    ).ok,
+  );
+  ok(
+    'Rechaza versiones que no son más nuevas',
+    !validateManifest(manifestSample, { currentVersion: '1.5.0' }).ok,
+  );
+
+  // Paquete real + instalador con rollback, en carpetas temporales.
+  const updateRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sharia-apply-test-'));
+  const stage = path.join(updateRoot, 'stage');
+  fs.mkdirSync(path.join(stage, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: 'sharia', version: '2.0.0' }));
+  fs.writeFileSync(path.join(stage, 'src', 'server.mjs'), '// versión nueva\n');
+  fs.writeFileSync(path.join(stage, 'src', 'extra.mjs'), '// archivo nuevo\n');
+  const applyArchive = path.join(updateRoot, 'SharIA-app-2.0.0.tar.gz');
+  execFileSync('tar', ['-czf', applyArchive, '-C', stage, 'package.json', 'src'], { stdio: 'ignore' });
+
+  const applyFiles = [
+    { path: 'package.json', size: fs.statSync(path.join(stage, 'package.json')).size, sha256: createHash('sha256').update(fs.readFileSync(path.join(stage, 'package.json'))).digest('hex') },
+    { path: 'src/server.mjs', size: fs.statSync(path.join(stage, 'src', 'server.mjs')).size, sha256: createHash('sha256').update(fs.readFileSync(path.join(stage, 'src', 'server.mjs'))).digest('hex') },
+    { path: 'src/extra.mjs', size: fs.statSync(path.join(stage, 'src', 'extra.mjs')).size, sha256: createHash('sha256').update(fs.readFileSync(path.join(stage, 'src', 'extra.mjs'))).digest('hex') },
+  ];
+
+  function makeTarget(name) {
+    const target = path.join(updateRoot, name);
+    fs.mkdirSync(path.join(target, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(target, 'package.json'), JSON.stringify({ name: 'sharia', version: '1.0.0' }));
+    fs.writeFileSync(path.join(target, 'src', 'server.mjs'), '// versión anterior\n');
+    return target;
+  }
+
+  const applyDeps = (target, { failNewVersion = false } = {}) => {
+    let running = true;
+    return {
+      deps: {
+        run: (command, args) => {
+          execFileSync(command, args, { stdio: 'ignore' });
+          return { code: 0, stdout: '', stderr: '' };
+        },
+        sleep: async () => {},
+        health: async () => {
+          if (!running) return null;
+          const version = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8')).version;
+          if (failNewVersion && version === '2.0.0') return null;
+          return version;
+        },
+        kill: () => {
+          running = false;
+        },
+        launch: () => {
+          running = true;
+          return { pid: 424242 };
+        },
+        log: () => {},
+        timings: { killDelayMs: 0, stopTimeoutMs: 250, startTimeoutMs: 350 },
+      },
+    };
+  };
+
+  async function runApply(name, failNewVersion) {
+    const target = makeTarget(name);
+    const dataDir = path.join(updateRoot, `${name}-data`);
+    const workDir = path.join(updateRoot, `${name}-work`);
+    fs.mkdirSync(workDir, { recursive: true });
+    const harness = applyDeps(target, { failNewVersion });
+    const result = await applyJob(
+      {
+        schema: 1,
+        workDir,
+        target,
+        archive: applyArchive,
+        expectedVersion: '2.0.0',
+        fromVersion: '1.0.0',
+        dataDir,
+        healthUrl: 'http://127.0.0.1:9/health',
+        serverPid: 1,
+        nodeExe: process.execPath,
+        files: applyFiles,
+      },
+      harness.deps,
+    );
+    const state = JSON.parse(fs.readFileSync(path.join(dataDir, 'update-state.json'), 'utf8'));
+    return { target, result, state };
+  }
+
+  const applied = await runApply('ok', false);
+  const appliedVersion = JSON.parse(fs.readFileSync(path.join(applied.target, 'package.json'), 'utf8')).version;
+  ok(
+    'Aplica la actualización pequeña y confirma la versión',
+    applied.result.ok &&
+      appliedVersion === '2.0.0' &&
+      applied.state.status === 'ok' &&
+      fs.existsSync(path.join(applied.target, 'src', 'extra.mjs')),
+  );
+
+  const rolled = await runApply('rollback', true);
+  const rolledVersion = JSON.parse(fs.readFileSync(path.join(rolled.target, 'package.json'), 'utf8')).version;
+  ok(
+    'Si la versión nueva no arranca, restaura la anterior',
+    !rolled.result.ok &&
+      rolled.result.rolledBack &&
+      rolled.result.recovered &&
+      rolledVersion === '1.0.0' &&
+      rolled.state.status === 'rolled_back' &&
+      !fs.existsSync(path.join(rolled.target, 'src', 'extra.mjs')),
+  );
+
+  fs.rmSync(updateRoot, { recursive: true, force: true });
+
   if (!(await serverIsUp())) {
     console.log('· El servidor no está levantado, iniciándolo temporalmente…\n');
     serverProcess = spawn(process.execPath, ['src/server.mjs'], {
       cwd: rootDir,
       env: { ...process.env, ...env },
       stdio: 'ignore',
-    });
-    for (let i = 0; i < 40; i += 1) {
+    });    for (let i = 0; i < 40; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 250));
       if (await serverIsUp()) break;
     }
@@ -617,7 +760,7 @@ async function main() {
   // 9. Health
   const health = await json('/health');
   ok('Health responde ok', health.status === 200 && health.data.status === 'ok');
-  ok('Health informa de la versión', health.data.version === '1.4.1', `→ ${health.data.version}`);
+  ok('Health informa de la versión', health.data.version === '1.5.0', `→ ${health.data.version}`);
 
   console.log(`\n\x1b[1mResultado:\x1b[0m \x1b[32m${passed} correctos\x1b[0m, ${failed ? `\x1b[31m${failed} fallidos\x1b[0m` : '0 fallidos'}\n`);
 

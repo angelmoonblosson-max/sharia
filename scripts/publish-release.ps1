@@ -43,9 +43,22 @@ $headers = @{
 
 $version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
 if (-not $Tag) { $Tag = "v$version" }
+
+# --- Paquete pequeño firmado (actualizaciones sin instalador) ------------
+Write-Output 'Construyendo y firmando la actualización pequeña...'
+& node (Join-Path $PSScriptRoot 'build-app-update.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'No pude construir el paquete pequeño de actualización.' }
+$appPackage = Join-Path $root "dist\update\SharIA-app-$version.tar.gz"
+$manifest = Join-Path $root 'dist\update\update-manifest.json'
+$manifestSig = Join-Path $root 'dist\update\update-manifest.json.sig'
+foreach ($file in @($appPackage, $manifest, $manifestSig)) {
+  if (-not (Test-Path $file)) { throw "Falta $file" }
+}
+
 $shaSetup = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 $shaZip = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 $shaLinux = (Get-FileHash $linux -Algorithm SHA256).Hash.ToLower()
+$shaApp = (Get-FileHash $appPackage -Algorithm SHA256).Hash.ToLower()
 
 # Archivo de huellas que usa el actualizador como respaldo si GitHub no
 # devuelve el digest del asset. Formato estándar de sha256sum.
@@ -53,6 +66,7 @@ $checksumText = @(
   "$shaSetup  SharIA-Setup.exe"
   "$shaZip  SharIA.zip"
   "$shaLinux  SharIA-Linux-x86_64.tar.gz"
+  "$shaApp  SharIA-app-$version.tar.gz"
 ) -join "`n"
 [IO.File]::WriteAllText($checksums, $checksumText + "`n", (New-Object System.Text.UTF8Encoding($false)))
 
@@ -76,15 +90,12 @@ Linux: SharIA-Linux-x86_64.tar.gz
   - Comandos: sharia, sharia --chat, sharia --mobile, sharia --remote, sharia --key, sharia --config, sharia --stop.
 
 Novedades de esta versión
-  - Exportar e importar tus chats: descarga todas tus conversaciones en un JSON y vuelve a cargarlas cuando quieras.
-  - Aviso al terminar: una notificación del navegador si la respuesta llega mientras estás en otra pestaña o aplicación.
-  - Medidor de uso: tokens de hoy, coste estimado, peticiones, modelos e histórico de 7 días en el Centro de control.
-  - Límite diario opcional de tokens (DAILY_TOKEN_LIMIT) y precios configurables (PRICE_INPUT_PER_M, PRICE_OUTPUT_PER_M).
-  - Diagnóstico desde el panel: versión, memoria, rutas, última actualización y registro rotativo; se puede descargar en JSON.
-  - Registro en archivo (logs/sharia.log) que se conserva entre actualizaciones.
-  - API documentada con OpenAPI en /openapi.json.
-  - Canal de actualizaciones estable o beta (UPDATE_CHANNEL).
-  - Se mantiene la actualización automática con verificación SHA-256, la clave local, el QR del celular y Linux.
+  - Actualización pequeña firmada: en lugar de descargar el instalador completo (78 MB), se descarga solo la app (~0,4 MB).
+  - El manifiesto de la actualización va firmado con Ed25519 y cada archivo con su SHA-256; si la firma no es válida, no se instala nada.
+  - Rollback automático: si la versión nueva no arranca en 60 segundos, se restauran los archivos anteriores y SharIA vuelve sola a la versión que funcionaba.
+  - Las actualizaciones antiguas (instalador completo) siguen disponibles como respaldo.
+  - Se mantienen las mejoras de la 1.4.1: exportar/importar chats, aviso al terminar, medidor de tokens y coste, diagnóstico con registro rotativo, OpenAPI y canal beta.
+  - Se mantiene la clave local automática, el QR del celular, Tailscale y Linux.
 
   Si vienes de la 1.3.3 o anterior, instala esta versión a mano una vez. Desde la 1.4.0
   las siguientes se actualizan desde el propio panel.
@@ -127,7 +138,9 @@ if ($release) {
 $assets = Invoke-RestMethod -Uri "https://api.github.com/repos/$slug/releases/$($release.id)/assets" -Headers $headers -TimeoutSec 30
 foreach ($asset in $assets) {
   if ($asset.name -eq 'SharIA-Setup.exe' -or $asset.name -eq 'SharIA.zip' -or
-      $asset.name -eq 'SharIA-Linux-x86_64.tar.gz' -or $asset.name -eq 'SHA256SUMS.txt') {
+      $asset.name -eq 'SharIA-Linux-x86_64.tar.gz' -or $asset.name -eq 'SHA256SUMS.txt' -or
+      $asset.name -eq 'update-manifest.json' -or $asset.name -eq 'update-manifest.json.sig' -or
+      $asset.name -like 'SharIA-app-*.tar.gz') {
     Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$slug/releases/assets/$($asset.id)" -Headers $headers -TimeoutSec 30
     Write-Output "asset anterior borrado: $($asset.name)"
   }
@@ -137,6 +150,9 @@ foreach ($item in @(
   @{ Path = $setup; Name = 'SharIA-Setup.exe'; Type = 'application/vnd.microsoft.portable-executable' },
   @{ Path = $zip; Name = 'SharIA.zip'; Type = 'application/zip' },
   @{ Path = $linux; Name = 'SharIA-Linux-x86_64.tar.gz'; Type = 'application/gzip' },
+  @{ Path = $appPackage; Name = "SharIA-app-$version.tar.gz"; Type = 'application/gzip' },
+  @{ Path = $manifest; Name = 'update-manifest.json'; Type = 'application/json' },
+  @{ Path = $manifestSig; Name = 'update-manifest.json.sig'; Type = 'application/octet-stream' },
   @{ Path = $checksums; Name = 'SHA256SUMS.txt'; Type = 'text/plain' }
 )) {
   $size = [math]::Round((Get-Item $item.Path).Length / 1MB, 1)

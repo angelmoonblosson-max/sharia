@@ -1325,10 +1325,14 @@
     }
 
     card.hidden = false;
+    const isPatch = data.mode === 'patch';
+    const size = isPatch ? data.patch?.size : data.asset?.size;
     $('#updateTitle').textContent = `SharIA ${data.latestVersion} ya está aquí`;
     $('#updateVersion').textContent = `v${data.currentVersion} → v${data.latestVersion}`;
     $('#updateText').textContent = data.canInstall
-      ? `Se descargará el instalador y se comprobará su huella SHA-256 antes de instalar. SharIA se reiniciará sola al terminar.`
+      ? isPatch
+        ? `Actualización pequeña (${fmtBytes(size ?? 0)}): solo cambian los archivos de la app. Se verifica su firma Ed25519 y la huella SHA-256; si algo falla, vuelve sola a la versión actual.`
+        : 'Se descargará el instalador y se comprobará su huella SHA-256 antes de instalar. SharIA se reiniciará sola al terminar.'
       : data.reason || 'Hay una versión nueva. Descárgala desde la página de la versión.';
 
     const notes = $('#updateNotes');
@@ -1365,17 +1369,27 @@
 
   async function waitForRestart(version) {
     const started = Date.now();
+    let wentDown = false;
     while (Date.now() - started < 4 * 60_000) {
       await new Promise((resolve) => setTimeout(resolve, 2_000));
       try {
         const response = await fetch('/health', { cache: 'no-store' });
-        if (!response.ok) continue;
+        if (!response.ok) {
+          wentDown = true;
+          continue;
+        }
         const health = await response.json();
         if (health.version && health.version === version) {
           location.reload();
           return;
         }
+        if (wentDown && health.version && health.version === state.update?.currentVersion) {
+          toast('La versión nueva no arrancó y se ha vuelto a la anterior.', 'error');
+          setTimeout(() => location.reload(), 2500);
+          return;
+        }
       } catch {
+        wentDown = true;
         /* El servidor está reiniciándose. */
       }
     }
@@ -1385,9 +1399,13 @@
   async function installUpdate() {
     const data = state.update;
     if (!data?.canInstall || state.updating) return;
+    const isPatch = data.mode === 'patch';
+    const size = isPatch ? data.patch?.size : data.asset?.size;
     const confirmed = await askConfirm({
       title: `Actualizar a SharIA ${data.latestVersion}`,
-      text: `Se descargarán ${fmtBytes(data.asset?.size ?? 0)} y se verificará la huella SHA-256. La app se cerrará y volverá a abrir sola.`,
+      text: isPatch
+        ? `Se descargarán ${fmtBytes(size ?? 0)} de la app, se comprobará la firma Ed25519 y la huella SHA-256 de cada archivo. Si la versión nueva no arranca, se restaura la anterior automáticamente.`
+        : `Se descargarán ${fmtBytes(size ?? 0)} y se verificará la huella SHA-256. La app se cerrará y volverá a abrir sola.`,
       confirmLabel: 'Actualizar ahora',
     });
     if (!confirmed) return;
@@ -1400,7 +1418,9 @@
     now.textContent = 'Descargando y verificando…';
     later.disabled = true;
     manual.hidden = true;
-    $('#updateText').textContent = 'Descargando el instalador y comprobando su huella. Puede tardar un par de minutos.';
+    $('#updateText').textContent = isPatch
+      ? 'Descargando la actualización pequeña y comprobando su firma…'
+      : 'Descargando el instalador y comprobando su huella. Puede tardar un par de minutos.';
 
     try {
       const result = await api('/update/apply', { method: 'POST' });
@@ -1549,7 +1569,10 @@
       `Agente: ${data.config.agentWorkdir}`,
       `Datos: ${data.paths.data}`,
       `Registro: ${data.paths.logs}`,
-      `Actualización: ${data.update ? `${data.update.currentVersion} → ${data.update.latestVersion} (${data.update.available ? 'disponible' : 'al día'})` : 'sin comprobar'}`,
+      `Actualización: ${data.update ? `${data.update.currentVersion} → ${data.update.latestVersion} (${data.update.available ? 'disponible' : 'al día'}, ${data.update.mode})` : 'sin comprobar'}`,
+      ...(data.lastApply
+        ? [`Última aplicación: ${data.lastApply.status} ${data.lastApply.fromVersion ?? ''} → ${data.lastApply.toVersion ?? ''} (${data.lastApply.at ?? data.lastApply.appliedAt ?? ''})`]
+        : []),
       '',
       data.log || '(registro vacío)',
     ];

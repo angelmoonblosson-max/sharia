@@ -4,6 +4,9 @@
 node_modules/
 uploads/
 
+# Clave privada de firma de actualizaciones (Ed25519)
+keys/
+
 # Binarios grandes: se distribuyen en la Release, no en el repo
 bin/
 dist/

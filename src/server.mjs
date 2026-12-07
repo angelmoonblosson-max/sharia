@@ -82,6 +82,9 @@ const updater = config.updateEnabled
       repo: config.updateRepo,
       channel: config.updateChannel,
       rootDir: config.rootDir,
+      dataDir: config.dataDir,
+      port: config.port,
+      host: config.host,
     })
   : null;
 
@@ -751,6 +754,12 @@ function handleDiagnostics(req, res) {
   }
   const memory = process.memoryUsage();
   const update = updater?.state?.lastCheck ?? null;
+  let lastApply = null;
+  try {
+    lastApply = JSON.parse(fs.readFileSync(path.join(config.dataDir, 'update-state.json'), 'utf8'));
+  } catch {
+    /* Todavía no se ha aplicado ninguna actualización pequeña. */
+  }
   sendJson(
     res,
     200,
@@ -800,9 +809,11 @@ function handleDiagnostics(req, res) {
             latestVersion: update.latestVersion,
             available: update.available,
             canInstall: update.canInstall,
+            mode: update.mode ?? 'none',
             checkedAt: new Date(update.checkedAt ?? Date.now()).toISOString(),
           }
         : null,
+      lastApply,
       usage: usageTracker.snapshot(),
       log: readLogTail(250),
     },

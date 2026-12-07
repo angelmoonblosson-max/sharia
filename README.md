@@ -40,7 +40,8 @@ sharia/
 │   ├── pc.mjs            # Datos reales del PC para el Centro de control
 │   ├── sessions.mjs      # Memoria de conversación con caducidad
 │   ├── usage.mjs         # Contador de tokens y coste estimado por día
-│   ├── update.mjs        # Comprobación, verificación SHA-256 e instalación de versiones
+│   ├── update.mjs        # Comprobación, firma SHA-256/Ed25519 e instalación
+│   ├── apply-update.mjs  # Instalador aparte con rollback automático
 │   ├── openapi.mjs       # Especificación OpenAPI de la API
 │   └── config.mjs        # Lectura de .env y configuración
 ├── public/
@@ -60,6 +61,8 @@ sharia/
 │   ├── installer-readme.txt # Texto del asistente de instalación
 │   ├── make-wizard.ps1   # Genera las imágenes del instalador
 │   ├── publish-release.ps1 # Publica instalador y ZIP en GitHub
+│   ├── build-app-update.mjs # Crea y firma la actualización pequeña
+│   ├── make-update-key.mjs # Genera el par de claves Ed25519
 │   ├── check-models.mjs  # Diagnóstico: qué modelos funcionan con tu clave
 │   ├── stop-server.ps1   # Cierre real del proceso
 │   ├── make-icon.ps1     # Genera el icono .ico
@@ -293,6 +296,20 @@ La Wi-Fi de casa solo llega hasta la puerta. Para entrar desde el móvil en cual
 
 A partir de la **1.4.0**, SharIA mira si hay una versión nueva al arrancar y cada 6 horas. Si la hay, aparece un aviso en el **Centro de control → Inicio** con el botón **Actualizar ahora**.
 
+### Actualización pequeña firmada (1.5.0)
+
+Cuando la versión nueva publica un manifiesto firmado, SharIA **no descarga el instalador completo** (unos 78 MB): baja solo la app (`SharIA-app-<versión>.tar.gz`, ~0,4 MB).
+
+1. Descarga `update-manifest.json` y `update-manifest.json.sig` y verifica la **firma Ed25519** con la clave pública incluida en `src/update.mjs`. Si la firma no es válida, no se instala nada.
+2. El manifiesto trae el SHA-256 de cada archivo (`src/`, `public/`, `assets/` y `package.json`). Se comprueban **todos antes de tocar nada**.
+3. Tras verificar, se detiene el servidor, se guarda una copia de los archivos reemplazados en `%LOCALAPPDATA%\SharIA\backups` y se copia la versión nueva.
+4. Se arranca la versión nueva y se comprueba `/health` durante 60 segundos.
+5. Si no responde con la versión esperada, **se restaura la copia anterior** y SharIA vuelve sola a la versión que funcionaba. El resultado queda en `update-state.json` y se ve en el diagnóstico.
+
+El proceso vive fuera del servidor (`src/apply-update.mjs`), así que puede deshacer la actualización incluso si la versión nueva no arranca.
+
+### Instalador completo (respaldo)
+
 1. Pulsa **Actualizar ahora** y confirma.
 2. SharIA descarga el instalador y comprueba su **SHA-256** contra el que publica GitHub. Si no coincide, borra el archivo y no ejecuta nada.
 3. El instalador se abre en modo silencioso, conserva tu `.env` y tus claves, y SharIA vuelve a arrancar sola en segundo plano (con el modo móvil que tuvieras guardado).
@@ -302,6 +319,17 @@ A partir de la **1.4.0**, SharIA mira si hay una versión nueva al arrancar y ca
 - Las actualizaciones solo se pueden lanzar **desde el propio PC** (o desde un dispositivo de tu tailnet con Tailscale Serve). El teléfono por Wi-Fi no puede instalar nada.
 - Si GitHub no publica una huella SHA-256 para un paquete, SharIA **no lo instala automáticamente**; muestra el enlace para descargarlo a mano. El script `publish-release.ps1` sube siempre `SHA256SUMS.txt`.
 - Para desactivar las comprobaciones: `UPDATE_ENABLED=false` en `.env`.
+
+### Firmar una versión nueva
+
+La clave privada de firma está en `keys/update-signing-private.pem` y **no se sube al repositorio**. La pública está en `src/update.mjs`.
+
+```bat
+node scripts\make-update-key.mjs --print   :: ver la clave pública actual
+node scripts\build-app-update.mjs          :: crea y firma el paquete pequeño
+```
+
+`publish-release.ps1` hace los dos pasos solo: construye el paquete, lo firma y sube `SharIA-app-<versión>.tar.gz`, `update-manifest.json` y `.sig` junto al instalador. **Guarda la clave privada**: sin ella no se pueden firmar versiones nuevas (la copia está en `ARCHIVO IMPORTANTE.txt`).
 
 > La primera vez hay que instalar la 1.4.0 a mano: las versiones anteriores (1.3.3 y menores) no tienen el actualizador. A partir de la 1.4.0, las siguientes se instalan desde el panel.
 

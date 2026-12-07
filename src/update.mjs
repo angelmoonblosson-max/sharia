@@ -9,13 +9,122 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, verify } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 export const DEFAULT_REPO = 'angelmoonblosson-max/sharia';
 export const RELEASE_API = 'https://api.github.com/repos';
+
+/**
+ * Clave pública Ed25519 que firma el manifiesto de las actualizaciones pequeñas.
+ * La privada está en keys/update-signing-private.pem (no se sube al repo).
+ */
+export const UPDATE_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAAWEcVOg4aeMvDpl+TrL1LEtulDU8erL+eJQGtFqL5AU=
+-----END PUBLIC KEY-----`;
+
+const MANIFEST_MAX_BYTES = 4 * 1024 * 1024;
+const APP_PACKAGE_MAX_BYTES = 40 * 1024 * 1024;
+const ALLOWED_APP_PATHS = ['package.json', 'src/', 'public/', 'assets/'];
+
+/** Comprueba la firma Ed25519 del manifiesto (bytes exactos publicados). */
+export function verifyManifestSignature(payload, signatureBase64, publicKeyPem = UPDATE_PUBLIC_KEY) {
+  try {
+    const key = createPublicKey(publicKeyPem);
+    if (key.asymmetricKeyType !== 'ed25519') return false;
+    const signature = Buffer.from(String(signatureBase64 ?? '').trim(), 'base64');
+    if (signature.length !== 64) return false;
+    const data = Buffer.isBuffer(payload) ? payload : Buffer.from(String(payload ?? ''), 'utf8');
+    return verify(null, data, key, signature);
+  } catch {
+    return false;
+  }
+}
+
+function safeRelativePath(value) {
+  const text = String(value ?? '');
+  if (!text || text.length > 300) return false;
+  if (text.includes('\\') || text.includes('\0')) return false;
+  if (text.startsWith('/') || /^[a-zA-Z]:/.test(text)) return false;
+  const parts = text.split('/');
+  if (parts.some((part) => !part || part === '.' || part === '..')) return false;
+  return ALLOWED_APP_PATHS.some((prefix) =>
+    prefix.endsWith('/') ? text.startsWith(prefix) : text === prefix,
+  );
+}
+
+/**
+ * Valida el manifiesto firmado. Devuelve { ok, reason, manifest } normalizado.
+ * No descarga nada: solo comprueba estructura, versión y rutas.
+ */
+export function validateManifest(manifest, { currentVersion = '0.0.0', maxFiles = 5000 } = {}) {
+  const fail = (reason) => ({ ok: false, reason, manifest: null });
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return fail('El manifiesto no es un objeto JSON.');
+  }
+  if (manifest.schema !== 1 || manifest.app !== 'sharia') {
+    return fail('El manifiesto no es de SharIA o usa un formato desconocido.');
+  }
+  const version = String(manifest.version ?? '').replace(/^v/i, '');
+  if (!parseVersion(version)) return fail('El manifiesto no indica una versión válida.');
+  if (compareVersions(version, currentVersion) <= 0) {
+    return fail('El manifiesto no es más nuevo que la versión instalada.');
+  }
+
+  const pkg = manifest.package;
+  if (!pkg || typeof pkg !== 'object') return fail('Falta el paquete de la actualización.');
+  const name = path.basename(String(pkg.name ?? ''));
+  if (name !== String(pkg.name ?? '') || !/^SharIA-app-[\w.-]+\.tar\.gz$/.test(name)) {
+    return fail('El nombre del paquete no es válido.');
+  }
+  const packageSha = normalizeDigest(pkg.sha256);
+  if (!packageSha) return fail('El paquete no trae una huella SHA-256 válida.');
+  const packageSize = Number(pkg.size) || 0;
+  if (packageSize <= 0 || packageSize > APP_PACKAGE_MAX_BYTES) {
+    return fail('El tamaño del paquete no es válido.');
+  }
+
+  const rawFiles = Array.isArray(manifest.files) ? manifest.files : [];
+  if (!rawFiles.length || rawFiles.length > maxFiles) {
+    return fail('La lista de archivos del manifiesto no es válida.');
+  }
+  const seen = new Set();
+  const files = [];
+  for (const item of rawFiles) {
+    const filePath = String(item?.path ?? '');
+    const sha256 = normalizeDigest(item?.sha256);
+    const size = Number(item?.size) || 0;
+    if (!safeRelativePath(filePath)) return fail(`Ruta no permitida en el manifiesto: ${filePath}`);
+    if (seen.has(filePath)) return fail(`Archivo repetido en el manifiesto: ${filePath}`);
+    if (!sha256) return fail(`Falta la huella de ${filePath}.`);
+    if (size < 0 || size > 25 * 1024 * 1024) return fail(`Tamaño no válido para ${filePath}.`);
+    seen.add(filePath);
+    files.push({ path: filePath, sha256, size });
+  }
+  if (!seen.has('package.json') || !seen.has('src/server.mjs')) {
+    return fail('El manifiesto no incluye los archivos esenciales.');
+  }
+
+  return {
+    ok: true,
+    reason: '',
+    manifest: {
+      schema: 1,
+      app: 'sharia',
+      version,
+      createdAt: String(manifest.createdAt ?? ''),
+      package: { name, sha256: packageSha, size: packageSize },
+      files,
+    },
+  };
+}
+
+/** Encuentra un asset de la Release por nombre. */
+function releaseAsset(release, name) {
+  return (release?.assets ?? []).find((asset) => asset?.name === name) ?? null;
+}
 
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
   'github.com',
@@ -209,11 +318,15 @@ export function createUpdater({
   now = Date.now,
   tempDir = os.tmpdir(),
   delayMs = 1_800,
+  dataDir = os.tmpdir(),
+  port = 8787,
+  host = '127.0.0.1',
 } = {}) {
   let cached = null;
   let cachedAt = 0;
   let lastCheck = null;
   let installing = false;
+  const manifestCache = new Map();
 
   async function fetchRelease() {
     const endpoint =
@@ -279,6 +392,106 @@ export function createUpdater({
     }
   }
 
+  async function fetchSmall(fetchUrl, maxBytes) {
+    const response = await fetchImpl(fetchUrl, {
+      headers: { 'user-agent': 'SharIA-Updater' },
+      signal: timeoutSignal(CHECK_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new UpdateError(`GitHub respondió ${response.status} al leer la actualización.`, 'check_failed');
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > maxBytes) {
+      throw new UpdateError('La actualización pequeña es demasiado grande.', 'check_failed');
+    }
+    return buffer;
+  }
+
+  /**
+   * Lee y verifica el manifiesto firmado de la Release.
+   * state: 'absent' (versiones antiguas), 'valid' o 'invalid'.
+   */
+  async function fetchManifest(release, version) {
+    const manifestAsset = releaseAsset(release, 'update-manifest.json');
+    const signatureAsset = releaseAsset(release, 'update-manifest.json.sig');
+    if (!manifestAsset && !signatureAsset) return { state: 'absent', patch: null, reason: '' };
+    if (!manifestAsset || !signatureAsset) {
+      return {
+        state: 'invalid',
+        patch: null,
+        reason: 'La actualización pequeña está incompleta en la Release.',
+      };
+    }
+    if (
+      !isAllowedDownloadUrl(manifestAsset.browser_download_url) ||
+      !isAllowedDownloadUrl(signatureAsset.browser_download_url)
+    ) {
+      return { state: 'invalid', patch: null, reason: 'El manifiesto no apunta a GitHub.' };
+    }
+
+    let payload;
+    let signature;
+    try {
+      [payload, signature] = await Promise.all([
+        fetchSmall(manifestAsset.browser_download_url, MANIFEST_MAX_BYTES),
+        fetchSmall(signatureAsset.browser_download_url, 4096),
+      ]);
+    } catch {
+      return {
+        state: 'invalid',
+        patch: null,
+        reason: 'No pude descargar el manifiesto de la actualización.',
+      };
+    }
+
+    if (!verifyManifestSignature(payload, signature.toString('utf8'))) {
+      return {
+        state: 'invalid',
+        patch: null,
+        reason: 'La firma de la actualización no es válida. No se instalará nada.',
+      };
+    }
+
+    let data;
+    try {
+      data = JSON.parse(payload.toString('utf8'));
+    } catch {
+      return { state: 'invalid', patch: null, reason: 'El manifiesto no es un JSON válido.' };
+    }
+    const checked = validateManifest(data, { currentVersion });
+    if (!checked.ok) return { state: 'invalid', patch: null, reason: checked.reason };
+    if (checked.manifest.version !== version) {
+      return {
+        state: 'invalid',
+        patch: null,
+        reason: 'El manifiesto no coincide con la versión publicada.',
+      };
+    }
+
+    const pkgAsset = releaseAsset(release, checked.manifest.package.name);
+    if (!pkgAsset || !isAllowedDownloadUrl(pkgAsset.browser_download_url)) {
+      return {
+        state: 'invalid',
+        patch: null,
+        reason: 'Falta el paquete pequeño de la actualización en la Release.',
+      };
+    }
+
+    return {
+      state: 'valid',
+      reason: '',
+      patch: {
+        version: checked.manifest.version,
+        name: checked.manifest.package.name,
+        size: checked.manifest.package.size,
+        sha256: checked.manifest.package.sha256,
+        url: pkgAsset.browser_download_url,
+        fileCount: checked.manifest.files.length,
+      },
+      manifest: checked.manifest,
+    };
+  }
+
   async function check({ force = false } = {}) {
     if (!force && cached && now() - cachedAt < cacheMs) return cached;
 
@@ -289,20 +502,33 @@ export function createUpdater({
     const sha256 =
       normalizeDigest(asset?.digest) ||
       (available && asset ? await checksumFromFile(release, asset) : '');
-    const canInstall = Boolean(
+
+    let manifest = { state: 'absent', patch: null, reason: '' };
+    if (available) manifest = await fetchManifest(release, latestVersion);
+    if (manifest.manifest) manifestCache.set(manifest.manifest.version, manifest.manifest);
+
+    const installerOk = Boolean(
       available &&
         asset &&
         sha256 &&
         isAllowedDownloadUrl(asset.browser_download_url),
     );
+    const patchOk = Boolean(
+      available && manifest.patch && isAllowedDownloadUrl(manifest.patch.url),
+    );
+    const canInstall = patchOk || installerOk;
 
     let reason = '';
-    if (available && !asset) {
-      reason = 'Esta versión no tiene un paquete para tu sistema.';
-    } else if (available && !sha256) {
-      reason = 'La versión nueva no publica una huella SHA-256; descárgala a mano.';
-    } else if (available && !isAllowedDownloadUrl(asset?.browser_download_url)) {
-      reason = 'La descarga no apunta a GitHub. Se ha bloqueado por seguridad.';
+    if (available && !canInstall) {
+      if (manifest.state === 'invalid') {
+        reason = manifest.reason;
+      } else if (!asset) {
+        reason = 'Esta versión no tiene un paquete para tu sistema.';
+      } else if (!sha256) {
+        reason = 'La versión nueva no publica una huella SHA-256; descárgala a mano.';
+      } else {
+        reason = 'La descarga no apunta a GitHub. Se ha bloqueado por seguridad.';
+      }
     }
 
     const result = {
@@ -324,6 +550,8 @@ export function createUpdater({
           }
         : null,
       sha256,
+      mode: patchOk ? 'patch' : installerOk ? 'installer' : 'none',
+      patch: patchOk ? manifest.patch : null,
       canInstall,
       reason,
       checkedAt: new Date(now()).toISOString(),
@@ -334,7 +562,7 @@ export function createUpdater({
     return result;
   }
 
-  function scheduleLaunch(command, args, cwd) {
+  function scheduleLaunch(command, args, cwd, extra = {}) {
     const timer = setTimeout(() => {
       try {
         const child = spawnImpl(command, args, {
@@ -342,6 +570,7 @@ export function createUpdater({
           detached: true,
           stdio: 'ignore',
           windowsHide: true,
+          ...extra,
         });
         child.on?.('error', () => {});
         child.unref?.();
@@ -350,6 +579,62 @@ export function createUpdater({
       }
     }, delayMs);
     timer.unref?.();
+  }
+
+  /**
+   * Actualización pequeña: descarga solo la app (src y public), la verifica y
+   * deja que apply-update.mjs la instale, compruebe que arranca y haga rollback
+   * si algo falla.
+   */
+  async function installPatch(result) {
+    const manifest = manifestCache.get(result.patch.version);
+    if (!manifest) {
+      throw new UpdateError(
+        'No tengo el manifiesto verificado de esta versión. Vuelve a comprobar la actualización.',
+        'manifest_missing',
+      );
+    }
+    const dir = await fsp.mkdtemp(path.join(tempDir, 'sharia-update-'));
+    const archive = path.join(dir, manifest.package.name);
+    try {
+      await downloadToFile({
+        url: result.patch.url,
+        dest: archive,
+        expectedSha256: manifest.package.sha256,
+        fetchImpl,
+        maxBytes: APP_PACKAGE_MAX_BYTES,
+      });
+    } catch (error) {
+      await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+      throw error;
+    }
+
+    const bundledNode = path.join(rootDir, platform === 'win32' ? 'node.exe' : 'node');
+    const job = {
+      schema: 1,
+      workDir: dir,
+      target: path.resolve(rootDir),
+      archive,
+      expectedVersion: manifest.version,
+      fromVersion: currentVersion,
+      dataDir,
+      healthUrl: `http://127.0.0.1:${port}/health`,
+      serverPid: process.pid,
+      restartHost: host,
+      nodeExe: fs.existsSync(bundledNode) ? bundledNode : process.execPath,
+      files: manifest.files,
+    };
+    const jobFile = path.join(dir, 'job.json');
+    await fsp.writeFile(jobFile, JSON.stringify(job), 'utf8');
+
+    const helper = path.join(rootDir, 'src', 'apply-update.mjs');
+    if (!fs.existsSync(helper)) {
+      throw new UpdateError('Falta el instalador de actualizaciones pequeñas.', 'helper_missing');
+    }
+
+    installing = true;
+    scheduleLaunch(process.execPath, [helper, '--job', jobFile], rootDir);
+    return { version: manifest.version, package: archive, action: 'patch' };
   }
 
   async function installWindows(result) {
@@ -426,6 +711,12 @@ fi
     }
     if (!result.canInstall) {
       throw new UpdateError(result.reason || 'Esta actualización no se puede instalar sola.', 'manual_update');
+    }
+    if (!isAllowedDownloadUrl(result.asset?.url) && result.mode !== 'patch') {
+      throw new UpdateError('La descarga no apunta a GitHub. Se ha bloqueado.', 'unsafe_url');
+    }
+    if (result.mode === 'patch' && isAllowedDownloadUrl(result.patch?.url)) {
+      return installPatch(result);
     }
     if (!isAllowedDownloadUrl(result.asset?.url)) {
       throw new UpdateError('La descarga no apunta a GitHub. Se ha bloqueado.', 'unsafe_url');
