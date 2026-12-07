@@ -90,10 +90,8 @@ Linux: SharIA-Linux-x86_64.tar.gz
   - Comandos: sharia, sharia --chat, sharia --mobile, sharia --remote, sharia --key, sharia --config, sharia --stop.
 
 Novedades de esta versión
-  - Actualización pequeña firmada: en lugar de descargar el instalador completo (78 MB), se descarga solo la app (~0,4 MB).
-  - El manifiesto de la actualización va firmado con Ed25519 y cada archivo con su SHA-256; si la firma no es válida, no se instala nada.
-  - Rollback automático: si la versión nueva no arranca en 60 segundos, se restauran los archivos anteriores y SharIA vuelve sola a la versión que funcionaba.
-  - Las actualizaciones antiguas (instalador completo) siguen disponibles como respaldo.
+  - Nuevo botón «Buscar actualización» en Inicio: comprueba al momento si hay una versión nueva y te dice si estás al día.
+  - Las actualizaciones pequeñas firmadas (1.5.0) siguen igual: manifiesto Ed25519, SHA-256 por archivo y rollback automático si la versión nueva no arranca.
   - Se mantienen las mejoras de la 1.4.1: exportar/importar chats, aviso al terminar, medidor de tokens y coste, diagnóstico con registro rotativo, OpenAPI y canal beta.
   - Se mantiene la clave local automática, el QR del celular, Tailscale y Linux.
 

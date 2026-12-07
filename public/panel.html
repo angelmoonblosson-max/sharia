@@ -836,6 +836,7 @@
               <button class="btn light" data-go="assistant" type="button">Pedir algo a la IA</button>
               <button class="btn" data-go="performance" type="button">Ver rendimiento</button>
               <button class="btn ghost" id="refreshHome" type="button">Actualizar</button>
+              <button class="btn ghost" id="checkUpdates" type="button">Buscar actualización</button>
             </div>
           </div>
           <div class="hero-orbit" aria-hidden="true"><div class="orbit-ring"></div><div class="orbit-core">///</div></div>
@@ -1353,17 +1354,20 @@
     if (data.manualUrl) manual.href = data.manualUrl;
   }
 
-  async function checkUpdates() {
-    if (state.updating) return;
+  async function checkUpdates(force = false) {
+    if (state.updating) return null;
     try {
-      const data = await api('/update/check');
+      const data = await api(`/update/check${force ? '?force=1' : ''}`);
       setAppVersion(data.currentVersion);
       state.update = data;
       renderUpdate(data);
+      return data;
     } catch (error) {
       // En el móvil o sin conexión esta comprobación no aplica: no molestamos.
-      if (error.status === 401 || error.status === 403) return;
-      if (error.status) return;
+      if (error.status === 401 || error.status === 403) return null;
+      if (error.status) return null;
+      if (force) toast(error.message, 'error');
+      return null;
     }
   }
 
@@ -2415,6 +2419,26 @@
 
     $('#diagnosticsRefresh').addEventListener('click', () => loadDiagnostics(false));
     $('#diagnosticsDownload').addEventListener('click', () => loadDiagnostics(true));
+
+    $('#checkUpdates').addEventListener('click', async () => {
+      const button = $('#checkUpdates');
+      const original = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Buscando…';
+      const data = await checkUpdates(true);
+      button.disabled = false;
+      button.textContent = original;
+      if (!data) return;
+      if (data.available) {
+        toast(`SharIA ${data.latestVersion} disponible`, 'Ver', () => {
+          state.updateDismissed = '';
+          renderUpdate(data);
+          $('#updateCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      } else {
+        toast(`Estás al día (v${data.currentVersion})`);
+      }
+    });
 
     $('#updateNow').addEventListener('click', () => {
       installUpdate().catch((error) => toast(error.message, 'error'));
