@@ -267,6 +267,21 @@ SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instal
 4. En **iPhone/iPad**: Safari → **Compartir** → **Añadir a pantalla de inicio**. En **Android**: Chrome → menú **⋮** → **Instalar app** o **Añadir a pantalla de inicio**.
 5. Si escaneaste el QR, el celular queda conectado solo: no hay que escribir ninguna clave. Si abres la dirección a mano, sí te pedirá la clave local (en el PC: **Inicio → SharIA → Ver mi clave**).
 
+### App Android (APK)
+
+En Android también puedes instalar SharIA como una **app normal** (no una pestaña del navegador):
+
+1. Descarga `SharIA-<versión>-Android.apk` desde la [última versión](https://github.com/angelmoonblosson-max/sharia/releases/latest).
+2. Abre el archivo en el celular y acepta «Instalar de origen desconocido» (Android lo pide porque la app no viene de Play Store).
+3. La primera vez escribe la dirección que muestra SharIA en el PC (por ejemplo `http://192.168.1.5:8787`) y, si quieres, la clave local. Queda guardada.
+4. Para cambiar la dirección o borrar la clave: botón **Atrás** cuando ya estás en la pantalla principal.
+
+- La app recuerda dirección y clave, abre el chat a pantalla completa y permite subir archivos, usar el micrófono y descargar lo que genere.
+- Funciona con la IP de casa, con el dominio `sslip.io` o con la dirección de **Tailscale**; acepta cualquier dirección.
+- La IA sigue corriendo en el PC: el móvil es la ventana. El PC tiene que estar encendido.
+- Está firmada con una clave propia de SharIA, no con la de depuración: las versiones nuevas se instalan encima sin desinstalar.
+- En iPhone/iPad no hay APK; usa la PWA del paso 4.
+
 - El dominio se genera con la IP actual del PC (`sharia.TU_IP.sslip.io`) y siempre apunta a ella. Si el celular no lo abre (por ejemplo, sin internet), debajo del QR aparece la IP como respaldo.
 - Los dos tienen que estar en la **misma Wi-Fi** y el PC encendido con SharIA abierta.
 - `--mobile` reinicia el motor escuchando en la red local (`0.0.0.0`), abre el puerto 8787 en el firewall y **recuerda el modo**: al reiniciar el PC, SharIA vuelve a arrancar en modo móvil y el celular sigue entrando. Para volver a solo PC usa `SharIA.exe --local`.

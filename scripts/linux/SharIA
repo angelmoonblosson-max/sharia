@@ -270,7 +270,7 @@ version() {
   "$NODE" -e '
 const fs = require("fs");
 try { console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version); }
-catch { console.log("1.5.1"); }
+catch { console.log("1.6.0"); }
 ' "$DIR/package.json"
 }
 

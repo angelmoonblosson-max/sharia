@@ -760,7 +760,7 @@ async function main() {
   // 9. Health
   const health = await json('/health');
   ok('Health responde ok', health.status === 200 && health.data.status === 'ok');
-  ok('Health informa de la versión', health.data.version === '1.5.1', `→ ${health.data.version}`);
+  ok('Health informa de la versión', health.data.version === '1.6.0', `→ ${health.data.version}`);
 
   console.log(`\n\x1b[1mResultado:\x1b[0m \x1b[32m${passed} correctos\x1b[0m, ${failed ? `\x1b[31m${failed} fallidos\x1b[0m` : '0 fallidos'}\n`);
 

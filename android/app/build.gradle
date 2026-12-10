@@ -3,6 +3,18 @@ plugins {
 }
 
 def appVersion = (project.findProperty('versionName') ?: '1.6.0').toString()
+def versionParts = appVersion.tokenize('.')
+def computedCode = 0
+try {
+    computedCode = versionParts[0].toInteger() * 10000 + versionParts[1].toInteger() * 100 +
+            (versionParts.size() > 2 ? versionParts[2].replaceAll(/[^0-9].*$/, '').toInteger() : 0)
+} catch (Exception ignored) {
+    computedCode = 1
+}
+
+// Clave de firma estable, fuera del repositorio. En el CI llega por secretos;
+// en un equipo sin ella se compila igual, sin firmar para distribuir.
+def keystorePath = System.getenv('SHARIA_APK_KEYSTORE')
 
 android {
     namespace 'com.sharia.app'
@@ -12,13 +24,29 @@ android {
         applicationId 'com.sharia.app'
         minSdk 23
         targetSdk 34
-        versionCode 1
+        versionCode computedCode
         versionName appVersion
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storeType 'PKCS12'
+                storePassword System.getenv('SHARIA_APK_STORE_PASSWORD')
+                keyAlias System.getenv('SHARIA_APK_KEY_ALIAS') ?: 'sharia'
+                keyPassword System.getenv('SHARIA_APK_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            if (keystorePath) signingConfig signingConfigs.release
+        }
+        debug {
+            if (keystorePath) signingConfig signingConfigs.release
         }
     }
 

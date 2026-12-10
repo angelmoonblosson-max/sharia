@@ -34,15 +34,34 @@ jobs:
         id: version
         run: echo "name=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
+      - name: Preparar firma
+        if: ${{ secrets.APK_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE: ${{ secrets.APK_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/sharia.p12"
+          echo "SHARIA_APK_KEYSTORE=$RUNNER_TEMP/sharia.p12" >> "$GITHUB_ENV"
+
       - name: Compilar APK
         working-directory: android
-        run: gradle assembleDebug -PversionName=${{ steps.version.outputs.name }} --no-daemon
+        env:
+          SHARIA_APK_STORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          SHARIA_APK_KEY_ALIAS: ${{ secrets.APK_KEY_ALIAS }}
+          SHARIA_APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD }}
+        run: gradle assembleRelease -PversionName=${{ steps.version.outputs.name }} --no-daemon
+
+      - name: Comprobar firma
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK" | head -5
 
       - name: Renombrar APK
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
+          cp android/app/build/outputs/apk/release/app-release.apk \
              "dist/SharIA-${{ steps.version.outputs.name }}-Android.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk \
+             "dist/SharIA-Android.apk"
           ls -lh dist
 
       - uses: actions/upload-artifact@v4
