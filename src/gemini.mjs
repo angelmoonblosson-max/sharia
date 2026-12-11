@@ -181,13 +181,17 @@ export class GeminiClient {
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  buildBody({ contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools }) {
+  buildBody({ contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools, toolMode }) {
     const body = { contents };
     if (systemParts?.length) {
       body.systemInstruction = { parts: systemParts.map((text) => ({ text })) };
     }
     if (Array.isArray(tools) && tools.length) {
       body.tools = [{ functionDeclarations: tools }];
+      // AUTO = el modelo decide; ANY = obligado a llamar a una herramienta.
+      if (toolMode === 'ANY' || toolMode === 'NONE') {
+        body.toolConfig = { functionCallingConfig: { mode: toolMode } };
+      }
     }
     const generationConfig = {};
     if (typeof temperature === 'number') generationConfig.temperature = temperature;
@@ -203,23 +207,36 @@ export class GeminiClient {
   }
 
   /**
-   * Si un modelo no admite thinkingConfig (devuelve 400), se reintenta sin ella
-   * en lugar de fallar: permite usar modelos "lite" con la misma configuración.
+   * Si un modelo no admite thinkingConfig o toolConfig (devuelve 400), se
+   * reintenta sin ese extra en lugar de fallar: permite usar modelos "lite"
+   * con la misma configuración.
    */
   async requestWithThinkingFallback(pathname, body, signal) {
     try {
       return await this.request(pathname, { body, signal });
     } catch (error) {
-      const hasThinking = Boolean(body?.generationConfig?.thinkingConfig);
-      if (error instanceof ApiError && error.status === 400 && hasThinking) {
-        const generationConfig = { ...body.generationConfig };
+      if (!(error instanceof ApiError) || error.status !== 400) throw error;
+
+      let nextBody = body;
+      let changed = false;
+
+      if (nextBody?.generationConfig?.thinkingConfig) {
+        const generationConfig = { ...nextBody.generationConfig };
         delete generationConfig.thinkingConfig;
-        const nextBody = { ...body };
+        nextBody = { ...nextBody };
         if (Object.keys(generationConfig).length) nextBody.generationConfig = generationConfig;
         else delete nextBody.generationConfig;
-        return await this.request(pathname, { body: nextBody, signal });
+        changed = true;
       }
-      throw error;
+
+      if (nextBody?.toolConfig) {
+        nextBody = { ...nextBody };
+        delete nextBody.toolConfig;
+        changed = true;
+      }
+
+      if (!changed) throw error;
+      return await this.request(pathname, { body: nextBody, signal });
     }
   }
 
@@ -227,12 +244,12 @@ export class GeminiClient {
     return error instanceof ApiError && [404, 429, 500, 502, 503, 504].includes(error.status);
   }
 
-  async generate({ models, contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools, signal }) {
+  async generate({ models, contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools, toolMode, signal }) {
     let lastError = null;
 
     for (const model of this.modelOrder(models)) {
       try {
-        const body = this.buildBody({ contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools });
+        const body = this.buildBody({ contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools, toolMode });
         const response = await this.requestWithThinkingFallback(
           `/models/${encodeURIComponent(model)}:generateContent`,
           body,
@@ -270,11 +287,11 @@ export class GeminiClient {
     throw lastError ?? new ApiError(502, 'No hay modelos disponibles.', 'no_models');
   }
 
-  async *stream({ models, contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools, signal }) {
+  async *stream({ models, contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools, toolMode, signal }) {
     let lastError = null;
 
     for (const model of this.modelOrder(models)) {
-      const body = this.buildBody({ contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools });
+      const body = this.buildBody({ contents, systemParts, temperature, maxTokens, topP, topK, thinkingBudget, tools, toolMode });
       let response;
 
       try {

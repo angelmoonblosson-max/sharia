@@ -13,6 +13,7 @@ import {
   runAgent,
   settleApproval,
 } from './agent.mjs';
+import { classifyRequest, isDataQuery, isSimplePrompt } from './intent.mjs';
 import * as pc from './pc.mjs';
 import { createUpdater, UpdateError } from './update.mjs';
 import { createUsageTracker } from './usage.mjs';
@@ -414,54 +415,6 @@ function fastModelChain(requested) {
     .slice(0, 4);
 }
 
-const ACTION_WORDS =
-  /\b(abre|abrir|abro|cierra|cerrar|crea|crear|creame|genera|generar|borra|borrar|elimina|eliminar|mueve|mover|copia|copiar|renombra|renombrar|guarda|guardar|instala|instalar|desinstala|desinstalar|ejecuta|ejecutar|lanza|lanzar|descarga|descargar|sube|subir|baja|bajar|envia|enviar|reproduce|reproducir|pausa|silencia|captura|pulsa|arrastra|bloquea|apaga|reinicia|programa|edita|editar|modifica|modificar|organiza|organizar|ordena|ordenar|busca|buscar|investiga|investigar|actualiza|actualizar|configura|configurar|conecta|conectar|desconecta|desconectar|mide|medir|monitoriza|vigila|haz clic|haz una captura|hazme una imagen|hazme un video)\b/;
-
-const DATA_WORDS =
-  /\b(mi pc|mi equipo|mi ordenador|mi computadora|mi portatil|uso de cpu|procesos|disco|espacio libre|mi red|mi ip|pantalla|ventana|ventanas|archivo|archivos|carpeta|carpetas|fichero|clima|noticias|precio|partido|marcador|resultado|volumen|musica|cancion|canciones|video|videos|imagen|imagenes|foto|fotos|voz|audio)\b/;
-
-const CONCEPTUAL_START =
-  /^(que es|que significa|como funciona|explicame|dime|cuentame|diferencia entre|para que sirve|quien eres|que puedes hacer|como se dice|traduce|corrige|resume|resumen|dame ideas|escribe un poema|escribeme|recomiendame|aconsejame)/;
-
-const AFFIRMATION =
-  /^(si|vale|ok|okay|de acuerdo|hazlo|hazlo ya|adelante|continua|sigue|venga|perfecto|gracias|muchas gracias|genial|bien)$/;
-
-function normalizeForMatch(text) {
-  return String(text ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/**
- * ¿Es una conversación simple? En ese caso no hace falta cargar las 37
- * herramientas ni el prompt largo del agente: respondemos con el modelo ligero.
- */
-function isSimplePrompt(text) {
-  const clean = normalizeForMatch(text);
-  if (!clean) return false;
-  if (clean.length <= 280 && AFFIRMATION.test(clean)) return false;
-  if (clean.includes('```') || ACTION_WORDS.test(clean) || DATA_WORDS.test(clean)) return false;
-  if (CONCEPTUAL_START.test(clean)) return clean.length <= 8_000;
-  return clean.length <= 600;
-}
-
-/**
- * ¿Pide datos del equipo? Entonces conviene el agente reducido: responde con
- * herramientas de solo lectura sin cargar las 37 declaraciones ni el prompt largo.
- */
-function isDataQuery(text) {
-  const clean = normalizeForMatch(text);
-  if (!clean || clean.length > 500) return false;
-  if (clean.includes('```')) return false;
-  if (ACTION_WORDS.test(clean)) return false;
-  if (DATA_WORDS.test(clean)) return true;
-  // Mencionar un archivo concreto (package.json, notas.md…) también es consulta.
-  return /\.(json|txt|md|js|mjs|cjs|ts|tsx|py|html|css|csv|log|xml|yml|yaml|ini|bat|ps1|vbs)\b/.test(clean);
-}
-
 function buildSnapshot() {
   const cpus = os.cpus();
   const gib = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -480,7 +433,7 @@ function buildFastSystem() {
     `Fecha y hora actual: ${stamp}.`,
     `Datos reales del equipo ahora mismo: ${buildSnapshot()}.`,
     'Responde de forma directa, natural y breve: 1-4 frases, sin repetir la pregunta ni anunciar lo que vas a hacer.',
-    'Puedes controlar el equipo, crear imágenes, vídeo y música, buscar en internet y editar tu propio código; pero en este modo rápido no ejecutas herramientas. Si hace falta una acción, dilo en una frase y propón hacerla.',
+    'En este modo no ejecutas acciones: responde solo con información. No prometas ejecutar nada ni describas pasos que no vas a dar.',
     'No inventes datos del equipo ni resultados de acciones.',
   ].join('\n');
 }
@@ -979,7 +932,12 @@ async function handleAgent(req, res) {
       break;
     }
   }
+  // ¿Pregunta o manda? Una orden no puede caer en el modo rápido (sin
+  // herramientas): se quedaría describiendo lo que debería hacer.
+  const intent = classifyRequest(lastUserText);
+
   const wantsFast =
+    !intent.action &&
     Boolean(config.fastModel) &&
     (!body.model || body.model === config.defaultModel) &&
     !attachments.notes.length &&
@@ -987,6 +945,7 @@ async function handleAgent(req, res) {
     isSimplePrompt(lastUserText);
 
   const wantsMini =
+    !intent.action &&
     !wantsFast &&
     Boolean(config.fastModel) &&
     (!body.model || body.model === config.defaultModel) &&
@@ -1152,6 +1111,7 @@ async function handleAgent(req, res) {
       maxSteps: config.agentMaxSteps,
       autoLowRisk: config.agentAutoLowRisk,
       approvalTimeoutMs: config.agentApprovalTimeoutMs,
+      forceAction: intent.hard,
     });
 
     emit({

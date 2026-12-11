@@ -21,6 +21,8 @@ import {
   verifyManifestSignature,
 } from './src/update.mjs';
 import { applyJob } from './src/apply-update.mjs';
+import { classifyRequest } from './src/intent.mjs';
+import { runAgent } from './src/agent.mjs';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -748,7 +750,101 @@ async function main() {
   fs.rmSync(agentFile, { force: true });
   fs.rmSync(uploadedPath, { force: true });
 
-  // 8. Validaciones
+  // 8. Intención: preguntas vs órdenes
+  const intentCases = [
+    ['hazme una página web', true, true],
+    ['hazlo', true, true],
+    ['dale, hazlo ya', true, true],
+    ['abre Chrome y busca el clima', true, true],
+    ['crea un archivo notas.txt', true, true],
+    ['quiero que me hagas un resumen', true, false],
+    ['¿Qué es Node.js?', false, false],
+    ['explícame cómo funciona una API', false, false],
+    ['hola, ¿cómo estás?', false, false],
+  ];
+  for (const [text, action, hard] of intentCases) {
+    const intent = classifyRequest(text);
+    ok(
+      `Intención: "${text}"`,
+      intent.action === action && intent.hard === hard,
+      `→ action=${intent.action} hard=${intent.hard}`,
+    );
+  }
+
+  // 9. El agente no acepta una promesa cuando hay una orden
+  function fakeGemini(scripts) {
+    let index = 0;
+    const options = [];
+    return {
+      options,
+      async *stream(params) {
+        options.push(params);
+        const script = scripts[Math.min(index, scripts.length - 1)];
+        index += 1;
+        yield { type: 'start', model: 'fake-model' };
+        if (script.text) yield { type: 'delta', text: script.text };
+        const parts = [];
+        if (script.text) parts.push({ text: script.text });
+        for (const call of script.calls ?? []) {
+          parts.push({ functionCall: { name: call.name, args: call.args ?? {} } });
+        }
+        yield {
+          type: 'end',
+          model: 'fake-model',
+          finishReason: 'STOP',
+          usage: null,
+          text: script.text ?? '',
+          toolCalls: script.calls ?? [],
+          parts,
+        };
+      },
+    };
+  }
+
+  const usedTools = [];
+  const ordered = fakeGemini([
+    { text: 'Claro, ahora mismo lo hago.' },
+    { calls: [{ name: 'list_files', args: {} }] },
+    { text: 'Listo.' },
+  ]);
+  const orderedRun = await runAgent({
+    gemini: ordered,
+    models: ['fake-model'],
+    contents: [{ role: 'user', parts: [{ text: 'hazme una lista de archivos' }] }],
+    systemParts: [],
+    tools: {
+      run: async (name) => {
+        usedTools.push(name);
+        return { ok: true, output: 'a.txt' };
+      },
+    },
+    declarations: [],
+    emit: () => {},
+    mode: 'auto',
+    forceAction: true,
+    maxSteps: 6,
+  });
+  ok('El agente reintenta cuando solo habla', ordered.options.length === 3, `→ ${ordered.options.length} llamadas`);
+  ok('El reintento obliga a usar herramienta', ordered.options[1]?.toolMode === 'ANY');
+  ok('El agente ejecuta tras el reintento', usedTools.length === 1 && usedTools[0] === 'list_files');
+  ok('El agente termina con texto', orderedRun.text.includes('Listo.'), `→ ${orderedRun.text}`);
+
+  const chatty = fakeGemini([{ text: 'Hola, ¿en qué te ayudo?' }]);
+  const chattyRun = await runAgent({
+    gemini: chatty,
+    models: ['fake-model'],
+    contents: [{ role: 'user', parts: [{ text: 'hola' }] }],
+    systemParts: [],
+    tools: { run: async () => ({ ok: true, output: '' }) },
+    declarations: [],
+    emit: () => {},
+    mode: 'auto',
+    forceAction: false,
+    maxSteps: 6,
+  });
+  ok('Sin orden no fuerza herramientas', chatty.options.length === 1 && chattyRun.steps === 1);
+
+  // 10. Validaciones
   const invalid = await json('/v1/chat', { method: 'POST', body: { messages: [] } });
   ok('Rechaza messages vacío (400)', invalid.status === 400, `→ ${invalid.status}`);
   const badModel = await json('/v1/chat', {
@@ -760,7 +856,8 @@ async function main() {
   // 9. Health
   const health = await json('/health');
   ok('Health responde ok', health.status === 200 && health.data.status === 'ok');
-  ok('Health informa de la versión', health.data.version === '1.6.0', `→ ${health.data.version}`);
+  const expectedVersion = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')).version;
+  ok('Health informa de la versión', health.data.version === expectedVersion, `→ ${health.data.version}`);
 
   console.log(`\n\x1b[1mResultado:\x1b[0m \x1b[32m${passed} correctos\x1b[0m, ${failed ? `\x1b[31m${failed} fallidos\x1b[0m` : '0 fallidos'}\n`);
 

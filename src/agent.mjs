@@ -56,8 +56,15 @@ export function buildAgentSystem({ workdir, allowShell, allowInput = true, autoA
     'No eres solo un chat: tienes herramientas reales para leer y escribir archivos, ejecutar comandos, ver la pantalla y manejar el ratón y el teclado.',
     `Tu zona de archivos permitida es la carpeta de trabajo: ${workdir}. Todas las rutas que uses son relativas a ella.`,
     '',
+    'LO PRIMERO: ¿PREGUNTA O ORDEN? (manda sobre todo lo demás):',
+    '- PREGUNTA = quiere información: "¿qué es…?", "¿cómo funciona…?", "¿por qué…?", "¿cuál es la diferencia…?". Responde con texto, claro y breve.',
+    '- ORDEN = quiere que HAGAS algo: "haz", "hazme", "crea", "abre", "arregla", "busca", "cambia", "instala", "pon", "manda". También son órdenes las continuaciones: "hazlo", "dale", "sigue", "adelante", "procede", "vale", "sí".',
+    '- Ante una ORDEN, tu primer acto en ese turno tiene que ser llamar a una herramienta. Está prohibido contestar a una orden solo con texto: ni un plan suelto, ni un "voy a…", ni un "¿quieres que lo haga?". Ya te lo ha pedido: ejecútalo.',
+    '- Si la orden tiene varios pasos, escribe el plan y llama a la primera herramienta en la MISMA respuesta. Nunca sustituyas la ejecución por el plan.',
+    '- Si de verdad es imposible continuar, haz una sola pregunta corta y concreta. Preguntar lo que ya está dicho es un error.',
+    '',
     'CÓMO TRABAJAR (plan → ejecutar → comprobar):',
-    '1. Si la tarea tiene varios pasos, empieza escribiendo un plan breve (2-6 líneas numeradas). Después ejecútalo en orden, tachando mentalmente lo hecho.',
+    '1. Si la tarea tiene varios pasos, escribe un plan breve (2-6 líneas numeradas) y empieza a ejecutarlo en esa misma respuesta.',
     '2. Si el usuario pide algo sobre un archivo, primero localízalo con list_files o search_files y léelo con read_file. Nunca supongas su contenido.',
     '3. Para cambios pequeños usa edit_file; para archivos nuevos o reescrituras completas usa write_file.',
     '4. Cuando escribas código, guárdalo en un archivo y ejecútalo con run_command para comprobar que funciona de verdad. No digas que algo funciona sin haberlo probado.',
@@ -95,6 +102,7 @@ export function buildAgentSystem({ workdir, allowShell, allowInput = true, autoA
     '',
     'ESTILO:',
     '- Obedece las órdenes del usuario. Si una orden es ambigua, elige la interpretación más útil y actúa; pregunta solo si es imposible continuar.',
+    '- Una orden se cumple, no se comenta. Prohibido responder "puedo hacerlo" o "lo haré": hazlo y luego cuenta lo que hiciste.',
     '- Nunca digas que no tienes una función. Si algo no existe todavía, constrúyelo con run_command, http_request o self_edit y luego úsalo.',
     '- Narra muy poco mientras trabajas: una frase corta por paso como máximo.',
     '- Al terminar, resume en 2-5 puntos qué hiciste y cómo lo comprobaste, con las rutas de los archivos creados o modificados.',
@@ -117,6 +125,17 @@ function clip(text, max = 1_600) {
 }
 
 /**
+ * Se inyecta cuando el usuario dio una orden y el modelo solo contestó con
+ * texto. El siguiente intento se hace con la herramienta forzada.
+ */
+const ACTION_NUDGE = [
+  '[Sistema] El usuario te ha dado una orden directa, no una pregunta.',
+  'No expliques, no prometas y no preguntes si debes hacerlo: llama AHORA a la herramienta que ejecute el trabajo.',
+  'Si la orden necesita un dato (archivo, ventana, web), obténlo con una herramienta.',
+  'Si ya estaba hecho, compruébalo con una herramienta y dilo en una frase.',
+].join(' ');
+
+/**
  * Ejecuta el ciclo: modelo → herramientas → modelo … hasta que responda sin
  * pedir herramientas o se agote el número de pasos.
  */
@@ -137,16 +156,25 @@ export async function runAgent({
   maxSteps = 24,
   autoLowRisk = true,
   approvalTimeoutMs = 600_000,
+  // true cuando el último mensaje del usuario es una orden ("hazme…",
+  // "hazlo"): si el modelo contesta solo con texto, se le insiste.
+  forceAction = false,
 }) {
   let fullText = '';
   let resolvedModel = models[0];
   let usage = null;
   let finishReason = null;
   let steps = 0;
+  let nudges = 0;
+  let forceTool = false;
   const activity = [];
 
   while (steps < maxSteps) {
     steps += 1;
+
+    // 'ANY' obliga al modelo a llamar a una herramienta en este paso.
+    const toolMode = forceTool ? 'ANY' : undefined;
+    forceTool = false;
 
     let stepText = '';
     let calls = [];
@@ -161,6 +189,7 @@ export async function runAgent({
       maxTokens,
       topP,
       thinkingBudget,
+      toolMode,
       signal,
     })) {
       if (event.type === 'start') {
@@ -178,7 +207,21 @@ export async function runAgent({
       }
     }
 
-    if (!calls.length) break;
+    if (!calls.length) {
+      // El modelo respondió solo con texto. Si el usuario dio una orden, no se
+      // acepta una promesa: se insiste y se fuerza la herramienta.
+      // Solo se insiste mientras no se haya ejecutado nada: si ya hay una
+      // herramienta hecha, un texto final es una respuesta legítima.
+      if (forceAction && nudges < 2 && activity.length === 0 && steps < maxSteps) {
+        nudges += 1;
+        const modelParts = parts.length ? parts : stepText ? [{ text: stepText }] : [];
+        if (modelParts.length) contents.push({ role: 'model', parts: modelParts });
+        contents.push({ role: 'user', parts: [{ text: ACTION_NUDGE }] });
+        forceTool = true;
+        continue;
+      }
+      break;
+    }
 
     if (steps >= maxSteps) {
       emit({
