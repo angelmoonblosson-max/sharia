@@ -458,7 +458,7 @@ export function createCapabilities({
 
   /* ------------------------- Sistema ------------------------ */
 
-  async function systemControl({ action, text = '', title = 'SharIA' } = {}) {
+  async function systemControl({ action, text = '', title = 'SharIA', seconds } = {}) {
     const acts = {
       volume_up: { vk: 0xaf, label: 'Subir volumen', times: 3 },
       volume_down: { vk: 0xae, label: 'Bajar volumen', times: 3 },
@@ -469,6 +469,45 @@ export function createCapabilities({
       stop: { vk: 0xb2, label: 'Detener reproducción', times: 1 },
     };
     const chosen = String(action ?? '').trim().toLowerCase();
+
+    /* --- Energía: apagar, reiniciar, suspender, hibernar, cerrar sesión --- */
+    if (chosen === 'shutdown' || chosen === 'restart') {
+      const delay = Math.min(Math.max(Math.trunc(Number(seconds) || 15), 0), 600);
+      const flag = chosen === 'shutdown' ? '/s' : '/r';
+      const result = await runPowerShell(`shutdown.exe ${flag} /t ${delay} /c "SharIA"`, {
+        timeoutMs: 15_000,
+      });
+      if (result.code !== 0) throw new Error(`No se pudo programar el apagado: ${String(result.stderr || '').slice(0, 200)}`);
+      return chosen === 'shutdown'
+        ? `El equipo se apagará en ${delay} s. Usa cancel_shutdown si quieres evitarlo.`
+        : `El equipo se reiniciará en ${delay} s. Usa cancel_shutdown si quieres evitarlo.`;
+    }
+
+    if (chosen === 'cancel_shutdown') {
+      const result = await runPowerShell('shutdown.exe /a', { timeoutMs: 15_000 });
+      if (result.code !== 0) throw new Error('No hay ningún apagado programado.');
+      return 'Apagado o reinicio cancelado.';
+    }
+
+    if (chosen === 'logoff') {
+      const result = await runPowerShell('shutdown.exe /l', { timeoutMs: 15_000 });
+      if (result.code !== 0) throw new Error('No se pudo cerrar la sesión.');
+      return 'Sesión cerrada.';
+    }
+
+    if (chosen === 'sleep') {
+      spawn('rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0'], {
+        detached: true,
+        stdio: 'ignore',
+      }).unref();
+      return 'Equipo suspendido.';
+    }
+
+    if (chosen === 'hibernate') {
+      const result = await runPowerShell('shutdown.exe /h', { timeoutMs: 15_000 });
+      if (result.code !== 0) throw new Error('La hibernación no está disponible en este equipo.');
+      return 'Equipo hibernando.';
+    }
 
     if (acts[chosen]) {
       const { vk, label, times } = acts[chosen];
@@ -681,6 +720,50 @@ export function createCapabilities({
     throw new Error('Acciones disponibles: list, read, write, check, restart.');
   }
 
+  /* ------------------------- Procesos ------------------------ */
+
+  async function processControl({ action = 'list', pid, name, sort = 'cpu', limit = 15 } = {}) {
+    const chosen = String(action ?? 'list').trim().toLowerCase();
+
+    if (chosen === 'list') {
+      const count = Math.min(Math.max(Math.trunc(Number(limit) || 15), 1), 50);
+      const by = String(sort ?? '').trim().toLowerCase() === 'ram' ? 'WorkingSet64' : 'CPU';
+      const script = [
+        PS_HEADER,
+        `Get-Process | Sort-Object ${by} -Descending | Select-Object -First ${count} | ForEach-Object { "{0}|{1}|{2}" -f $_.Id, $_.ProcessName, [math]::Round($_.WorkingSet64/1MB,1) }`,
+      ].join('\n');
+      const result = await runPowerShell(script, { timeoutMs: 30_000 });
+      if (result.code !== 0) {
+        throw new Error(`No se pudieron listar los procesos: ${String(result.stderr || '').slice(0, 200)}`);
+      }
+      const rows = result.stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.includes('|'))
+        .map((line) => {
+          const [id, proc, ram] = line.split('|');
+          return `${id}\t${proc}\t${ram} MB`;
+        });
+      return `PID\tProceso\tRAM\n${rows.join('\n') || '(sin procesos)'}`;
+    }
+
+    if (chosen === 'kill') {
+      if (!pid && !name) throw new Error('Indica "pid" o "name" para cerrar un proceso.');
+      const target = pid
+        ? `-Id ${Math.trunc(Number(pid))}`
+        : `-Name '${String(name).replace(/'/g, "''")}'`;
+      const result = await runPowerShell(`${PS_HEADER}\nStop-Process ${target} -Force\nWrite-Output 'ok'`, {
+        timeoutMs: 20_000,
+      });
+      if (result.code !== 0 || !result.stdout.includes('ok')) {
+        throw new Error(`No se pudo cerrar el proceso: ${String(result.stderr || '').slice(0, 200)}`);
+      }
+      return `Proceso cerrado${pid ? ` (PID ${pid})` : `: ${name}`}.`;
+    }
+
+    throw new Error(`Acción desconocida: "${action}". Usa list o kill.`);
+  }
+
   /* ------------------------- Registro ----------------------- */
 
   const handlers = {
@@ -695,6 +778,7 @@ export function createCapabilities({
     http_request: httpTool,
     download_file: downloadTool,
     system_control: systemControl,
+    process_control: processControl,
     self_edit: selfEdit,
   };
 

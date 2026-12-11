@@ -1,26 +1,40 @@
 import { randomUUID } from 'node:crypto';
 import { describeCall, TOOL_RISK } from './tools.mjs';
+import { assessCall, CONFIRM_WORD, maxRisk, needsApproval } from './safety.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Autorizaciones pendientes                                          */
 /* ------------------------------------------------------------------ */
 
-/** id → función que resuelve la espera ('allow' | 'deny' | 'timeout' | 'abort'). */
+/** id → { finish, risk }. */
 const pendingApprovals = new Map();
 
-export function settleApproval(id, decision) {
-  const finish = pendingApprovals.get(id);
-  if (!finish) return false;
+/**
+ * Resuelve una autorización. Las acciones críticas exigen escribir CONFIRMO:
+ * un clic no basta. Devuelve { ok, reason, risk }.
+ */
+export function settleApproval(id, decision, { confirm = '' } = {}) {
+  const entry = pendingApprovals.get(id);
+  if (!entry) return { ok: false, reason: 'missing', risk: null };
+
+  if (
+    decision === 'allow' &&
+    entry.risk === 'critical' &&
+    String(confirm ?? '').trim().toUpperCase() !== CONFIRM_WORD
+  ) {
+    return { ok: false, reason: 'confirm_required', risk: entry.risk };
+  }
+
   pendingApprovals.delete(id);
-  finish(decision);
-  return true;
+  entry.finish(decision);
+  return { ok: true, reason: 'ok', risk: entry.risk };
 }
 
 export function pendingApprovalCount() {
   return pendingApprovals.size;
 }
 
-function waitForApproval(id, signal, timeoutMs) {
+function waitForApproval(id, signal, timeoutMs, risk = 'medium') {
   return new Promise((resolve) => {
     let settled = false;
     let timer = null;
@@ -36,7 +50,7 @@ function waitForApproval(id, signal, timeoutMs) {
     const onAbort = () => finish('abort');
 
     timer = setTimeout(() => finish('timeout'), timeoutMs);
-    pendingApprovals.set(id, finish);
+    pendingApprovals.set(id, { finish, risk });
 
     if (signal?.aborted) {
       finish('abort');
@@ -95,6 +109,14 @@ export function buildAgentSystem({ workdir, allowShell, allowInput = true, autoA
     '- Si el clic no tuvo efecto, mira otra captura antes de repetir: puede que la ventana no tuviera el foco o que el elemento se hubiera movido.',
     '- Entre una acción y la siguiente usa wait si la aplicación necesita tiempo para cargar.',
     allowInput ? '' : '- El control de ratón y teclado está desactivado: usa solo archivos y comandos.',
+    '',
+    'CONTROL TOTAL DEL EQUIPO:',
+    '- Puedes apagar, reiniciar, suspender, hibernar o cerrar sesión con system_control (shutdown, restart, sleep, hibernate, logoff). Para apagar o reiniciar indica seconds (por defecto 15) y avisa de que se puede cancelar con cancel_shutdown.',
+    '- Puedes ver y cerrar procesos con process_control (list, kill). Mira la lista antes de cerrar algo y no mates procesos de Windows.',
+    '- Con run_command tienes PowerShell completo: servicios, registro, discos, redes, programas, cualquier carpeta del equipo. No estás limitado a la carpeta de trabajo.',
+    '- El sistema revisa cada acción: las peligrosas piden permiso y las catastróficas se bloquean. No intentes esquivarlo con comandos codificados ni ofuscados; si algo está bloqueado, explica por qué no se puede hacer.',
+    '- Antes de borrar o cambiar algo importante, di en una frase qué vas a tocar. Prefiere lo reversible (papelera, copia, mover) antes que borrar.',
+    '- Nunca desactives Windows Defender, el firewall ni el arranque seguro: está prohibido y bloqueado.',
     '',
     'VERIFICACIÓN FINAL:',
     '- Antes de dar algo por terminado, compruébalo con una herramienta: lee el archivo creado, mira la salida del comando o haz una captura. Si no coincide con lo pedido, corrígelo.',
@@ -239,19 +261,40 @@ export async function runAgent({
     for (const call of calls) {
       const id = `tool_${randomUUID().slice(0, 8)}`;
       const summary = describeCall(call.name, call.args);
-      const risk = TOOL_RISK[call.name] ?? 'medium';
+
+      // Riesgo = lo que declara la herramienta + lo que ve el motor de seguridad.
+      const assessment = assessCall(call.name, call.args ?? {});
+      const risk = assessment.blocked
+        ? 'critical'
+        : maxRisk(TOOL_RISK[call.name] ?? 'medium', assessment.level);
+      const danger = {
+        level: risk,
+        reasons: assessment.reasons ?? [],
+        blocked: Boolean(assessment.blocked),
+        requiresConfirmation: risk === 'critical' && !assessment.blocked,
+        word: risk === 'critical' ? CONFIRM_WORD : '',
+      };
 
       emit({ type: 'tool', phase: 'start', id, name: call.name, args: call.args ?? {}, summary, risk });
       activity.push({ id, name: call.name, summary, risk, ok: null });
 
       let decision = 'allow';
-      if (mode !== 'auto' && !(autoLowRisk && risk === 'low')) {
+      let result;
+
+      if (assessment.blocked) {
+        // No se pregunta: no se hace.
+        decision = 'blocked';
+        emit({
+          type: 'note',
+          text: `Acción bloqueada por seguridad: ${danger.reasons.join(' ') || 'puede dañar el sistema.'}`,
+        });
+      } else if (needsApproval(mode, risk, autoLowRisk)) {
         const approvalId = `ap_${randomUUID()}`;
         emit({
           type: 'approval',
-          approval: { id: approvalId, name: call.name, args: call.args ?? {}, summary, risk },
+          approval: { id: approvalId, name: call.name, args: call.args ?? {}, summary, risk, danger },
         });
-        decision = await waitForApproval(approvalId, signal, approvalTimeoutMs);
+        decision = await waitForApproval(approvalId, signal, approvalTimeoutMs, risk);
         emit({
           type: 'approval',
           approval: {
@@ -259,15 +302,20 @@ export async function runAgent({
             name: call.name,
             summary,
             risk,
+            danger,
             resolved: decision === 'allow' ? 'allow' : decision === 'timeout' ? 'timeout' : 'deny',
           },
         });
       }
 
-      let result;
       if (decision === 'allow') {
         emit({ type: 'tool', phase: 'running', id, name: call.name, summary });
         result = await tools.run(call.name, call.args ?? {});
+      } else if (decision === 'blocked') {
+        result = {
+          ok: false,
+          error: `Bloqueado por seguridad: ${danger.reasons.join(' ') || 'acción demasiado peligrosa.'} No lo intentes con otro comando; explica al usuario por qué no se puede hacer.`,
+        };
       } else if (decision === 'abort') {
         result = { ok: false, error: 'Petición cancelada por el usuario.' };
       } else if (decision === 'timeout') {

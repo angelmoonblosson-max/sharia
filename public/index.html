@@ -1185,6 +1185,70 @@
     color: var(--muted);
   }
   .approval-risk.high { border-color: #5a2b2b; color: #ff9d9d; }
+  .approval-risk.critical {
+    border-color: #7a1f24;
+    color: #ff7b81;
+    background: rgba(229, 72, 77, 0.1);
+  }
+  .approval.high { border-color: #4a3418; border-left-color: #b7791f; }
+  .approval.critical {
+    border-color: #6b2426;
+    border-left-color: #e5484d;
+    background: linear-gradient(180deg, rgba(229, 72, 77, 0.09), transparent), #0d0708;
+  }
+  .approval.critical .approval-dot { background: #e5484d; }
+  .approval-danger {
+    margin-top: 10px;
+    padding: 9px 11px;
+    border: 1px solid #3a1b1d;
+    border-radius: 8px;
+    background: #140a0b;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.55;
+    color: #ffb4b4;
+  }
+  .approval-danger b {
+    display: block;
+    margin-bottom: 4px;
+    color: #ff8d92;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .approval-danger ul { margin: 0; padding-left: 16px; }
+  .approval-question {
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #ffd7d7;
+  }
+  .approval-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .approval-confirm input {
+    width: 100%;
+    max-width: 320px;
+    padding: 9px 11px;
+    background: #0a0a0a;
+    border: 1px solid #4a2a2a;
+    border-radius: 7px;
+    color: var(--white);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .approval-confirm input:focus { outline: none; border-color: #e5484d; }
+  .btn[disabled] { opacity: 0.4; cursor: not-allowed; }
   .approval-summary {
     margin-top: 9px;
     font-family: var(--mono);
@@ -3020,30 +3084,59 @@
       return;
     }
 
+    const danger = approval.danger ?? {};
+    const level = danger.level ?? approval.risk ?? 'medium';
+    const isCritical = level === 'critical';
+    const isHigh = level === 'high';
+    const reasons = Array.isArray(danger.reasons) ? danger.reasons : [];
+    const confirmWord = String(danger.word || 'CONFIRMO').toUpperCase();
+    const riskLabel = { critical: 'MUY PELIGROSO', high: 'peligroso', medium: 'cambio', low: 'lectura' }[level] ?? 'cambio';
+
     const card = document.createElement('div');
-    card.className = 'approval';
+    card.className = `approval${isCritical ? ' critical' : isHigh ? ' high' : ''}`;
     card.dataset.approvalId = approval.id;
 
-    const riskLabel = approval.risk === 'high' ? 'riesgo alto' : approval.risk === 'medium' ? 'cambio' : 'lectura';
+    const reasonsHtml = reasons.length
+      ? `<div class="approval-danger">
+          <b>${isCritical ? 'Esto puede dañar el equipo' : 'Aviso'}</b>
+          <ul>${reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
+        </div>`
+      : '';
+
+    const confirmHtml = isCritical
+      ? `<label class="approval-confirm">
+          <span>Escribe <b>${escapeHtml(confirmWord)}</b> para autorizar:</span>
+          <input type="text" autocomplete="off" spellcheck="false" data-confirm />
+        </label>`
+      : '';
+
     card.innerHTML = `
       <div class="approval-head">
         <span class="approval-dot" aria-hidden="true"></span>
-        <b>Permiso requerido</b>
-        <span class="approval-risk ${escapeHtml(approval.risk ?? '')}">${escapeHtml(riskLabel)}</span>
+        <b>${isCritical ? 'Confirmación obligatoria' : 'Permiso requerido'}</b>
+        <span class="approval-risk ${escapeHtml(level)}">${escapeHtml(riskLabel)}</span>
       </div>
       <div class="approval-summary">${escapeHtml(approval.summary)}</div>
+      ${isCritical ? '<p class="approval-question">¿Estás seguro de que quieres realizar esta acción?</p>' : ''}
+      ${reasonsHtml}
+      ${confirmHtml}
       <div class="approval-actions">
-        <button type="button" class="btn tiny primary" data-allow>Permitir</button>
+        <button type="button" class="btn tiny primary" data-allow ${isCritical ? 'disabled' : ''}>${isCritical ? 'Ejecutar de todos modos' : isHigh ? 'Sí, hacerlo' : 'Permitir'}</button>
         <button type="button" class="btn tiny" data-deny>Denegar</button>
-        <button type="button" class="link-btn" data-always>Permitir siempre</button>
+        ${isHigh || isCritical ? '' : '<button type="button" class="link-btn" data-always>Permitir siempre</button>'}
       </div>
       <div class="approval-status" hidden></div>`;
 
     let sending = false;
     const decide = async (decision, always = false) => {
       if (sending || card.dataset.done === '1') return;
+      if (decision === 'allow' && isCritical) {
+        const typed = card.querySelector('[data-confirm]')?.value?.trim().toUpperCase() ?? '';
+        if (typed !== confirmWord) return;
+      }
       sending = true;
       card.dataset.done = '1';
+      const typedConfirm = card.querySelector('[data-confirm]')?.value?.trim() ?? '';
       card.querySelector('.approval-actions')?.remove();
       const status = card.querySelector('.approval-status');
       status.hidden = false;
@@ -3052,19 +3145,40 @@
       if (always) setMode('auto', { notify: true });
 
       try {
-        await fetch('/v1/agent/approve', {
+        const response = await fetch('/v1/agent/approve', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-api-key': state.key },
-          body: JSON.stringify({ id: approval.id, decision }),
+          body: JSON.stringify({ id: approval.id, decision, confirm: typedConfirm }),
         });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          status.textContent = data?.error?.message ?? data?.message ?? 'No se pudo autorizar';
+          card.dataset.done = '0';
+          sending = false;
+        }
       } catch {
         status.textContent = 'No se pudo enviar la decisión';
+        card.dataset.done = '0';
+        sending = false;
       }
     };
 
-    card.querySelector('[data-allow]').addEventListener('click', () => decide('allow'));
+    const allowButton = card.querySelector('[data-allow]');
+    const confirmInput = card.querySelector('[data-confirm]');
+    if (confirmInput) {
+      const sync = () => {
+        allowButton.disabled = confirmInput.value.trim().toUpperCase() !== confirmWord;
+      };
+      confirmInput.addEventListener('input', sync);
+      confirmInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !allowButton.disabled) decide('allow');
+      });
+      sync();
+    }
+
+    allowButton.addEventListener('click', () => decide('allow'));
     card.querySelector('[data-deny]').addEventListener('click', () => decide('deny'));
-    card.querySelector('[data-always]').addEventListener('click', () => decide('allow', true));
+    card.querySelector('[data-always]')?.addEventListener('click', () => decide('allow', true));
 
     messagesEl.append(card);
     scrollToBottom(true);

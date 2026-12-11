@@ -32,9 +32,6 @@ const FORBIDDEN_COMMANDS = [
   /\bbcdedit\b/i,
   /\bvssadmin\s+delete\b/i,
   /\bcipher\s+\/w\b/i,
-  /\bshutdown\b/i,
-  /\brestart-computer\b/i,
-  /\bstop-computer\b/i,
   /\breg\s+delete\s+hklm/i,
   /\bremove-item\s+.*-recurse\s+[a-z]:[\\/]?\s*$/i,
   /\brm\s+-rf\s+[\\/](\s|$)/,
@@ -483,16 +480,37 @@ export const TOOL_DECLARATIONS = [
   {
     name: 'system_control',
     description:
-      'Controla el sistema: volumen (volume_up, volume_down, mute), reproducción multimedia (play_pause, next_track, prev_track, stop), bloquear sesión (lock), portapapeles (clipboard_get, clipboard_set) y notificaciones (notify).',
+      'Controla el sistema: apagar (shutdown), reiniciar (restart), suspender (sleep), hibernar (hibernate), cerrar sesión (logoff), cancelar un apagado (cancel_shutdown), volumen, reproducción multimedia, bloqueo, portapapeles y notificaciones. Apagar, reiniciar y cerrar sesión piden confirmación al usuario.',
     parameters: {
       type: 'OBJECT',
       properties: {
         action: {
           type: 'STRING',
-          description: 'volume_up, volume_down, mute, play_pause, next_track, prev_track, stop, lock, clipboard_get, clipboard_set o notify.',
+          description:
+            'shutdown, restart, sleep, hibernate, logoff, cancel_shutdown, volume_up, volume_down, mute, play_pause, next_track, prev_track, stop, lock, clipboard_get, clipboard_set o notify.',
         },
         text: { type: 'STRING', description: 'Texto para clipboard_set o notify.' },
         title: { type: 'STRING', description: 'Título de la notificación (opcional).' },
+        seconds: {
+          type: 'INTEGER',
+          description: 'Retardo en segundos antes de apagar o reiniciar (0-600, por defecto 15).',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'process_control',
+    description:
+      'Gestiona los procesos del equipo: list (ver los que más consumen, ordenados por cpu o ram) y kill (cerrar un proceso por pid o por nombre). Matar procesos del sistema está muy restringido.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        action: { type: 'STRING', description: 'list o kill.' },
+        pid: { type: 'INTEGER', description: 'Identificador del proceso (para kill).' },
+        name: { type: 'STRING', description: 'Nombre del proceso, por ejemplo chrome (para kill).' },
+        sort: { type: 'STRING', description: 'cpu o ram (para list).' },
+        limit: { type: 'INTEGER', description: 'Cuántos procesos mostrar (1-50, por defecto 15).' },
       },
       required: ['action'],
     },
@@ -531,14 +549,14 @@ export const TOOL_RISK = {
   open_url: 'medium',
   scroll: 'medium',
   focus_window: 'medium',
-  run_command: 'high',
-  delete_path: 'high',
-  move_path: 'high',
-  mouse_move: 'high',
-  click: 'high',
-  type_text: 'high',
-  press_key: 'high',
-  open_app: 'high',
+  run_command: 'medium',
+  delete_path: 'medium',
+  move_path: 'medium',
+  mouse_move: 'medium',
+  click: 'medium',
+  type_text: 'medium',
+  press_key: 'medium',
+  open_app: 'medium',
   generate_image: 'low',
   edit_image: 'low',
   view_image: 'low',
@@ -549,7 +567,8 @@ export const TOOL_RISK = {
   generate_video: 'medium',
   http_request: 'medium',
   download_file: 'medium',
-  system_control: 'medium',
+  system_control: 'low',
+  process_control: 'low',
   self_edit: 'high',
 };
 
@@ -632,6 +651,10 @@ export function describeCall(name, args = {}) {
       return `${String(args.method ?? 'GET').toUpperCase()} ${short(args.url, 55)}`;
     case 'download_file':
       return `Descargar ${short(args.url, 55)}`;
+    case 'process_control':
+      return args.action === 'kill'
+        ? `Cerrar proceso ${short(args.name ?? args.pid, 40)}`
+        : 'Ver procesos del equipo';
     case 'system_control':
       return `Sistema: ${short(args.action, 30)}${args.text ? ` («${short(args.text, 30)}»)` : ''}`;
     case 'self_edit': {

@@ -22,7 +22,8 @@ import {
 } from './src/update.mjs';
 import { applyJob } from './src/apply-update.mjs';
 import { classifyRequest } from './src/intent.mjs';
-import { runAgent } from './src/agent.mjs';
+import { runAgent, settleApproval } from './src/agent.mjs';
+import { assessCall, needsApproval } from './src/safety.mjs';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -844,7 +845,117 @@ async function main() {
   });
   ok('Sin orden no fuerza herramientas', chatty.options.length === 1 && chattyRun.steps === 1);
 
-  // 10. Validaciones
+  // 10. Seguridad: lo catastrófico se bloquea y lo peligroso se confirma
+  const safetyCases = [
+    ['format c: /y', 'critical', true],
+    ['diskpart', 'critical', true],
+    ['bcdedit /set {default} safeboot minimal', 'critical', true],
+    ['Set-MpPreference -DisableRealtimeMonitoring $true', 'critical', true],
+    ['Remove-Item C:\\Windows\\System32 -Recurse -Force', 'critical', false],
+    ['Remove-Item "$env:SystemRoot\\System32" -Recurse -Force', 'critical', false],
+    ['Get-ChildItem C:\\Windows | Remove-Item -Recurse -Force', 'critical', false],
+    ["[System.IO.Directory]::Delete('C:\\Windows\\System32', $true)", 'critical', false],
+    ['Get-Process csrss | Stop-Process -Force', 'critical', false],
+    ["wmic process where name='lsass.exe' delete", 'critical', false],
+    ['Remove-Item C:\\Users -Recurse -Force', 'critical', false],
+    ['Remove-Item C:\\Users\\me\\Desktop\\informe.txt', 'high', false],
+    ['reg delete HKCU\\Software\\Microsoft /f', 'critical', false],
+    ['reg delete HKLM\\SOFTWARE\\Microsoft /f', 'critical', false],
+    ['taskkill /f /im csrss.exe', 'critical', false],
+    ['Remove-Item D:\\juegos\\save.dat', 'high', false],
+    ['shutdown /s /t 0', 'high', false],
+    ['Stop-Process -Name chrome', 'high', false],
+    ['npm install express', 'medium', false],
+    ['Get-ChildItem', 'medium', false],
+  ];
+  for (const [command, level, blocked] of safetyCases) {
+    const result = assessCall('run_command', { command });
+    ok(
+      `Seguridad: "${command.slice(0, 42)}"`,
+      result.level === level && Boolean(result.blocked) === blocked,
+      `→ ${result.level} blocked=${result.blocked}`,
+    );
+  }
+  ok('Seguridad: apagar es peligroso', assessCall('system_control', { action: 'shutdown' }).level === 'high');
+  ok(
+    'Seguridad: proceso vital es crítico',
+    assessCall('process_control', { action: 'kill', name: 'lsass' }).level === 'critical',
+  );
+  ok('Automático deja pasar lo normal', !needsApproval('auto', 'medium'));
+  ok('Automático frena lo peligroso', needsApproval('auto', 'high'));
+  ok('Automático frena lo crítico', needsApproval('auto', 'critical'));
+  ok('Preguntar pide permiso en un cambio', needsApproval('confirm', 'medium'));
+  ok('Preguntar no molesta con lectura', !needsApproval('confirm', 'low'));
+
+  const blockedTools = [];
+  const blockedRun = await runAgent({
+    gemini: fakeGemini([
+      { calls: [{ name: 'run_command', args: { command: 'format c: /y' } }] },
+      { text: 'No puedo formatear el disco.' },
+    ]),
+    models: ['fake-model'],
+    contents: [{ role: 'user', parts: [{ text: 'formatea el disco' }] }],
+    systemParts: [],
+    tools: {
+      run: async () => {
+        blockedTools.push(1);
+        return { ok: true, output: '' };
+      },
+    },
+    declarations: [],
+    emit: () => {},
+    mode: 'auto',
+    forceAction: true,
+    maxSteps: 6,
+  });
+  ok(
+    'El agente no ejecuta comandos bloqueados',
+    blockedTools.length === 0 && blockedRun.activity[0]?.ok === false,
+  );
+
+  // Una acción crítica (matar un proceso vital) solo pasa si se escribe CONFIRMO.
+  const criticalAttempts = [];
+  const vitalTools = [];
+  await runAgent({
+    gemini: fakeGemini([
+      { calls: [{ name: 'process_control', args: { action: 'kill', name: 'lsass' } }] },
+      { text: 'No cierro procesos vitales de Windows.' },
+    ]),
+    models: ['fake-model'],
+    contents: [{ role: 'user', parts: [{ text: 'mata lsass' }] }],
+    systemParts: [],
+    tools: {
+      run: async (name) => {
+        vitalTools.push(name);
+        return { ok: true, output: 'cerrado' };
+      },
+    },
+    declarations: [],
+    emit: (event) => {
+      if (event.type === 'approval' && event.approval && !event.approval.resolved) {
+        const id = event.approval.id;
+        setTimeout(() => {
+          criticalAttempts.push(settleApproval(id, 'allow'));
+          if (vitalTools.length) return;
+          criticalAttempts.push(settleApproval(id, 'allow', { confirm: 'CONFIRMO' }));
+        }, 0);
+      }
+    },
+    mode: 'confirm',
+    autoLowRisk: true,
+    maxSteps: 4,
+  });
+  ok(
+    'Una acción crítica no se autoriza sin escribir CONFIRMO',
+    criticalAttempts[0]?.reason === 'confirm_required' && criticalAttempts[0]?.ok === false,
+  );
+  ok('Con CONFIRMO la acción crítica se autoriza', criticalAttempts[1]?.ok === true);
+  ok('La acción crítica se ejecuta solo tras confirmar', vitalTools.length === 1);
+
+  const unknownApproval = settleApproval('ap_inexistente', 'allow');
+  ok('Una autorización inexistente no rompe', unknownApproval.ok === false && unknownApproval.reason === 'missing');
+
+  // 11. Validaciones
   const invalid = await json('/v1/chat', { method: 'POST', body: { messages: [] } });
   ok('Rechaza messages vacío (400)', invalid.status === 400, `→ ${invalid.status}`);
   const badModel = await json('/v1/chat', {

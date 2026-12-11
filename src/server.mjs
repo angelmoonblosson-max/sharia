@@ -441,6 +441,7 @@ function buildFastSystem() {
 /** Herramientas de solo lectura que bastan para responder dudas del equipo. */
 const MINI_TOOL_NAMES = new Set([
   'system_info',
+  'process_control',
   'list_windows',
   'list_files',
   'read_file',
@@ -462,7 +463,7 @@ function buildMiniSystem() {
     'Eres la IA local del usuario, instalada en su PC con Windows.',
     `Fecha y hora actual: ${stamp}.`,
     `Datos reales del equipo ahora mismo: ${buildSnapshot()}.`,
-    'Tienes herramientas de solo lectura para consultar el equipo de verdad: system_info (CPU, RAM, sistema), list_windows (ventanas abiertas), list_files/read_file/search_files (archivos de la carpeta de trabajo) y screenshot (ver la pantalla).',
+    'Tienes herramientas de solo lectura para consultar el equipo de verdad: system_info (CPU, RAM, sistema), process_control con action list (procesos que más CPU o RAM consumen), list_windows (ventanas abiertas), list_files/read_file/search_files (archivos de la carpeta de trabajo) y screenshot (ver la pantalla).',
     'Úsalas cuando la pregunta pida datos actuales del equipo; si ya tienes el dato arriba, responde directamente. No inventes datos.',
     'Responde breve y directo (1-3 frases), en el idioma del usuario, sin anunciar lo que vas a hacer.',
   ].join('\n');
@@ -879,13 +880,26 @@ async function handleApproval(req, res) {
   if (!id) throw new ApiError(400, 'Falta el campo "id" de la autorización.', 'invalid_request');
 
   const decision = body.decision === 'allow' ? 'allow' : 'deny';
-  const resolved = settleApproval(id, decision);
+  const result = settleApproval(id, decision, { confirm: body.confirm });
 
-  if (resolved) log(`Autorización ${decision === 'allow' ? 'concedida' : 'denegada'}: ${id}`);
+  if (result.reason === 'confirm_required') {
+    throw new ApiError(
+      400,
+      'Esta acción es muy peligrosa: escribe CONFIRMO para autorizarla.',
+      'confirmation_required',
+    );
+  }
+
+  if (result.ok) log(`Autorización ${decision === 'allow' ? 'concedida' : 'denegada'}: ${id} (${result.risk})`);
   sendJson(
     res,
     200,
-    { ok: resolved, decision, resolved: resolved ? decision : 'already_resolved' },
+    {
+      ok: result.ok,
+      decision,
+      resolved: result.ok ? decision : 'already_resolved',
+      risk: result.risk,
+    },
     corsHeaders(req),
   );
 }
