@@ -24,7 +24,7 @@ const outDir = path.join(root, 'dist', 'update');
 const privateKeyPath = path.join(root, 'keys', 'update-signing-private.pem');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const version = String(packageJson.version ?? '');
-const APP_ROOTS = ['src', 'public', 'assets', 'docs'];
+const APP_ROOTS = ['src', 'public', 'assets'];
 
 if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
   console.error(`Versión no válida en package.json: ${version}`);
