@@ -118,6 +118,12 @@ export function buildAgentSystem({ workdir, allowShell, allowInput = true, autoA
     '- Antes de borrar o cambiar algo importante, di en una frase qué vas a tocar. Prefiere lo reversible (papelera, copia, mover) antes que borrar.',
     '- Nunca desactives Windows Defender, el firewall ni el arranque seguro: está prohibido y bloqueado.',
     '',
+    'MEMORIA Y TAREAS:',
+    '- Tienes memoria persistente: memory_save guarda un dato, memory_search y memory_list lo consultan, memory_delete lo borra.',
+    '- Si el usuario dice "recuerda", "ten en cuenta" o "no olvides", guarda el dato con memory_save en ese mismo turno.',
+    '- Con schedule_task programas una tarea para que se ejecute sola más tarde (fecha ISO o cron de 5 campos). list_tasks y cancel_task las gestionan.',
+    '- Las tareas en segundo plano se ejecutan sin nadie delante: el sistema deniega las acciones peligrosas o muy peligrosas. Si hace falta una, pide al usuario que la haga él mismo.',
+    '',
     'VERIFICACIÓN FINAL:',
     '- Antes de dar algo por terminado, compruébalo con una herramienta: lee el archivo creado, mira la salida del comando o haz una captura. Si no coincide con lo pedido, corrígelo.',
     '- No inventes resultados de herramientas. Si una herramienta devuelve un error, ese error es la verdad.',
@@ -181,6 +187,8 @@ export async function runAgent({
   // true cuando el último mensaje del usuario es una orden ("hazme…",
   // "hazlo"): si el modelo contesta solo con texto, se le insiste.
   forceAction = false,
+  // true en tareas en segundo plano: lo que requeriría permiso se deniega.
+  denyApprovals = false,
 }) {
   let fullText = '';
   let resolvedModel = models[0];
@@ -288,6 +296,9 @@ export async function runAgent({
           type: 'note',
           text: `Acción bloqueada por seguridad: ${danger.reasons.join(' ') || 'puede dañar el sistema.'}`,
         });
+      } else if (denyApprovals && needsApproval(mode, risk, autoLowRisk)) {
+        // Tarea desatendida: no se pregunta, se deniega.
+        decision = 'deny_background';
       } else if (needsApproval(mode, risk, autoLowRisk)) {
         const approvalId = `ap_${randomUUID()}`;
         emit({
@@ -320,6 +331,12 @@ export async function runAgent({
         result = { ok: false, error: 'Petición cancelada por el usuario.' };
       } else if (decision === 'timeout') {
         result = { ok: false, error: 'El usuario no autorizó la acción a tiempo.' };
+      } else if (decision === 'deny_background') {
+        result = {
+          ok: false,
+          error:
+            'Denegado: una tarea en segundo plano no puede ejecutar acciones que requieren permiso. Termina sin hacerlo y explica qué haría falta.',
+        };
       } else {
         result = { ok: false, error: 'El usuario denegó esta acción.' };
       }

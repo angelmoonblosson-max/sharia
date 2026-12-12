@@ -25,10 +25,16 @@ jobs:
         shell: bash
         run: |
           set -e
-          for file in src/*.mjs src/providers/*.mjs scripts/*.mjs test-providers.mjs; do
+          for file in src/*.mjs src/providers/*.mjs scripts/*.mjs test-providers.mjs test-autonomy.mjs test-endpoints.mjs; do
             echo "check $file"
             node --check "$file"
           done
 
       - name: Pruebas del adaptador y del enrutador
         run: node test-providers.mjs
+
+      - name: Pruebas de memoria y tareas programadas
+        run: node test-autonomy.mjs
+
+      - name: Pruebas de los endpoints de memoria y tareas
+        run: node test-endpoints.mjs

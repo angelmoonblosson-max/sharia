@@ -1,6 +1,6 @@
 {
   "name": "sharia",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "private": true,
   "description": "Asistente de IA local para Windows y Linux: chat, control del PC, imágenes, vídeo, voz y música",
   "homepage": "https://angelmoonblosson-max.github.io/sharia/",
@@ -19,6 +19,8 @@
     "check": "node scripts/check-models.mjs",
     "test": "node test.mjs",
     "test:providers": "node test-providers.mjs",
+    "test:autonomy": "node test-autonomy.mjs",
+    "test:endpoints": "node test-endpoints.mjs",
     "build:exe": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-exe.ps1",
     "build:zip": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-package.ps1",
     "build:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1",

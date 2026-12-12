@@ -5,6 +5,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createCapabilities } from './capabilities.mjs';
+import { MEMORY_DECLARATIONS } from './memory.mjs';
+import { JOB_DECLARATIONS } from './jobs.mjs';
 
 /** Carpeta de la propia aplicación (para que el agente pueda mejorarse a sí mismo). */
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -530,6 +532,8 @@ export const TOOL_DECLARATIONS = [
       required: ['action'],
     },
   },
+  ...MEMORY_DECLARATIONS,
+  ...JOB_DECLARATIONS,
 ];
 
 export const TOOL_RISK = {
@@ -570,6 +574,13 @@ export const TOOL_RISK = {
   system_control: 'low',
   process_control: 'low',
   self_edit: 'high',
+  memory_save: 'low',
+  memory_search: 'low',
+  memory_list: 'low',
+  memory_delete: 'medium',
+  schedule_task: 'medium',
+  list_tasks: 'low',
+  cancel_task: 'low',
 };
 
 /* ------------------------------------------------------------------ */
@@ -671,7 +682,7 @@ export function describeCall(name, args = {}) {
 /*  Herramientas                                                       */
 /* ------------------------------------------------------------------ */
 
-export function createTools({ workdir, allowShell = true, allowInput = true, apiKey = '', baseUrl = '' }) {
+export function createTools({ workdir, allowShell = true, allowInput = true, apiKey = '', baseUrl = '', extraHandlers = {} }) {
   const root = path.resolve(workdir);
   fs.mkdirSync(root, { recursive: true });
   fs.mkdirSync(path.join(root, 'uploads'), { recursive: true });
@@ -1531,6 +1542,7 @@ export function createTools({ workdir, allowShell = true, allowInput = true, api
     PS_HEADER,
   });
   Object.assign(handlers, capabilities.handlers);
+  Object.assign(handlers, extraHandlers);
 
   /** Ejecuta una herramienta y devuelve siempre un objeto serializable. */
   async function run(name, args = {}) {

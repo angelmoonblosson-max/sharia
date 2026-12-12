@@ -27,7 +27,7 @@ MCowBQYDK2VwAyEAAWEcVOg4aeMvDpl+TrL1LEtulDU8erL+eJQGtFqL5AU=
 
 const MANIFEST_MAX_BYTES = 4 * 1024 * 1024;
 const APP_PACKAGE_MAX_BYTES = 40 * 1024 * 1024;
-const ALLOWED_APP_PATHS = ['package.json', 'src/', 'public/', 'assets/'];
+const ALLOWED_APP_PATHS = ['package.json', 'src/', 'public/', 'assets/', 'docs/'];
 
 /** Comprueba la firma Ed25519 del manifiesto (bytes exactos publicados). */
 export function verifyManifestSignature(payload, signatureBase64, publicKeyPem = UPDATE_PUBLIC_KEY) {

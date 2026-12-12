@@ -15,6 +15,8 @@ $root = Split-Path -Parent $PSScriptRoot
 $setup = Join-Path $root 'dist\SharIA-Setup.exe'
 $zip = Join-Path $root 'dist\SharIA-public.zip'
 $linux = Join-Path $root 'dist\SharIA-Linux-x86_64.tar.gz'
+$linuxArm = Join-Path $root 'dist\SharIA-Linux-aarch64.tar.gz'
+$hasArm = Test-Path $linuxArm
 $checksums = Join-Path $root 'dist\SHA256SUMS.txt'
 
 foreach ($file in @($setup, $zip, $linux)) {
@@ -58,16 +60,19 @@ foreach ($file in @($appPackage, $manifest, $manifestSig)) {
 $shaSetup = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 $shaZip = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 $shaLinux = (Get-FileHash $linux -Algorithm SHA256).Hash.ToLower()
+$shaLinuxArm = if ($hasArm) { (Get-FileHash $linuxArm -Algorithm SHA256).Hash.ToLower() } else { '' }
 $shaApp = (Get-FileHash $appPackage -Algorithm SHA256).Hash.ToLower()
 
 # Archivo de huellas que usa el actualizador como respaldo si GitHub no
 # devuelve el digest del asset. Formato estándar de sha256sum.
-$checksumText = @(
+$checksumLines = @(
   "$shaSetup  SharIA-Setup.exe"
   "$shaZip  SharIA.zip"
   "$shaLinux  SharIA-Linux-x86_64.tar.gz"
   "$shaApp  SharIA-app-$version.tar.gz"
-) -join "`n"
+)
+if ($hasArm) { $checksumLines += "$shaLinuxArm  SharIA-Linux-aarch64.tar.gz" }
+$checksumText = $checksumLines -join "`n"
 [IO.File]::WriteAllText($checksums, $checksumText + "`n", (New-Object System.Text.UTF8Encoding($false)))
 
 $body = @"
@@ -88,14 +93,22 @@ Linux: SharIA-Linux-x86_64.tar.gz
       ./install.sh
   - Deja la app en ~/.local/share/SharIA, el comando "sharia" y una entrada en el menú.
   - Comandos: sharia, sharia --chat, sharia --mobile, sharia --remote, sharia --key, sharia --config, sharia --stop.
+$(if ($hasArm) { @"
+
+Linux ARM64: SharIA-Linux-aarch64.tar.gz
+  - Para Raspberry Pi, servidores Ampere y equipos ARM de 64 bits.
+  - Mismos comandos que la versión x86_64.
+"@ })
 
 Novedades de esta versión
-  - El agente distingue una orden de una pregunta y ejecuta al primer intento: si le pides algo, lo hace (antes a veces solo respondía con texto).
-  - Control total del PC: abre y cierra programas, ve y cierra procesos por CPU o RAM, y apaga, reinicia, suspende, hiberna o cierra sesión.
-  - Capa de seguridad por niveles: normal, peligroso, muy peligroso y bloqueado. Lo muy peligroso pide escribir CONFIRMO; lo bloqueado no se ejecuta nunca (formatear discos, desactivar Defender, tocar el registro crítico, evasiones, etc.).
-  - Tarjeta de aprobación en el panel: muestra los motivos, pregunta «¿Estás seguro de que quieres realizar esta acción?» y en las acciones muy peligrosas exige escribir CONFIRMO.
-  - Se mantiene la app Android (APK), la PWA para iPhone/iPad, la actualización pequeña firmada (Ed25519, SHA-256 por archivo y rollback automático) y el botón «Buscar actualización».
-  - Se mantienen la clave local automática, el QR del celular, Tailscale y Linux.
+  - Ya no dependes de una sola nube: AI_PROVIDER permite Gemini, OpenAI, Groq, cualquier API compatible (LM Studio, OpenRouter…) y Ollama en local. En modo auto, si un proveedor se queda sin cupo o falla, SharIA pasa solo al siguiente.
+  - Memoria persistente: SharIA recuerda lo que le pides y lo consulta entre reinicios. Se guarda en memory.json dentro de tu carpeta de datos.
+  - Tareas programadas: pídele «cada lunes a las 9 resúmeme las noticias» o una fecha concreta. Se ejecutan solas; por seguridad, lo que requeriría permiso se deniega.
+  - Panel de Memoria y Tareas en la interfaz web, con crear, pausar, ejecutar y borrar sin escribir comandos.
+  - Linux ARM64: nuevo SharIA-Linux-aarch64.tar.gz para Raspberry Pi y servidores ARM de 64 bits.
+  - PWA mejorada: service worker con caché de la cáscara, atajos en el manifest y pantalla completa en iPhone/iPad.
+  - 148 pruebas automáticas, CI en Windows y Linux, paquetes reproducibles y política de privacidad publicada en docs/PRIVACIDAD.md.
+  - Se mantienen el agente con niveles de seguridad y CONFIRMO, la actualización pequeña firmada (Ed25519, SHA-256 y rollback), el APK de Android, el QR, Tailscale y la clave local automática.
 
   El APK necesita el PC encendido y en la misma Wi-Fi (o conectado por Tailscale): la IA
   sigue corriendo en tu PC, el móvil es la ventana.
@@ -108,6 +121,7 @@ Web: https://$owner.github.io/$repo/
 SHA-256 instalador: $shaSetup
 SHA-256 ZIP: $shaZip
 SHA-256 Linux: $shaLinux
+$(if ($hasArm) { "SHA-256 Linux ARM64: $shaLinuxArm" })
 "@
 
 $payload = @{
@@ -141,7 +155,8 @@ if ($release) {
 $assets = Invoke-RestMethod -Uri "https://api.github.com/repos/$slug/releases/$($release.id)/assets" -Headers $headers -TimeoutSec 30
 foreach ($asset in $assets) {
   if ($asset.name -eq 'SharIA-Setup.exe' -or $asset.name -eq 'SharIA.zip' -or
-      $asset.name -eq 'SharIA-Linux-x86_64.tar.gz' -or $asset.name -eq 'SHA256SUMS.txt' -or
+      $asset.name -eq 'SharIA-Linux-x86_64.tar.gz' -or $asset.name -eq 'SharIA-Linux-aarch64.tar.gz' -or
+      $asset.name -eq 'SHA256SUMS.txt' -or
       $asset.name -eq 'update-manifest.json' -or $asset.name -eq 'update-manifest.json.sig' -or
       $asset.name -like 'SharIA-app-*.tar.gz') {
     Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$slug/releases/assets/$($asset.id)" -Headers $headers -TimeoutSec 30
@@ -149,15 +164,22 @@ foreach ($asset in $assets) {
   }
 }
 
-foreach ($item in @(
+$uploads = @(
   @{ Path = $setup; Name = 'SharIA-Setup.exe'; Type = 'application/vnd.microsoft.portable-executable' },
   @{ Path = $zip; Name = 'SharIA.zip'; Type = 'application/zip' },
-  @{ Path = $linux; Name = 'SharIA-Linux-x86_64.tar.gz'; Type = 'application/gzip' },
+  @{ Path = $linux; Name = 'SharIA-Linux-x86_64.tar.gz'; Type = 'application/gzip' }
+)
+if ($hasArm) {
+  $uploads += @{ Path = $linuxArm; Name = 'SharIA-Linux-aarch64.tar.gz'; Type = 'application/gzip' }
+}
+$uploads += @(
   @{ Path = $appPackage; Name = "SharIA-app-$version.tar.gz"; Type = 'application/gzip' },
   @{ Path = $manifest; Name = 'update-manifest.json'; Type = 'application/json' },
   @{ Path = $manifestSig; Name = 'update-manifest.json.sig'; Type = 'application/octet-stream' },
   @{ Path = $checksums; Name = 'SHA256SUMS.txt'; Type = 'text/plain' }
-)) {
+)
+
+foreach ($item in $uploads) {
   $size = [math]::Round((Get-Item $item.Path).Length / 1MB, 1)
   Write-Output "Subiendo $($item.Name) ($size MB)..."
   $url = "https://uploads.github.com/repos/$slug/releases/$($release.id)/assets?name=$($item.Name)"

@@ -354,6 +354,101 @@
     border-color: #3a3a3a;
     background: #101010;
   }
+  .side-links {
+    display: flex;
+    gap: 6px;
+    margin: 10px 4px 2px;
+  }
+  .side-link {
+    flex: 1;
+    padding: 8px 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #0a0a0a;
+    color: var(--muted);
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .side-link:hover {
+    color: var(--white);
+    border-color: var(--line-2);
+    background: #121212;
+  }
+  .data-dialog { width: min(700px, 94vw); }
+  .data-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 22px 24px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .data-head h2 { margin: 4px 0 0; font-size: 20px; }
+  .data-head p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .data-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 12px 24px 0;
+  }
+  .data-tab {
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 12px;
+    border-radius: 8px 8px 0 0;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .data-tab:hover { color: var(--white); }
+  .data-tab.is-active { color: var(--white); border-bottom-color: var(--white); }
+  .data-body { padding: 16px 24px 24px; max-height: 62vh; overflow: auto; }
+  .data-form { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .data-form-col { flex-direction: column; }
+  .data-form input, .data-form textarea {
+    flex: 1;
+    min-width: 0;
+    background: #0d0d0d;
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 13px;
+  }
+  .data-form input:focus, .data-form textarea:focus { outline: none; border-color: #555; }
+  .data-form button { white-space: nowrap; }
+  .data-list { display: flex; flex-direction: column; gap: 8px; }
+  .data-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #0a0a0a;
+    padding: 12px;
+  }
+  .data-item-main { flex: 1; min-width: 0; }
+  .data-item-main b { display: block; font-size: 13.5px; font-weight: 500; line-height: 1.45; word-break: break-word; }
+  .data-item-main small { display: block; margin-top: 4px; color: var(--muted-2); font-size: 11.5px; }
+  .data-item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .data-mini {
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .data-mini:hover { color: var(--white); border-color: var(--line-2); }
+  .data-mini.danger:hover { color: var(--danger); border-color: #5a2525; }
+  .data-empty { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 4px 0; }
+  @media (max-width: 560px) {
+    .data-form { flex-direction: column; }
+    .data-form button { width: 100%; }
+  }
   .profile-card {
     display: flex;
     align-items: center;
@@ -1835,7 +1930,7 @@
       <div class="logo" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="brand-text">
         <b>SharIA</b>
-        <small>Gemini · Local</small>
+        <small>IA local · PC y móvil</small>
       </div>
     </div>
     <button class="side-close" id="sideClose" title="Cerrar panel" aria-label="Cerrar panel">✕</button>
@@ -1848,6 +1943,11 @@
 
     <div class="search">
       <input id="chatSearch" type="text" placeholder="Buscar chats…" autocomplete="off" aria-label="Buscar chats" />
+    </div>
+
+    <div class="side-links">
+      <button class="side-link" id="openMemory" type="button" title="Lo que SharIA recuerda de ti">Memoria</button>
+      <button class="side-link" id="openTasks" type="button" title="Tareas que SharIA ejecuta sola">Tareas</button>
     </div>
 
     <div class="side-label"><span>Recientes</span><span id="chatCount">0</span></div>
@@ -2035,6 +2135,40 @@
   </form>
 </dialog>
 
+<dialog id="dataDialog" class="data-dialog" aria-labelledby="dataTitle">
+  <div class="data-head">
+    <div>
+      <div class="eyebrow">Tu asistente</div>
+      <h2 id="dataTitle">Memoria y tareas</h2>
+      <p>Todo se guarda en tu PC. Puedes borrarlo cuando quieras.</p>
+    </div>
+    <button class="side-close" id="dataClose" type="button" title="Cerrar" aria-label="Cerrar">✕</button>
+  </div>
+  <div class="data-tabs" role="tablist" aria-label="Memoria o tareas">
+    <button class="data-tab is-active" id="tabMemory" type="button" role="tab" aria-selected="true" aria-controls="paneMemory">Memoria</button>
+    <button class="data-tab" id="tabTasks" type="button" role="tab" aria-selected="false" aria-controls="paneTasks">Tareas programadas</button>
+  </div>
+  <div class="data-body">
+    <section id="paneMemory" role="tabpanel" aria-labelledby="tabMemory">
+      <form id="memoryForm" class="data-form">
+        <input id="memoryText" type="text" maxlength="1200" placeholder="Ej.: Mi proyecto se llama SharIA" aria-label="Dato a recordar" required />
+        <input id="memoryTags" type="text" maxlength="120" placeholder="etiquetas (opcional)" aria-label="Etiquetas" />
+        <button class="btn" type="submit">Guardar</button>
+      </form>
+      <div id="memoryList" class="data-list"></div>
+    </section>
+    <section id="paneTasks" role="tabpanel" aria-labelledby="tabTasks" hidden>
+      <form id="taskForm" class="data-form data-form-col">
+        <input id="taskName" type="text" maxlength="80" placeholder="Nombre (opcional)" aria-label="Nombre de la tarea" />
+        <input id="taskWhen" type="text" maxlength="80" placeholder="Cuándo: 2026-12-24T09:00 o 0 9 * * 1" aria-label="Fecha o programación" required />
+        <textarea id="taskPrompt" rows="3" maxlength="4000" placeholder="Qué debe hacer cuando llegue la hora" aria-label="Trabajo de la tarea" required></textarea>
+        <button class="btn" type="submit">Programar</button>
+      </form>
+      <div id="taskList" class="data-list"></div>
+    </section>
+  </div>
+</dialog>
+
 <input type="file" id="chatsFileInput" accept="application/json,.json" hidden />
 
 <script>
@@ -2062,6 +2196,9 @@
   const dangerDialog = $('dangerDialog');
   const dangerLabel = $('dangerLabel');
   const dangerPath = $('dangerPath');
+  const dataDialog = $('dataDialog');
+  const memoryListEl = $('memoryList');
+  const taskListEl = $('taskList');
 
   const LANGS = {
     es: 'Español',
@@ -3546,6 +3683,255 @@
     }
   }
 
+  /* ------------------------- Memoria y tareas ------------------------ */
+
+  function dataApi(path, options = {}) {
+    const headers = { 'x-api-key': state.key, ...(options.headers || {}) };
+    if (options.body && !headers['content-type']) headers['content-type'] = 'application/json';
+    return fetch(path, { ...options, headers }).then(async (response) => {
+      const raw = await response.text();
+      let data = null;
+      try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
+      if (!response.ok) {
+        throw new Error(data?.error?.message || data?.message || `Error ${response.status}`);
+      }
+      return data;
+    });
+  }
+
+  function emptyData(container, text) {
+    container.textContent = '';
+    const note = document.createElement('p');
+    note.className = 'data-empty';
+    note.textContent = text;
+    container.append(note);
+  }
+
+  function setDataTab(tab) {
+    const memory = tab !== 'tasks';
+    $('tabMemory').classList.toggle('is-active', memory);
+    $('tabTasks').classList.toggle('is-active', !memory);
+    $('tabMemory').setAttribute('aria-selected', String(memory));
+    $('tabTasks').setAttribute('aria-selected', String(!memory));
+    $('paneMemory').hidden = !memory;
+    $('paneTasks').hidden = memory;
+    if (memory) loadMemory();
+    else loadTasks();
+  }
+
+  function openData(tab = 'memory') {
+    if (!dataDialog.open) dataDialog.showModal();
+    setDataTab(tab);
+  }
+
+  async function loadMemory() {
+    emptyData(memoryListEl, 'Cargando…');
+    try {
+      const data = await dataApi('/v1/memory?limit=100');
+      renderMemory(Array.isArray(data?.data) ? data.data : []);
+    } catch (error) {
+      emptyData(memoryListEl, `No se pudo cargar la memoria: ${error.message}`);
+    }
+  }
+
+  function renderMemory(items) {
+    if (!items.length) {
+      emptyData(memoryListEl, 'Aún no hay nada guardado. Dile «recuerda que…» en el chat o guárdalo aquí.');
+      return;
+    }
+    memoryListEl.textContent = '';
+    for (const item of items) {
+      const row = document.createElement('div');
+      row.className = 'data-item';
+      const main = document.createElement('div');
+      main.className = 'data-item-main';
+      const text = document.createElement('b');
+      text.textContent = item.text;
+      const meta = document.createElement('small');
+      const tags = Array.isArray(item.tags) && item.tags.length ? ` · ${item.tags.join(', ')}` : '';
+      meta.textContent = `${timeAgo(item.updatedAt || item.createdAt)}${tags}`;
+      main.append(text, meta);
+      const actions = document.createElement('div');
+      actions.className = 'data-item-actions';
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'data-mini danger';
+      del.textContent = 'Borrar';
+      del.addEventListener('click', async () => {
+        del.disabled = true;
+        try {
+          await dataApi(`/v1/memory?id=${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+          row.remove();
+          toast('Recuerdo borrado');
+          if (!memoryListEl.children.length) loadMemory();
+        } catch (error) {
+          del.disabled = false;
+          toast(`No se pudo borrar: ${error.message}`);
+        }
+      });
+      actions.append(del);
+      row.append(main, actions);
+      memoryListEl.append(row);
+    }
+  }
+
+  async function saveMemory(event) {
+    event.preventDefault();
+    const text = $('memoryText').value.trim();
+    if (!text) return;
+    const button = event.target.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await dataApi('/v1/memory', {
+        method: 'POST',
+        body: JSON.stringify({ text, tags: $('memoryTags').value.trim() }),
+      });
+      $('memoryText').value = '';
+      $('memoryTags').value = '';
+      toast('Guardado en la memoria');
+      loadMemory();
+    } catch (error) {
+      toast(`No se pudo guardar: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function describeSchedule(job) {
+    if (job?.schedule?.kind === 'cron') return `Se repite: ${job.schedule.expr}`;
+    if (job?.nextRunAtIso) {
+      try {
+        return `Una vez: ${new Date(job.nextRunAtIso).toLocaleString()}`;
+      } catch { return 'Una vez'; }
+    }
+    if (job?.schedule?.at) {
+      try { return `Una vez: ${new Date(job.schedule.at).toLocaleString()}`; } catch { return 'Una vez'; }
+    }
+    return 'Programada';
+  }
+
+  async function loadTasks() {
+    emptyData(taskListEl, 'Cargando…');
+    try {
+      const data = await dataApi('/v1/tasks');
+      renderTasks(Array.isArray(data?.data) ? data.data : []);
+    } catch (error) {
+      emptyData(taskListEl, `No se pudieron cargar las tareas: ${error.message}`);
+    }
+  }
+
+  function renderTasks(items) {
+    if (!items.length) {
+      emptyData(taskListEl, 'No hay tareas programadas. Puedes crear una aquí o pedírsela a SharIA en el chat.');
+      return;
+    }
+    taskListEl.textContent = '';
+    for (const job of items) {
+      const row = document.createElement('div');
+      row.className = 'data-item';
+      const main = document.createElement('div');
+      main.className = 'data-item-main';
+      const title = document.createElement('b');
+      title.textContent = job.name || 'Tarea programada';
+      const meta = document.createElement('small');
+      const bits = [describeSchedule(job)];
+      if (!job.enabled) bits.push('pausada');
+      if (job.nextRunAtIso && job.enabled) bits.push(`próxima: ${new Date(job.nextRunAtIso).toLocaleString()}`);
+      if (job.lastError) bits.push(job.lastError);
+      meta.textContent = bits.filter(Boolean).join(' · ');
+      const prompt = document.createElement('small');
+      prompt.textContent = job.prompt || '';
+      main.append(title, meta, prompt);
+
+      const actions = document.createElement('div');
+      actions.className = 'data-item-actions';
+
+      const run = document.createElement('button');
+      run.type = 'button';
+      run.className = 'data-mini';
+      run.textContent = 'Ejecutar';
+      run.addEventListener('click', async () => {
+        run.disabled = true;
+        run.textContent = '…';
+        try {
+          const result = await dataApi('/v1/tasks/run', {
+            method: 'POST',
+            body: JSON.stringify({ id: job.id }),
+          });
+          toast(result?.ok === false ? `La tarea falló: ${result.text || 'sin detalle'}` : 'Tarea ejecutada');
+          loadTasks();
+        } catch (error) {
+          toast(`No se pudo ejecutar: ${error.message}`);
+          run.disabled = false;
+          run.textContent = 'Ejecutar';
+        }
+      });
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'data-mini';
+      toggle.textContent = job.enabled ? 'Pausar' : 'Activar';
+      toggle.addEventListener('click', async () => {
+        toggle.disabled = true;
+        try {
+          await dataApi(`/v1/tasks?id=${encodeURIComponent(job.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ enabled: !job.enabled }),
+          });
+          loadTasks();
+        } catch (error) {
+          toggle.disabled = false;
+          toast(`No se pudo cambiar: ${error.message}`);
+        }
+      });
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'data-mini danger';
+      del.textContent = 'Borrar';
+      del.addEventListener('click', async () => {
+        del.disabled = true;
+        try {
+          await dataApi(`/v1/tasks?id=${encodeURIComponent(job.id)}`, { method: 'DELETE' });
+          row.remove();
+          toast('Tarea borrada');
+          if (!taskListEl.children.length) loadTasks();
+        } catch (error) {
+          del.disabled = false;
+          toast(`No se pudo borrar: ${error.message}`);
+        }
+      });
+
+      actions.append(run, toggle, del);
+      row.append(main, actions);
+      taskListEl.append(row);
+    }
+  }
+
+  async function saveTask(event) {
+    event.preventDefault();
+    const when = $('taskWhen').value.trim();
+    const prompt = $('taskPrompt').value.trim();
+    if (!when || !prompt) return;
+    const button = event.target.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await dataApi('/v1/tasks', {
+        method: 'POST',
+        body: JSON.stringify({ name: $('taskName').value.trim(), when, prompt }),
+      });
+      $('taskName').value = '';
+      $('taskWhen').value = '';
+      $('taskPrompt').value = '';
+      toast('Tarea programada');
+      loadTasks();
+    } catch (error) {
+      toast(`No se pudo programar: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   /* ----------------------------- Eventos ---------------------------- */
 
   function bindEvents() {
@@ -3561,6 +3947,16 @@
     $('newChatBtn').addEventListener('click', newChat);
     $('profileBtn').addEventListener('click', () => openProfile(false));
     $('usageBadge').addEventListener('click', refreshUsage);
+    $('openMemory').addEventListener('click', () => openData('memory'));
+    $('openTasks').addEventListener('click', () => openData('tasks'));
+    $('dataClose').addEventListener('click', () => dataDialog.close());
+    $('tabMemory').addEventListener('click', () => setDataTab('memory'));
+    $('tabTasks').addEventListener('click', () => setDataTab('tasks'));
+    $('memoryForm').addEventListener('submit', saveMemory);
+    $('taskForm').addEventListener('submit', saveTask);
+    dataDialog.addEventListener('click', (event) => {
+      if (event.target === dataDialog) dataDialog.close();
+    });
 
     chatSearchEl.addEventListener('input', () => {
       state.search = chatSearchEl.value;
@@ -3822,6 +4218,11 @@
     try { localStorage.setItem('sharia-install-hint', 'off'); } catch (error) { }
   });
 })();
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
+  });
+}
 </script>
 </body>
 </html>

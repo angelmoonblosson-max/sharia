@@ -20,6 +20,8 @@ import * as pc from './pc.mjs';
 import { createUpdater, UpdateError } from './update.mjs';
 import { createUsageTracker } from './usage.mjs';
 import { openApiDocument } from './openapi.mjs';
+import { MemoryStore, createMemoryHandlers } from './memory.mjs';
+import { JobStore, createJobHandlers } from './jobs.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Arranque y estado                                                  */
@@ -152,6 +154,16 @@ const sessions = new SessionStore({
 });
 
 /** Herramientas locales (solo si el agente está activado). */
+const memoryStore = new MemoryStore({ file: path.join(config.dataDir, 'memory.json') });
+const jobHandlers = {};
+
+const jobStore = new JobStore({
+  file: path.join(config.dataDir, 'jobs.json'),
+  run: runScheduledJob,
+  log: (message) => log(message),
+});
+Object.assign(jobHandlers, createJobHandlers(jobStore));
+
 const agentTools = config.agentEnabled
   ? createTools({
       workdir: config.agentWorkdir,
@@ -159,8 +171,11 @@ const agentTools = config.agentEnabled
       allowInput: config.agentAllowInput,
       apiKey: config.geminiApiKey,
       baseUrl: config.geminiBaseUrl,
+      extraHandlers: { ...createMemoryHandlers(memoryStore), ...jobHandlers },
     })
   : null;
+
+jobStore.start();
 
 const indexPath = path.join(config.rootDir, 'public', 'index.html');
 const panelPath = path.join(config.rootDir, 'public', 'panel.html');
@@ -888,6 +903,154 @@ function requireAgent() {
   return agentTools;
 }
 
+/**
+ * Ejecuta una tarea programada sin nadie delante. Las acciones que pedirían
+ * permiso se deniegan (denyApprovals), así que la tarea nunca puede apagar el
+ * equipo ni borrar algo importante por su cuenta.
+ */
+async function runScheduledJob(job) {
+  if (!agentTools) throw new Error('El agente local está desactivado (AGENT_ENABLED=false).');
+
+  const contents = [{ role: 'user', parts: [{ text: job.prompt }] }];
+  const system = [
+    buildAgentSystem({
+      workdir: config.agentWorkdir,
+      allowShell: config.agentAllowShell,
+      allowInput: config.agentAllowInput,
+      autoApprove: false,
+    }),
+    memoryStore.systemBlock({ query: job.prompt }),
+    '[TAREA PROGRAMADA] Se ejecuta sola, sin nadie delante. Haz lo que se pide y termina con un resumen breve. Las acciones que requieran permiso se deniegan: si hacen falta, explica qué debería hacer el usuario.',
+  ].filter(Boolean);
+
+  const result = await runAgent({
+    gemini: ai,
+    models: modelChain(defaultModel),
+    contents,
+    systemParts: system,
+    tools: agentTools,
+    declarations: TOOL_DECLARATIONS,
+    emit: () => {},
+    mode: 'confirm',
+    autoLowRisk: true,
+    maxSteps: Math.min(config.agentMaxSteps, 12),
+    denyApprovals: true,
+  });
+
+  const text = result.text?.trim() || 'La tarea terminó sin texto.';
+  log(`[tarea programada] ${job.name} (${result.steps} pasos)`);
+  return { text };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Memoria y tareas programadas (API)                                 */
+/* ------------------------------------------------------------------ */
+
+async function handleMemory(req, res) {
+  requireRateLimit(req);
+  const url = new URL(req.url, 'http://localhost');
+
+  if (req.method === 'GET') {
+    const query = url.searchParams.get('q') ?? '';
+    const limit = Number(url.searchParams.get('limit') ?? 50);
+    sendJson(
+      res,
+      200,
+      { object: 'list', data: memoryStore.list({ query, limit }) },
+      corsHeaders(req),
+    );
+    return;
+  }
+
+  if (req.method === 'POST') {
+    const body = await readJson(req);
+    let entry;
+    try {
+      entry = memoryStore.add(body.text, { tags: body.tags, source: 'user' });
+    } catch (error) {
+      throw new ApiError(400, error.message, 'invalid_request');
+    }
+    sendJson(res, 201, entry, corsHeaders(req));
+    return;
+  }
+
+  if (req.method === 'DELETE') {
+    const id = url.searchParams.get('id') ?? '';
+    if (!id) throw new ApiError(400, 'Falta el id del recuerdo.', 'invalid_request');
+    const removed = memoryStore.remove(id);
+    if (!removed) throw new ApiError(404, 'Ese recuerdo no existe.', 'not_found');
+    sendJson(res, 200, { ok: true, id }, corsHeaders(req));
+    return;
+  }
+
+  throw new ApiError(405, 'Método no permitido.', 'method_not_allowed');
+}
+
+function publicJob(job) {
+  return {
+    ...job,
+    nextRunAtIso: job.nextRunAt ? new Date(job.nextRunAt).toISOString() : null,
+  };
+}
+
+async function handleTasks(req, res) {
+  requireRateLimit(req);
+  const url = new URL(req.url, 'http://localhost');
+
+  if (req.method === 'GET') {
+    sendJson(
+      res,
+      200,
+      { object: 'list', data: jobStore.list().map(publicJob) },
+      corsHeaders(req),
+    );
+    return;
+  }
+
+  if (req.method === 'POST') {
+    const body = await readJson(req);
+    let job;
+    try {
+      job = jobStore.create({ name: body.name, when: body.when, prompt: body.prompt });
+    } catch (error) {
+      throw new ApiError(400, error.message, 'invalid_request');
+    }
+    sendJson(res, 201, publicJob(job), corsHeaders(req));
+    return;
+  }
+
+  if (req.method === 'PATCH') {
+    const body = await readJson(req);
+    const id = url.searchParams.get('id') ?? body.id ?? '';
+    if (!id) throw new ApiError(400, 'Falta el id de la tarea.', 'invalid_request');
+    const job = jobStore.setEnabled(id, body.enabled !== false);
+    if (!job) throw new ApiError(404, 'Esa tarea no existe.', 'not_found');
+    sendJson(res, 200, publicJob(job), corsHeaders(req));
+    return;
+  }
+
+  if (req.method === 'DELETE') {
+    const id = url.searchParams.get('id') ?? '';
+    if (!id) throw new ApiError(400, 'Falta el id de la tarea.', 'invalid_request');
+    const removed = jobStore.remove(id);
+    if (!removed) throw new ApiError(404, 'Esa tarea no existe.', 'not_found');
+    sendJson(res, 200, { ok: true, id }, corsHeaders(req));
+    return;
+  }
+
+  throw new ApiError(405, 'Método no permitido.', 'method_not_allowed');
+}
+
+async function handleTaskRun(req, res) {
+  requireRateLimit(req);
+  const body = await readJson(req);
+  const id = body.id ?? '';
+  if (!id) throw new ApiError(400, 'Falta el id de la tarea.', 'invalid_request');
+  const result = await jobStore.runNow(id);
+  if (!result) throw new ApiError(404, 'Esa tarea no existe.', 'not_found');
+  sendJson(res, 200, { ok: result.ok, text: result.text, task: publicJob(result.job) }, corsHeaders(req));
+}
+
 async function handleUpload(req, res) {
   const tools = requireAgent();
   requireRateLimit(req);
@@ -1044,6 +1207,8 @@ async function handleAgent(req, res) {
       break;
     }
   }
+  const memoryBlock = memoryStore.systemBlock({ query: lastUserText });
+  if (memoryBlock) system.push(memoryBlock);
   // ¿Pregunta o manda? Una orden no puede caer en el modo rápido (sin
   // herramientas): se quedaría describiendo lo que debería hacer.
   const intent = classifyRequest(lastUserText);
@@ -1092,7 +1257,7 @@ async function handleAgent(req, res) {
         for await (const event of ai.stream({
           models: fastModels,
           contents,
-          systemParts: [...resolveSystemParts(body, systemParts), buildFastSystem()],
+          systemParts: [...resolveSystemParts(body, systemParts), memoryBlock, buildFastSystem()].filter(Boolean),
           temperature: temperature ?? 0.5,
           maxTokens: maxTokens ?? 900,
           topP,
@@ -1146,10 +1311,10 @@ async function handleAgent(req, res) {
     if (wantsMini) {
       try {
         const result = await runAgent({
-          gemini,
+          gemini: ai,
           models: fastModelChain(model),
           contents,
-          systemParts: [...resolveSystemParts(body, systemParts), buildMiniSystem()],
+          systemParts: [...resolveSystemParts(body, systemParts), memoryBlock, buildMiniSystem()].filter(Boolean),
           tools,
           declarations: MINI_DECLARATIONS,
           emit,
@@ -1207,7 +1372,7 @@ async function handleAgent(req, res) {
     });
 
     const result = await runAgent({
-      gemini,
+      gemini: ai,
       models: modelChain(model),
       contents,
       systemParts: system,
@@ -1655,6 +1820,11 @@ async function route(req, res) {
     return;
   }
 
+  if (req.method === 'GET' && pathname === '/sw.js') {
+    serveFile(res, path.join(config.rootDir, 'public', 'sw.js'), 'text/javascript; charset=utf-8', 'no-cache');
+    return;
+  }
+
   if (req.method === 'GET' && (pathname === '/apple-touch-icon.png' || pathname === '/icon-180.png')) {
     serveFile(res, path.join(config.rootDir, 'public', 'icon-180.png'), 'image/png');
     return;
@@ -1750,7 +1920,7 @@ async function route(req, res) {
       200,
       {
         name: 'sharia',
-        description: 'API de IA propia sobre Gemini',
+        description: 'API de IA propia: Gemini, OpenAI-compatible u Ollama',
         endpoints: {
           'GET /health': 'Estado del servicio (sin autenticación)',
           'GET /panel': 'Centro de control del equipo (interfaz)',
@@ -1947,6 +2117,18 @@ async function route(req, res) {
     }
     if (pathname === '/v1/agent/approve' && req.method === 'POST') {
       await handleApproval(req, res);
+      return;
+    }
+    if (pathname === '/v1/memory') {
+      await handleMemory(req, res);
+      return;
+    }
+    if (pathname === '/v1/tasks') {
+      await handleTasks(req, res);
+      return;
+    }
+    if (pathname === '/v1/tasks/run' && req.method === 'POST') {
+      await handleTaskRun(req, res);
       return;
     }
     if (pathname === '/v1/files' && req.method === 'POST') {

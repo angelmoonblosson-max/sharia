@@ -61,7 +61,7 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
 Write-Output 'Copiando la aplicación...'
-foreach ($dir in @('src', 'public', 'assets')) {
+foreach ($dir in @('src', 'public', 'assets', 'docs')) {
   Copy-Item (Join-Path $root $dir) -Destination $stage -Recurse -Force
 }
 
@@ -239,16 +239,43 @@ $sign = Join-Path $PSScriptRoot 'sign.ps1'
 $stageExe = Join-Path $stage 'SharIA.exe'
 if ((Test-Path $sign) -and (Test-Path $stageExe)) { & $sign $stageExe }
 
-# --- Crear el ZIP ----------------------------------------------------------
+# --- Crear el ZIP (reproducible) ------------------------------------------
 Write-Output 'Comprimiendo el paquete (puede tardar un poco)...'
-if (Test-Path $zip) { Remove-Item $zip -Force }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory(
-  $stage,
-  $zip,
-  [System.IO.Compression.CompressionLevel]::Fastest,
-  $true
-)
+
+function New-ReproducibleZip([string]$Source, [string]$Destination, [int]$Epoch) {
+  $destDir = Split-Path -Parent $Destination
+  New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+  if (Test-Path $Destination) { Remove-Item $Destination -Force }
+
+  Add-Type -AssemblyName System.IO.Compression | Out-Null
+  Add-Type -AssemblyName System.IO.Compression.FileSystem | Out-Null
+  $fixed = [DateTimeOffset]::FromUnixTimeSeconds($Epoch).UtcDateTime
+
+  $stream = [System.IO.File]::Open($Destination, [System.IO.FileMode]::CreateNew)
+  try {
+    $zip = New-Object System.IO.Compression.ZipArchive($stream, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+      $base = (Resolve-Path -LiteralPath $Source).Path.TrimEnd('\', '/')
+      Get-ChildItem -LiteralPath $Source -Recurse -File | Sort-Object FullName | ForEach-Object {
+        $rel = $_.FullName.Substring($base.Length).TrimStart('\', '/').Replace('\', '/')
+        $entry = $zip.CreateEntry($rel, [System.IO.Compression.CompressionLevel]::Fastest)
+        $entry.LastWriteTime = $fixed
+        $input = [System.IO.File]::OpenRead($_.FullName)
+        try {
+          $output = $entry.Open()
+          try { $input.CopyTo($output) } finally { $output.Dispose() }
+        } finally { $input.Dispose() }
+      }
+    } finally { $zip.Dispose() }
+  } finally { $stream.Dispose() }
+}
+
+$epoch = [int]([DateTimeOffset]::new(2023, 11, 14, 22, 13, 20, [TimeSpan]::Zero).ToUnixTimeSeconds())
+if ($env:SOURCE_DATE_EPOCH) {
+  $parsed = 0
+  if ([int]::TryParse($env:SOURCE_DATE_EPOCH, [ref]$parsed) -and $parsed -gt 0) { $epoch = $parsed }
+}
+New-ReproducibleZip -Source $stage -Destination $zip -Epoch $epoch
 
 $sizeMb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
 
