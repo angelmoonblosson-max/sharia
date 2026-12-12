@@ -90,11 +90,12 @@ Linux: SharIA-Linux-x86_64.tar.gz
   - Comandos: sharia, sharia --chat, sharia --mobile, sharia --remote, sharia --key, sharia --config, sharia --stop.
 
 Novedades de esta versión
-  - App Android (APK): SharIA se instala en el celular como una app normal. Abre directo el chat, sin barra de navegador, y recuerda la dirección y la clave.
-  - En iPhone/iPad sigue la PWA: Safari -> Compartir -> Añadir a pantalla de inicio.
-  - Se mantiene la actualización pequeña firmada (Ed25519, SHA-256 por archivo y rollback automático) y el botón «Buscar actualización».
-  - Se mantienen las mejoras de la 1.4.1: exportar/importar chats, aviso al terminar, medidor de tokens y coste, diagnóstico con registro rotativo, OpenAPI y canal beta.
-  - Se mantiene la clave local automática, el QR del celular, Tailscale y Linux.
+  - El agente distingue una orden de una pregunta y ejecuta al primer intento: si le pides algo, lo hace (antes a veces solo respondía con texto).
+  - Control total del PC: abre y cierra programas, ve y cierra procesos por CPU o RAM, y apaga, reinicia, suspende, hiberna o cierra sesión.
+  - Capa de seguridad por niveles: normal, peligroso, muy peligroso y bloqueado. Lo muy peligroso pide escribir CONFIRMO; lo bloqueado no se ejecuta nunca (formatear discos, desactivar Defender, tocar el registro crítico, evasiones, etc.).
+  - Tarjeta de aprobación en el panel: muestra los motivos, pregunta «¿Estás seguro de que quieres realizar esta acción?» y en las acciones muy peligrosas exige escribir CONFIRMO.
+  - Se mantiene la app Android (APK), la PWA para iPhone/iPad, la actualización pequeña firmada (Ed25519, SHA-256 por archivo y rollback automático) y el botón «Buscar actualización».
+  - Se mantienen la clave local automática, el QR del celular, Tailscale y Linux.
 
   El APK necesita el PC encendido y en la misma Wi-Fi (o conectado por Tailscale): la IA
   sigue corriendo en tu PC, el móvil es la ventana.

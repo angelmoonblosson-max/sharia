@@ -3,7 +3,7 @@
 ; Genera: dist\SharIA-Setup.exe
 
 #define AppName "SharIA"
-#define AppVersion "1.6.0"
+#define AppVersion "1.6.1"
 #define AppPublisher "angelmoonblosson-max"
 #define AppURL "https://angelmoonblosson-max.github.io/sharia/"
 #define AppExe "SharIA.exe"
@@ -19,7 +19,7 @@ AppPublisherURL={#AppURL}
 AppSupportURL=https://github.com/angelmoonblosson-max/sharia/issues
 AppUpdatesURL=https://github.com/angelmoonblosson-max/sharia/releases
 AppCopyright=© 2026 {#AppPublisher}
-VersionInfoVersion=1.6.0.0
+VersionInfoVersion=1.6.1.0
 VersionInfoDescription=Instalador de SharIA
 VersionInfoProductName={#AppName}
 VersionInfoCompany={#AppPublisher}
