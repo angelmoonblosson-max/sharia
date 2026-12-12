@@ -45,6 +45,36 @@ const bool = (name, fallback) => {
   return ['1', 'true', 'si', 'sí', 'yes', 'on'].includes(raw);
 };
 
+const csv = (name, fallback = '') =>
+  str(name, fallback)
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+/* --- Proveedor de IA: Gemini, OpenAI-compatible, Ollama o automático --- */
+const aiProvider = (() => {
+  const raw = str('AI_PROVIDER', 'auto').toLowerCase();
+  return ['gemini', 'openai', 'ollama', 'auto'].includes(raw) ? raw : 'auto';
+})();
+const openaiModel = str('OPENAI_MODEL', 'gpt-4o-mini');
+const ollamaModel = str('OLLAMA_MODEL', 'llama3.1:8b');
+const envDefaultModel = (process.env.DEFAULT_MODEL ?? '').trim();
+const envFastModel = (process.env.FAST_MODEL ?? '').trim();
+// Si se elige un proveedor que no es Gemini, mandan OPENAI_MODEL / OLLAMA_MODEL
+// (DEFAULT_MODEL y FAST_MODEL del .env son de Gemini y no aplican).
+const defaultModel =
+  aiProvider === 'openai'
+    ? openaiModel
+    : aiProvider === 'ollama'
+      ? ollamaModel
+      : envDefaultModel || 'gemini-2.5-flash';
+const fastModel =
+  aiProvider === 'openai' || aiProvider === 'ollama'
+    ? ''
+    : envFastModel || 'gemini-3.5-flash-lite';
+const fallbackModels =
+  aiProvider === 'openai' ? csv('OPENAI_FALLBACK_MODELS') : aiProvider === 'ollama' ? [] : csv('FALLBACK_MODELS');
+
 /**
  * Carpeta de datos que sobrevive a las actualizaciones (logs, uso, respaldos).
  * No se usa la carpeta de la app porque el instalador la reemplaza.
@@ -67,15 +97,24 @@ export const config = {
   geminiApiKey: str('GEMINI_API_KEY', ''),
   geminiBaseUrl: str('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
   accessKey: str('API_ACCESS_KEY', ''),
-  defaultModel: str('DEFAULT_MODEL', 'gemini-2.5-flash'),
+  aiProvider,
+  openaiApiKey: str('OPENAI_API_KEY', ''),
+  openaiBaseUrl: str('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
+  openaiModel,
+  openaiFallbackModels: csv('OPENAI_FALLBACK_MODELS'),
+  openaiStreamUsage: bool('OPENAI_STREAM_USAGE', false),
+  groqApiKey: str('GROQ_API_KEY', ''),
+  groqBaseUrl: str('GROQ_BASE_URL', 'https://api.groq.com/openai/v1'),
+  groqModel: str('GROQ_MODEL', 'llama-3.3-70b-versatile'),
+  ollamaEnabled: bool('OLLAMA_ENABLED', true),
+  ollamaBaseUrl: str('OLLAMA_BASE_URL', 'http://127.0.0.1:11434/v1'),
+  ollamaModel,
+  defaultModel,
   // Modelo ligero para charla y preguntas simples (menos latencia).
-  fastModel: str('FAST_MODEL', 'gemini-3.5-flash-lite'),
+  fastModel,
   // 0 = sin razonamiento interno, -1 = dinámico (más lento, más "pensado")
   defaultThinkingBudget: Number.isFinite(thinkingBudget) ? thinkingBudget : 0,
-  fallbackModels: str('FALLBACK_MODELS', '')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean),
+  fallbackModels,
   rateLimitPerMin: int('RATE_LIMIT_PER_MIN', 60, 1),
   requestTimeoutMs: int('REQUEST_TIMEOUT_MS', 120_000, 1_000),
   maxBodyBytes: int('MAX_BODY_BYTES', 1_048_576, 1_024),
@@ -124,6 +163,16 @@ export function ensureEnvFile() {
       `API_ACCESS_KEY=${generatedKey}`,
       'HOST=127.0.0.1',
       'PORT=8787',
+      '# Proveedor de IA: auto (Gemini y, si falla, el resto), gemini, openai u ollama.',
+      'AI_PROVIDER=auto',
+      '# Alternativa compatible con OpenAI (OpenAI, Groq, LM Studio, OpenRouter...).',
+      '# OPENAI_API_KEY=',
+      '# OPENAI_BASE_URL=https://api.openai.com/v1',
+      '# OPENAI_MODEL=gpt-4o-mini',
+      '# GROQ_API_KEY=',
+      '# Ollama local (sin internet ni cuota).',
+      '# OLLAMA_BASE_URL=http://127.0.0.1:11434/v1',
+      '# OLLAMA_MODEL=llama3.1:8b',
       'DEFAULT_MODEL=gemini-2.5-flash',
       'RATE_LIMIT_PER_MIN=60',
       'REQUEST_TIMEOUT_MS=120000',

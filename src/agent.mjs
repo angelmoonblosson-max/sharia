@@ -359,6 +359,7 @@ export async function runAgent({
       responses.push({
         functionResponse: {
           name: call.name,
+          ...(call.id ? { id: call.id } : {}),
           response: result.ok
             ? { ok: true, output: clip(result.output, 12_000) }
             : { ok: false, error: String(result.error ?? 'error') },

@@ -1,6 +1,6 @@
 ﻿# SharIA
 
-Asistente de inteligencia artificial propio, construido **desde cero** sobre Node.js (sin frameworks ni dependencias externas) y conectado a **Google Gemini**. Incluye servidor HTTP, autenticaciÃ³n, lÃ­mites, memoria de conversaciÃ³n, streaming en tiempo real, compatibilidad con el SDK de OpenAI, una interfaz web de chat, un **Centro de control** del PC y un **agente local** que puede leer, escribir, ejecutar y organizar archivos. Se ejecuta con **`SharIA.exe`** en Windows y con **`sharia`** en Linux, sin consola.
+Asistente de inteligencia artificial propio, construido **desde cero** sobre Node.js (sin frameworks ni dependencias externas) y conectado a **Google Gemini** o a cualquier API compatible con OpenAI (incluido **Ollama** local). Incluye servidor HTTP, autenticaciÃ³n, lÃ­mites, memoria de conversaciÃ³n, streaming en tiempo real, compatibilidad con el SDK de OpenAI, una interfaz web de chat, un **Centro de control** del PC y un **agente local** que puede leer, escribir, ejecutar y organizar archivos. Se ejecuta con **`SharIA.exe`** en Windows y con **`sharia`** en Linux, sin consola.
 
 ## Descargar
 
@@ -784,6 +784,56 @@ data: [DONE]
 Si un modelo estÃ¡ saturado (`503`), sin cupo (`429`) o retirado (`404`), la API prueba automÃ¡ticamente los `FALLBACK_MODELS` y te informa del modelo real que respondiÃ³ en el campo `model`.
 
 ---
+
+### Otros proveedores: OpenAI, Groq y Ollama
+
+SharIA ya no depende de una sola nube. `AI_PROVIDER` decide qué se usa:
+
+| `AI_PROVIDER` | Comportamiento |
+|---|---|
+| `auto` (por defecto) | Empieza con Gemini y, si no responde (cupo, saturación o error), pasa solo al siguiente proveedor configurado: OpenAI, Groq u Ollama. |
+| `gemini` | Solo Gemini. |
+| `openai` | Solo la API compatible con OpenAI que indiques. |
+| `ollama` | Solo el modelo local de Ollama. |
+
+**OpenAI o cualquier API compatible** (LM Studio, OpenRouter, DeepSeek…):
+
+```env
+AI_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_MODEL=gpt-4o-mini
+# OPENAI_FALLBACK_MODELS=gpt-4.1-mini
+```
+
+**Groq** (muy rápido y con plan gratuito):
+
+```env
+GROQ_API_KEY=gsk_...
+GROQ_MODEL=llama-3.3-70b-versatile
+```
+
+Groq se añade automáticamente a la cadena de `auto` cuando hay clave.
+
+**Ollama local** (sin internet, sin cuota y sin enviar nada fuera):
+
+```bat
+ollama pull llama3.1:8b
+ollama serve
+```
+
+SharIA detecta Ollama al arrancar (puerto 11434). Si quieres forzarlo:
+
+```env
+AI_PROVIDER=ollama
+OLLAMA_MODEL=llama3.1:8b
+```
+
+Notas honestas:
+
+- El medidor de tokens usa los precios de `PRICE_INPUT_PER_M` / `PRICE_OUTPUT_PER_M`; ajústalos si usas otro proveedor.
+- Las herramientas de imagen, vídeo y voz siguen usando Gemini (o sus respaldos locales); el chat y el agente funcionan con cualquier proveedor.
+- Con `auto`, si Gemini falla a mitad de una respuesta ya empezada no se repite el turno en otro proveedor (evita respuestas duplicadas): el siguiente mensaje sí usa el proveedor disponible.
 
 ## 6. Comprobar modelos
 

@@ -18,6 +18,7 @@
     "dev": "node --watch src/server.mjs",
     "check": "node scripts/check-models.mjs",
     "test": "node test.mjs",
+    "test:providers": "node test-providers.mjs",
     "build:exe": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-exe.ps1",
     "build:zip": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-package.ps1",
     "build:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1",

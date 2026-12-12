@@ -5,6 +5,8 @@ import path from 'node:path';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { config, ensureEnvFile } from './config.mjs';
 import { ApiError, GeminiClient } from './gemini.mjs';
+import { OpenAiCompatClient } from './providers/openai-compat.mjs';
+import { ProviderRouter } from './providers/router.mjs';
 import { SessionStore } from './sessions.mjs';
 import { createTools, TOOL_DECLARATIONS } from './tools.mjs';
 import {
@@ -25,10 +27,6 @@ import { openApiDocument } from './openapi.mjs';
 
 ensureEnvFile();
 
-if (!config.geminiApiKey) {
-  console.error('\n[ERROR] Falta GEMINI_API_KEY en el archivo .env\n');
-  process.exit(1);
-}
 if (!config.accessKey) {
   console.error('\n[ERROR] Falta API_ACCESS_KEY en el archivo .env\n');
   process.exit(1);
@@ -41,12 +39,112 @@ const usageTracker = createUsageTracker({
   dailyTokenLimit: config.dailyTokenLimit,
 });
 
-const gemini = new GeminiClient({
-  apiKey: config.geminiApiKey,
-  baseUrl: config.geminiBaseUrl,
-  timeoutMs: config.requestTimeoutMs,
-  onUsage: (event) => usageTracker.record(event),
-});
+const recordUsage = (event) => usageTracker.record(event);
+
+/* ------------------------------------------------------------------ */
+/*  Proveedores de IA: principal y alternativas                        */
+/* ------------------------------------------------------------------ */
+
+function makeOpenAiProvider({ name, label, apiKey, baseUrl, models }) {
+  return {
+    name,
+    label,
+    models: [...new Set(models.filter(Boolean))],
+    client: new OpenAiCompatClient({
+      apiKey,
+      baseUrl,
+      label,
+      timeoutMs: config.requestTimeoutMs,
+      onUsage: recordUsage,
+      streamUsage: config.openaiStreamUsage || /api\.openai\.com/i.test(baseUrl),
+    }),
+  };
+}
+
+async function ollamaAvailable() {
+  if (!config.ollamaEnabled) return false;
+  if (config.aiProvider === 'ollama') return true;
+  try {
+    const base = config.ollamaBaseUrl.replace(/\/v1\/?$/, '');
+    const response = await fetch(`${base}/api/tags`, { signal: AbortSignal.timeout(900) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function buildProviders() {
+  const list = [];
+  const wantsGemini = config.aiProvider === 'gemini' || config.aiProvider === 'auto';
+  const wantsOpenAi = config.aiProvider === 'openai' || config.aiProvider === 'auto';
+  const wantsGroq = config.aiProvider === 'groq' || config.aiProvider === 'auto';
+  const wantsOllama = config.aiProvider === 'ollama' || config.aiProvider === 'auto';
+
+  if (wantsGemini && config.geminiApiKey) {
+    list.push({
+      name: 'gemini',
+      label: 'Gemini',
+      models: [...new Set([config.defaultModel, ...config.fallbackModels])],
+      client: new GeminiClient({
+        apiKey: config.geminiApiKey,
+        baseUrl: config.geminiBaseUrl,
+        timeoutMs: config.requestTimeoutMs,
+        onUsage: recordUsage,
+      }),
+    });
+  }
+
+  if (wantsOpenAi && (config.aiProvider === 'openai' || config.openaiApiKey)) {
+    list.push(
+      makeOpenAiProvider({
+        name: 'openai',
+        label: 'OpenAI',
+        apiKey: config.openaiApiKey,
+        baseUrl: config.openaiBaseUrl,
+        models: [config.openaiModel, ...config.openaiFallbackModels],
+      }),
+    );
+  }
+
+  if (wantsGroq && config.groqApiKey) {
+    list.push(
+      makeOpenAiProvider({
+        name: 'groq',
+        label: 'Groq',
+        apiKey: config.groqApiKey,
+        baseUrl: config.groqBaseUrl,
+        models: [config.groqModel],
+      }),
+    );
+  }
+
+  if (wantsOllama && (await ollamaAvailable())) {
+    list.push(
+      makeOpenAiProvider({
+        name: 'ollama',
+        label: 'Ollama',
+        apiKey: '',
+        baseUrl: config.ollamaBaseUrl,
+        models: [config.ollamaModel],
+      }),
+    );
+  }
+
+  return list;
+}
+
+const ai = new ProviderRouter({ providers: await buildProviders(), onUsage: recordUsage });
+if (ai.providers.length === 0) {
+  console.error(
+    '\n[ERROR] No hay ningún proveedor de IA configurado.\n' +
+      'Añade GEMINI_API_KEY o OPENAI_API_KEY en .env, o ten Ollama encendido.\n',
+  );
+  process.exit(1);
+}
+
+// Modelo y modelo rápido reales del proveedor principal.
+const defaultModel = ai.defaultModel || config.defaultModel;
+const fastModel = ai.primary?.name === 'gemini' ? config.fastModel : '';
 
 const sessions = new SessionStore({
   ttlMs: config.sessionTtlMs,
@@ -396,23 +494,21 @@ function requireDailyBudget() {
 /* ------------------------------------------------------------------ */
 
 function parseModel(value) {
-  if (value === undefined || value === null || value === '') return config.defaultModel;
-  if (typeof value !== 'string' || !/^[A-Za-z0-9._-]{1,100}$/.test(value)) {
+  if (value === undefined || value === null || value === '') return defaultModel;
+  if (typeof value !== 'string' || !/^[A-Za-z0-9._:-]{1,100}$/.test(value)) {
     throw new ApiError(400, 'El campo "model" no es válido.', 'invalid_request');
   }
   return value;
 }
 
-/** Cadena de modelos: el pedido primero y los de reserva después. */
+/** Cadena de modelos: el pedido primero; el enrutador añade los de reserva. */
 function modelChain(requested) {
-  return [...new Set([requested, ...config.fallbackModels])].slice(0, 4);
+  return [...new Set([requested].filter(Boolean))].slice(0, 4);
 }
 
-/** Cadena rápida: primero el modelo ligero, luego los de respaldo. */
+/** Cadena rápida: primero el modelo ligero, luego el principal. */
 function fastModelChain(requested) {
-  return [...new Set([config.fastModel, 'gemini-3-flash-preview', requested, ...config.fallbackModels])]
-    .filter(Boolean)
-    .slice(0, 4);
+  return [...new Set([fastModel, requested].filter(Boolean))].slice(0, 4);
 }
 
 function buildSnapshot() {
@@ -588,7 +684,9 @@ async function handleHealth(req, res) {
   sendJson(res, 200, {
     status: 'ok',
     version: appVersion,
-    model: config.defaultModel,
+    model: defaultModel,
+    provider: ai.primary?.label ?? '',
+    providers: ai.names,
     uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
     activeSessions: sessions.size,
     time: new Date().toISOString(),
@@ -596,16 +694,16 @@ async function handleHealth(req, res) {
 }
 
 async function handleModels(req, res) {
-  const models = await gemini.listModels();
+  const models = await ai.listModels();
   const ordered = [...models].sort((a, b) => {
-    if (a.id === config.defaultModel) return -1;
-    if (b.id === config.defaultModel) return 1;
+    if (a.id === defaultModel) return -1;
+    if (b.id === defaultModel) return 1;
     return a.id.localeCompare(b.id);
   });
   sendJson(
     res,
     200,
-    { object: 'list', default: config.defaultModel, data: ordered },
+    { object: 'list', default: defaultModel, data: ordered },
     corsHeaders(req),
   );
 }
@@ -745,7 +843,7 @@ function handleDiagnostics(req, res) {
       config: {
         host: config.host,
         port: config.port,
-        model: config.defaultModel,
+        model: defaultModel,
         agentWorkdir: config.agentWorkdir,
         agentEnabled: config.agentEnabled,
         updateRepo: config.updateRepo,
@@ -867,7 +965,7 @@ async function handleAgentInfo(req, res) {
       allowInput: config.agentAllowInput,
       maxSteps: config.agentMaxSteps,
       pendingApprovals: pendingApprovalCount(),
-      fastModel: config.fastModel,
+      fastModel,
       tools: TOOL_DECLARATIONS.map((tool) => ({ name: tool.name, description: tool.description })),
     },
     corsHeaders(req),
@@ -952,8 +1050,8 @@ async function handleAgent(req, res) {
 
   const wantsFast =
     !intent.action &&
-    Boolean(config.fastModel) &&
-    (!body.model || body.model === config.defaultModel) &&
+    Boolean(fastModel) &&
+    (!body.model || body.model === defaultModel) &&
     !attachments.notes.length &&
     !attachments.inline.length &&
     isSimplePrompt(lastUserText);
@@ -961,8 +1059,8 @@ async function handleAgent(req, res) {
   const wantsMini =
     !intent.action &&
     !wantsFast &&
-    Boolean(config.fastModel) &&
-    (!body.model || body.model === config.defaultModel) &&
+    Boolean(fastModel) &&
+    (!body.model || body.model === defaultModel) &&
     !attachments.notes.length &&
     !attachments.inline.length &&
     isDataQuery(lastUserText);
@@ -991,7 +1089,7 @@ async function handleAgent(req, res) {
       let fastFinish = null;
 
       try {
-        for await (const event of gemini.stream({
+        for await (const event of ai.stream({
           models: fastModels,
           contents,
           systemParts: [...resolveSystemParts(body, systemParts), buildFastSystem()],
@@ -1200,7 +1298,7 @@ async function handleNativeChat(req, res) {
     let resolvedModel = model;
 
     try {
-      for await (const event of gemini.stream({
+      for await (const event of ai.stream({
         models: modelChain(model),
         contents,
         systemParts: system,
@@ -1258,7 +1356,7 @@ async function handleNativeChat(req, res) {
     return;
   }
 
-  const result = await gemini.generate({
+  const result = await ai.generate({
     models: modelChain(model),
     contents,
     systemParts: system,
@@ -1376,7 +1474,7 @@ async function handleOpenAIChat(req, res) {
       let finishReason = null;
 
       try {
-        for await (const event of gemini.stream({
+        for await (const event of ai.stream({
           models: modelChain(model),
           contents,
           systemParts: system,
@@ -1423,7 +1521,7 @@ async function handleOpenAIChat(req, res) {
       return;
     }
 
-    const result = await gemini.generate({
+    const result = await ai.generate({
       models: modelChain(model),
       contents,
       systemParts: system,
@@ -1642,7 +1740,7 @@ async function route(req, res) {
   }
 
   if (pathname === '/openapi.json' && req.method === 'GET') {
-    sendJson(res, 200, openApiDocument(appVersion, { defaultModel: config.defaultModel }), corsHeaders(req));
+    sendJson(res, 200, openApiDocument(appVersion, { defaultModel }, corsHeaders(req)));
     return;
   }
 
@@ -1907,7 +2005,8 @@ server.listen(config.port, config.host, () => {
     console.log(`  Celular:      http://${address}:${config.port}/movil`);
     console.log(`  Dominio:      http://sharia.${address}.sslip.io:${config.port}`);
   }
-  console.log(`  Modelo:       ${config.defaultModel}`);
+  console.log(`  Modelo:       ${defaultModel}`);
+  console.log(`  Proveedores:  ${ai.names.join(', ')}`);
   console.log(`  Clave de API: ${masked}  (completa en .env)`);
   console.log(`  Límite:       ${config.rateLimitPerMin} peticiones/min por IP`);
   if (config.agentEnabled) {

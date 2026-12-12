@@ -1,0 +1,34 @@
+name: Tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    name: Sintaxis y proveedores (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Comprobar sintaxis
+        shell: bash
+        run: |
+          set -e
+          for file in src/*.mjs src/providers/*.mjs scripts/*.mjs test-providers.mjs; do
+            echo "check $file"
+            node --check "$file"
+          done
+
+      - name: Pruebas del adaptador y del enrutador
+        run: node test-providers.mjs
