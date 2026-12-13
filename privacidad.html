@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacidad de SharIA</title>
+<meta name="description" content="Qué datos se quedan en tu equipo y qué sale de él cuando usas SharIA.">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #fff;
+    color: #111;
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 22px 80px; }
+  a { color: #111; text-underline-offset: 3px; }
+  .back { display: inline-block; margin-bottom: 28px; font-size: 14px; color: #555; text-decoration: none; }
+  .back:hover { color: #111; }
+  h1 { font-size: 34px; line-height: 1.15; letter-spacing: -0.03em; margin: 0 0 10px; }
+  .lede { font-size: 18px; color: #444; margin: 0 0 36px; }
+  h2 { font-size: 20px; letter-spacing: -0.02em; margin: 38px 0 12px; }
+  p, li { color: #222; }
+  ul { padding-left: 22px; }
+  li + li { margin-top: 6px; }
+  code { background: #f3f3f3; border: 1px solid #e6e6e6; border-radius: 5px; padding: 1px 5px; font-size: 0.92em; }
+  pre { background: #f7f7f7; border: 1px solid #e6e6e6; border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #e8e8e8; padding: 10px 8px; }
+  th { background: #fafafa; font-weight: 600; }
+  .note { background: #fafafa; border: 1px solid #e8e8e8; border-radius: 12px; padding: 14px 18px; margin: 22px 0; }
+  footer { border-top: 1px solid #e8e8e8; margin-top: 44px; padding-top: 18px; font-size: 14px; color: #666; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Volver a SharIA</a>
+  <h1>Privacidad de SharIA</h1>
+  <p class="lede">SharIA se ejecuta en tu equipo. No hay servidores de SharIA, ni cuenta, ni registro, ni telemetría. Esta página explica, sin letra pequeña, qué sale de tu PC y qué no.</p>
+
+  <h2>Lo que se queda en tu equipo</h2>
+  <ul>
+    <li><strong>Conversaciones</strong>: se guardan en memoria mientras el servidor está encendido (o en el archivo de sesiones si activas la persistencia). Nunca se envían a SharIA.</li>
+    <li><strong>Memoria persistente</strong> (<code>memory.json</code>): los datos que le pides recordar.</li>
+    <li><strong>Tareas programadas</strong> (<code>jobs.json</code>): prompts, fechas e historial.</li>
+    <li><strong>Archivos, capturas, imágenes, vídeos y música</strong> creados por el agente: quedan en <code>~/IA</code> (o en la carpeta que configures).</li>
+    <li><strong>Registro de uso</strong> (<code>usage.json</code>): solo tokens y coste estimado. No guarda el texto de los mensajes.</li>
+    <li><strong>Claves</strong> (<code>.env</code>): se leen en local y nunca se envían a SharIA.</li>
+  </ul>
+
+  <h2>Lo que sale de tu equipo (y solo si lo pides)</h2>
+  <table>
+    <thead><tr><th>Destino</th><th>Qué se envía</th><th>Cuándo</th></tr></thead>
+    <tbody>
+      <tr><td>Proveedor de IA (Google Gemini, OpenAI, Groq, Ollama u otro compatible)</td><td>El texto de la conversación, los archivos que adjuntas y las definiciones de herramientas</td><td>En cada mensaje que envías al chat o al agente</td></tr>
+      <tr><td>Internet</td><td>URLs que abres, búsquedas y descargas que pides</td><td>Cuando usas <code>web_search</code>, <code>fetch_url</code>, <code>http_request</code> o <code>download_file</code></td></tr>
+      <tr><td>GitHub</td><td>Una petición con la versión actual</td><td>Al comprobar actualizaciones (puedes desactivarlo con <code>UPDATE_ENABLED=false</code>)</td></tr>
+    </tbody>
+  </table>
+  <p>Con <strong>Ollama local</strong> nada de la conversación sale de tu red: el modelo se ejecuta en tu propio PC.</p>
+
+  <h2>Lo que SharIA nunca hace</h2>
+  <ul>
+    <li>No crea cuentas ni pide correo.</li>
+    <li>No vende ni comparte datos.</li>
+    <li>No incluye analítica, publicidad ni rastreadores.</li>
+    <li>No envía tus archivos a SharIA: no existe tal servidor.</li>
+    <li>No accede a tu pantalla, teclado ni archivos salvo que se lo pidas y, según el nivel de riesgo, lo autorices.</li>
+  </ul>
+
+  <h2>Permisos y control</h2>
+  <p>Cada acción del agente tiene un nivel de riesgo. Las peligrosas piden autorización; las muy peligrosas exigen escribir <code>CONFIRMO</code>; las catastróficas se bloquean siempre. Las tareas programadas se ejecutan sin nadie delante y por eso <strong>no pueden</strong> hacer nada que requiera permiso.</p>
+  <p>Puedes borrar todo lo local en cualquier momento:</p>
+  <pre><code>:: Windows
+rmdir /s /q "%LOCALAPPDATA%\SharIA"</code></pre>
+  <p>En Linux: <code>rm -rf ~/.local/share/SharIA</code>.</p>
+
+  <div class="note">
+    <strong>Firma de código.</strong> La firma de los binarios de Windows la proporciona
+    <a href="https://signpath.org/" target="_blank" rel="noopener">SignPath Foundation</a>,
+    que emite certificados gratuitos para proyectos de código abierto. La firma no
+    recoge ni envía ningún dato tuyo.
+  </div>
+
+  <h2>Contacto</h2>
+  <p>Las dudas o los fallos se reportan en <a href="https://github.com/angelmoonblosson-max/sharia/issues" target="_blank" rel="noopener">github.com/angelmoonblosson-max/sharia/issues</a>. No incluyas claves ni datos personales en el reporte.</p>
+
+  <footer>© 2026 SharIA · Código abierto con licencia MIT.</footer>
+</main>
+</body>
+</html>

@@ -177,7 +177,7 @@ Después, cualquier `npm run build:setup` firma los ejecutables y comprueba la f
 
 Opciones para conseguir el certificado:
 
-- **SignPath Foundation** (gratis para proyectos open source): hay que solicitarlo y conectar el repositorio.
+- **SignPath Foundation** (gratis para proyectos open source): hay que solicitarlo y conectar el repositorio. La integración ya está preparada en [`docs/SIGNPATH.md`](docs/SIGNPATH.md).
 - **Certum Open Source Code Signing** (muy económico, también para open source).
 - **Azure Trusted Signing** (unos 10 USD/mes; pide antigüedad de empresa y no está disponible para todos).
 - **Certificado OV/EV normal** (unos 200–400 USD/año).
