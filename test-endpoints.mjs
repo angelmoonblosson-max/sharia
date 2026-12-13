@@ -250,6 +250,38 @@ async function main() {
       assert.ok(list.data.data.some((item) => item.id === id));
       await request(`/v1/tasks?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
     });
+    await test('la página móvil entra al chat y no depende de un enlace caducado', async () => {
+      const response = await fetch(`${BASE}/movil`);
+      const html = await response.text();
+      assert.equal(response.status, 200);
+      assert.match(html, /hasSavedKey/);
+      assert.match(html, /goToApp/);
+      assert.match(html, /connectMobileUrl/);
+    });
+
+    await test('el enlace de conexión del móvil se usa una sola vez', async () => {
+      const info = await (await fetch(`${BASE}/movil/info`)).json();
+      const token = new URL(info.connectMobileUrl).searchParams.get('t');
+      assert.ok(token);
+      const connect = (value) => fetch(`${BASE}/movil/connect`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: value }),
+      });
+      const first = await connect(token);
+      assert.equal(first.status, 200);
+      assert.ok((await first.json()).key);
+      const second = await connect(token);
+      assert.equal(second.status, 401);
+    });
+
+    await test('el trabajador de servicio tiene página sin conexión', async () => {
+      const response = await fetch(`${BASE}/sw.js`);
+      const js = await response.text();
+      assert.equal(response.status, 200);
+      assert.match(js, /sharia-shell-v3/);
+      assert.match(js, /Sin conexión con el PC/);
+    });
   } finally {
     await stopServer();
     fs.rmSync(dataDir, { recursive: true, force: true });

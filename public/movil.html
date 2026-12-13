@@ -187,8 +187,8 @@
       <a id="url" href="/">Cargando dirección…</a>
       <button id="copy" type="button">Copiar enlace</button>
     </div>
-    <p class="hint" id="ipHint" hidden>Si tu celular no abre ese nombre, usa <a id="ipUrl" href="/"></a>.</p>
-    <p class="hint">El QR y este enlace conectan el celular solos, sin escribir clave. Si el enlace caduca, recarga esta página en el PC.</p>
+    <p class="hint" id="ipHint" hidden>Si esa dirección no abre, prueba con el nombre: <a id="ipUrl" href="/"></a></p>
+    <p class="hint">El QR y este enlace conectan el celular solos, sin escribir clave. El enlace vale una sola vez: la app recuerda el PC y después abre sola.</p>
     <a class="btn" href="/">Abrir SharIA en este equipo</a>
   </section>
 
@@ -292,6 +292,14 @@
     try { localStorage.setItem('mi-api-key', key); } catch (error) { }
   }
 
+  function hasSavedKey() {
+    try { return Boolean(localStorage.getItem('mi-api-key')); } catch (error) { return false; }
+  }
+
+  function goToApp() {
+    try { location.replace('/'); } catch (error) { location.href = '/'; }
+  }
+
   function connected() {
     showStatus('ok', 'Celular conectado',
       'Ya puedes abrir SharIA. No tienes que escribir ninguna clave.');
@@ -318,14 +326,16 @@
           }
           saveKey(data.key);
           connected();
+          // En el celular se entra directo al chat: así la app instalada
+          // guarda la dirección limpia y no un enlace de un solo uso.
+          if (isPhone) setTimeout(goToApp, 500);
         });
       })
       .catch(function (error) {
+        // Si la clave ya está guardada, un enlace caducado no impide entrar.
+        if (isPhone && hasSavedKey()) { goToApp(); return; }
         showStatus('error', 'No se pudo conectar', error.message ||
           'Vuelve a escanear el QR desde el PC.');
-      })
-      .finally(function () {
-        if (standalone) location.replace('/');
       });
   }
 
@@ -336,10 +346,12 @@
       const connect = info.connectUrl || install;
       const ip = info.mobileUrl || info.url || '';
       const connectIp = info.connectMobileUrl || ip;
-      paint(connect, connect);
-      if (ip && ip !== install && ipHint && ipUrl) {
-        ipUrl.textContent = ip;
-        ipUrl.href = connectIp;
+      // El QR usa la IP directa: funciona aunque la Wi-Fi no tenga internet.
+      const primary = connectIp || connect;
+      paint(primary, primary);
+      if (connect && connect !== primary && ipHint && ipUrl) {
+        ipUrl.textContent = connect;
+        ipUrl.href = connect;
         ipHint.hidden = false;
       }
     })

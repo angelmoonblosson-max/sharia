@@ -268,9 +268,11 @@ SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instal
 
 1. En el PC, abre **Inicio → SharIA → Usar en el móvil** (o ejecuta `SharIA.exe --mobile`).
 2. Windows puede pedir permiso para abrir el puerto 8787 la primera vez. Acepta.
-3. Se abre una página con un **código QR** y un dominio automático (por ejemplo **http://sharia.TU_IP.sslip.io:8787/movil**). Escanea el QR con la cámara del celular: te lleva a la página de instalación.
+3. Se abre una página con un **código QR** que apunta a la IP del PC (y, como respaldo, el nombre automático **http://sharia.TU_IP.sslip.io:8787/movil**). Escanea el QR con la cámara del celular: te lleva a la página de instalación.
 4. En **iPhone/iPad**: Safari → **Compartir** → **Añadir a pantalla de inicio**. En **Android**: Chrome → menú **⋮** → **Instalar app** o **Añadir a pantalla de inicio**.
 5. Si escaneaste el QR, el celular queda conectado solo: no hay que escribir ninguna clave. Si abres la dirección a mano, sí te pedirá la clave local (en el PC: **Inicio → SharIA → Ver mi clave**).
+
+El enlace del QR se usa **una sola vez**: la app guarda el PC y, a partir de ahí, abre directamente el chat. Si el enlace caduca, no pasa nada mientras la clave ya esté guardada.
 
 ### App Android (APK)
 
@@ -278,10 +280,11 @@ En Android también puedes instalar SharIA como una **app normal** (no una pesta
 
 1. Descarga `SharIA-<versión>-Android.apk` desde la [última versión](https://github.com/angelmoonblosson-max/sharia/releases/latest).
 2. Abre el archivo en el celular y acepta «Instalar de origen desconocido» (Android lo pide porque la app no viene de Play Store).
-3. La primera vez escribe la dirección que muestra SharIA en el PC (por ejemplo `http://192.168.1.5:8787`) y, si quieres, la clave local. Queda guardada.
+3. La primera vez escribe o pega la dirección que muestra SharIA en el PC (por ejemplo `http://192.168.1.5:8787`, o el enlace del QR). La app guarda el PC y las siguientes veces abre sola el chat, sin volver a pedir nada.
 4. Para cambiar la dirección o borrar la clave: botón **Atrás** cuando ya estás en la pantalla principal.
 
 - La app recuerda dirección y clave, abre el chat a pantalla completa y permite subir archivos, usar el micrófono y descargar lo que genere.
+- Si el PC no responde o la Wi-Fi cambia, muestra una pantalla con **Reintentar** y **Cambiar dirección** en lugar de quedarse en negro.
 - Funciona con la IP de casa, con el dominio `sslip.io` o con la dirección de **Tailscale**; acepta cualquier dirección.
 - La IA sigue corriendo en el PC: el móvil es la ventana. El PC tiene que estar encendido.
 - Está firmada con una clave propia de SharIA, no con la de depuración: las versiones nuevas se instalan encima sin desinstalar.

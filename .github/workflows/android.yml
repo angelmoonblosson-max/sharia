@@ -71,8 +71,17 @@ jobs:
           name: SharIA-Android-apk
           path: dist/*.apk
 
+      - name: ¿Existe la etiqueta de esta versión?
+        id: tag
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v${{ steps.version.outputs.name }}" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Adjuntar a la Release
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        if: steps.tag.outputs.exists == 'true'
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.apk

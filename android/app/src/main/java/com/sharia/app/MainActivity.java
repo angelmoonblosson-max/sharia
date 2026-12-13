@@ -9,12 +9,17 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,12 +30,16 @@ import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -45,6 +54,11 @@ import java.io.OutputStream;
  * No es un navegador genérico: abre directamente la SharIA de tu PC en pantalla
  * completa, guarda la dirección y la clave local, y permite cambiarlas desde la
  * propia app. La IA sigue corriendo en el PC; esto es la ventana del celular.
+ *
+ * La app guarda solo la dirección base del PC (por ejemplo
+ * http://192.168.1.7:8787). El enlace del QR trae un token de un solo uso: se
+ * usa la primera vez para conectar y, a partir de ahí, siempre se abre la raíz,
+ * para que la segunda vez (y las siguientes) no caiga en un enlace caducado.
  */
 public class MainActivity extends Activity {
 
@@ -52,12 +66,30 @@ public class MainActivity extends Activity {
     private static final String PREF_URL = "base_url";
     private static final String PREF_KEY = "api_key";
     private static final int REQ_FILE = 1001;
+    private static final int BG = 0xFF070707;
 
     private WebView web;
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> fileCallback;
     private boolean triedKeyInjection = false;
-    private String lastLoadedUrl = "";
+    private boolean pageFailed = false;
+
+    private FrameLayout root;
+    private LinearLayout loadingView;
+    private LinearLayout errorView;
+    private TextView errorDetail;
+    private TextView errorAddress;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable loadTimeout = new Runnable() {
+        @Override
+        public void run() {
+            if (loadingView.getVisibility() != View.VISIBLE) return;
+            loadingView.setVisibility(View.GONE);
+            pageFailed = true;
+            showError(WebViewClient.ERROR_TIMEOUT);
+        }
+    };
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -65,11 +97,22 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF070707);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
         web = new WebView(this);
+        web.setBackgroundColor(BG);
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        loadingView = buildLoadingView();
+        root.addView(loadingView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        errorView = buildErrorView();
+        errorView.setVisibility(View.GONE);
+        root.addView(errorView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         setContentView(root);
 
         WebSettings settings = web.getSettings();
@@ -97,10 +140,33 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                pageFailed = false;
+                hideError();
+                loadingView.setVisibility(View.VISIBLE);
+                mainHandler.removeCallbacks(loadTimeout);
+                mainHandler.postDelayed(loadTimeout, 20_000);
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                mainHandler.removeCallbacks(loadTimeout);
+                loadingView.setVisibility(View.GONE);
+                if (pageFailed) return;
                 injectKeyOnce();
                 injectDownloadBridge();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request == null || !request.isForMainFrame()) return;
+                pageFailed = true;
+                mainHandler.removeCallbacks(loadTimeout);
+                loadingView.setVisibility(View.GONE);
+                showError(error != null ? error.getErrorCode() : 0);
             }
         });
 
@@ -176,9 +242,10 @@ public class MainActivity extends Activity {
 
         String saved = prefs.getString(PREF_URL, "");
         if (saved == null || saved.isEmpty()) {
+            loadingView.setVisibility(View.GONE);
             showSetupDialog(true);
         } else {
-            load(saved);
+            load(appUrl(saved));
         }
     }
 
@@ -186,8 +253,127 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception error) {
-            return "1.6.0";
+            return "1.7.1";
         }
+    }
+
+    /* ------------------------------ Pantallas ------------------------------- */
+
+    private LinearLayout buildLoadingView() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(BG);
+
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        box.addView(spinner);
+
+        TextView text = new TextView(this);
+        text.setText("Conectando con tu PC…");
+        text.setTextColor(0xFFB4B4B4);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        text.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(14);
+        box.addView(text, params);
+        return box;
+    }
+
+    private LinearLayout buildErrorView() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(BG);
+        int pad = dp(26);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("No pude conectar con tu PC");
+        title.setTextColor(0xFFFFFFFF);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        errorDetail = new TextView(this);
+        errorDetail.setTextColor(0xFFAAAAAA);
+        errorDetail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        errorDetail.setGravity(Gravity.CENTER);
+        errorDetail.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        detailParams.topMargin = dp(12);
+        box.addView(errorDetail, detailParams);
+
+        errorAddress = new TextView(this);
+        errorAddress.setTextColor(0xFF777777);
+        errorAddress.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        errorAddress.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams addressParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        addressParams.topMargin = dp(10);
+        box.addView(errorAddress, addressParams);
+
+        Button retry = new Button(this);
+        retry.setText("Reintentar");
+        retry.setOnClickListener(v -> {
+            String saved = prefs.getString(PREF_URL, "");
+            if (saved == null || saved.isEmpty()) {
+                showSetupDialog(true);
+                return;
+            }
+            hideError();
+            loadingView.setVisibility(View.VISIBLE);
+            load(appUrl(saved));
+        });
+        LinearLayout.LayoutParams retryParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        retryParams.topMargin = dp(22);
+        box.addView(retry, retryParams);
+
+        Button change = new Button(this);
+        change.setText("Cambiar dirección");
+        change.setOnClickListener(v -> showSetupDialog(false));
+        box.addView(change);
+
+        return box;
+    }
+
+    private void showError(int code) {
+        String saved = prefs.getString(PREF_URL, "");
+        errorAddress.setText(saved);
+
+        String detail;
+        switch (code) {
+            case WebViewClient.ERROR_HOST_LOOKUP:
+                detail = "No encuentro ese nombre en la red. Si usaste un enlace con " +
+                        "«sslip.io», prueba con la dirección IP (192.168.x.x).";
+                break;
+            case WebViewClient.ERROR_CONNECT:
+            case WebViewClient.ERROR_TIMEOUT:
+                detail = "El PC no responde. Comprueba que SharIA siga abierta, que el " +
+                        "celular esté en la misma Wi-Fi y que la dirección sea la correcta.";
+                break;
+            case WebViewClient.ERROR_UNSUPPORTED_SCHEME:
+                detail = "Esa dirección no es válida. Empieza por http:// y usa el puerto 8787.";
+                break;
+            default:
+                detail = "Revisa la dirección y la conexión Wi-Fi. También puedes pulsar " +
+                        "«Reintentar».";
+                break;
+        }
+        errorDetail.setText(detail);
+        errorView.setVisibility(View.VISIBLE);
+    }
+
+    private void hideError() {
+        if (errorView != null) errorView.setVisibility(View.GONE);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     /* ------------------------------ Navegación ------------------------------ */
@@ -196,9 +382,7 @@ public class MainActivity extends Activity {
         if (url == null) return false;
         if (url.startsWith("http://") || url.startsWith("https://")) {
             String saved = prefs.getString(PREF_URL, "");
-            if (!saved.isEmpty() && sameHost(saved, url)) {
-                web.loadUrl(url);
-            } else if (saved.isEmpty()) {
+            if (saved.isEmpty() || sameHost(saved, url)) {
                 web.loadUrl(url);
             } else {
                 openExternally(url);
@@ -238,19 +422,32 @@ public class MainActivity extends Activity {
     }
 
     private void load(String url) {
-        lastLoadedUrl = url;
         triedKeyInjection = false;
+        pageFailed = false;
+        loadingView.setVisibility(View.VISIBLE);
         web.loadUrl(url);
     }
 
-    private String normalize(String raw) {
+    /** Dirección base del PC, siempre la raíz: evita abrir un enlace ya caducado. */
+    private String appUrl(String origin) {
+        String value = origin == null ? "" : origin.trim();
+        if (value.isEmpty()) return "";
+        while (value.endsWith("/")) value = value.substring(0, value.length() - 1);
+        return value + "/";
+    }
+
+    private String originOf(String raw) {
         String value = raw == null ? "" : raw.trim();
         if (value.isEmpty()) return "";
         if (!value.startsWith("http://") && !value.startsWith("https://")) {
             value = "http://" + value;
         }
-        while (value.endsWith("/")) value = value.substring(0, value.length() - 1);
-        return value;
+        Uri uri = Uri.parse(value);
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (scheme == null || host == null || host.isEmpty()) return "";
+        int port = uri.getPort();
+        return scheme + "://" + host + (port > 0 ? ":" + port : "");
     }
 
     /* --------------------------- Dirección y clave -------------------------- */
@@ -263,14 +460,16 @@ public class MainActivity extends Activity {
 
         TextView hint = new TextView(this);
         hint.setText("Escribe la dirección que muestra SharIA en el PC, por ejemplo:\n" +
-                "http://192.168.1.5:8787\n\n" +
-                "El celular y el PC deben estar en la misma Wi-Fi, o conectados por Tailscale.");
+                "http://192.168.1.7:8787\n\n" +
+                "Puedes pegar el enlace del QR una vez: la app recuerda el PC y las " +
+                "próximas veces abre sola. El celular y el PC deben estar en la misma " +
+                "Wi-Fi, o conectados por Tailscale.");
         hint.setTextColor(0xFFAAAAAA);
         hint.setTextSize(13);
         box.addView(hint);
 
         EditText urlField = new EditText(this);
-        urlField.setHint("http://192.168.1.5:8787");
+        urlField.setHint("http://192.168.1.7:8787");
         urlField.setText(prefs.getString(PREF_URL, ""));
         urlField.setSingleLine(true);
         box.addView(urlField);
@@ -292,22 +491,31 @@ public class MainActivity extends Activity {
         if (!firstRun) {
             builder.setNeutralButton("Borrar clave", (dialog, which) -> {
                 prefs.edit().remove(PREF_KEY).apply();
-                Toast.makeText(this, "Clave borrada", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "Clave borrada", Toast.LENGTH_SHORT).show();
             });
         }
 
         AlertDialog dialog = builder.create();
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String url = normalize(urlField.getText().toString());
-            if (url.isEmpty()) {
-                Toast.makeText(this, "Escribe la dirección de tu PC.", Toast.LENGTH_LONG).show();
+            String typed = urlField.getText().toString().trim();
+            String origin = originOf(typed);
+            if (origin.isEmpty()) {
+                Toast.makeText(MainActivity.this, "Escribe la dirección de tu PC.",
+                        Toast.LENGTH_LONG).show();
                 return;
             }
             String key = keyField.getText().toString().trim();
-            prefs.edit().putString(PREF_URL, url).putString(PREF_KEY, key).apply();
+            prefs.edit().putString(PREF_URL, origin).putString(PREF_KEY, key).apply();
             dialog.dismiss();
-            load(url);
+            hideError();
+
+            // Si pegaron el enlace del QR, se usa una vez para conectar; si no, la raíz.
+            String full = typed.isEmpty() ? appUrl(origin) : typed;
+            if (!full.startsWith("http://") && !full.startsWith("https://")) {
+                full = "http://" + full;
+            }
+            load(full);
         });
     }
 
@@ -397,6 +605,10 @@ public class MainActivity extends Activity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (errorView.getVisibility() == View.VISIBLE) {
+                showSetupDialog(false);
+                return true;
+            }
             if (web.canGoBack()) {
                 web.goBack();
                 return true;
@@ -432,18 +644,6 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        web.saveState(outState);
-    }
-
-    @Override
-    protected void onRestoreInstanceState(Bundle state) {
-        super.onRestoreInstanceState(state);
-        web.restoreState(state);
-    }
-
-    @Override
     protected void onPause() {
         web.onPause();
         CookieManager.getInstance().flush();
@@ -458,6 +658,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacks(loadTimeout);
         if (web != null) {
             web.destroy();
         }
