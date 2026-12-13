@@ -1,4 +1,4 @@
-# Firma digital de los ejecutables de SharIA (Windows).
+# Firma digital de los ejecutables de SharIA (Windows / Authenticode).
 #
 # Sin certificado configurado no hace nada: el build sigue funcionando.
 # Con certificado, firma SharIA.exe y SharIA-Setup.exe para que Windows
@@ -8,32 +8,38 @@
 #   $env:SHARIA_SIGN_PFX = 'C:\ruta\sharia.pfx'
 #   $env:SHARIA_SIGN_PFX_PASSWORD = 'contraseña'
 #
-# O certificado instalado en el almacén del usuario:
+# O certificado instalado en el almacén de Windows (SimplySign, token USB…):
 #   $env:SHARIA_SIGN_THUMBPRINT = 'ABCDEF...'
 #
 # Uso:
-#   powershell -ExecutionPolicy Bypass -File scripts\sign.ps1 SharIA.exe
-#   powershell -ExecutionPolicy Bypass -File scripts\sign.ps1 -Require SharIA-Setup.exe
+#   scripts\sign.ps1 -Check                 # ¿está todo listo? (no firma)
+#   scripts\sign.ps1 SharIA.exe             # firma
+#   scripts\sign.ps1 -Require SharIA.exe    # falla si no puede firmar
+#
+# La firma usa SHA-256 y sellado de tiempo RFC3161, y se verifica al terminar.
 
 param(
   [switch]$Require,
+  [switch]$Check,
   [Parameter(ValueFromRemainingArguments = $true)][string[]]$Files = @()
 )
 
 $ErrorActionPreference = 'Stop'
 
-if (-not $Files -or $Files.Count -eq 0) {
-  throw 'Indica al menos un archivo para firmar.'
-}
-
 # --- Localizar signtool.exe ------------------------------------------------
 $signtool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
 if (-not $signtool) {
-  $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
-  $signtool = Get-ChildItem $kits -Recurse -Filter 'signtool.exe' -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
-    Sort-Object FullName -Descending |
-    Select-Object -First 1 -ExpandProperty FullName
+  $kits = @(
+    (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'),
+    (Join-Path $env:ProgramFiles 'Windows Kits\10\bin')
+  ) | Where-Object { $_ -and (Test-Path $_) }
+  foreach ($kitsDir in $kits) {
+    $signtool = Get-ChildItem $kitsDir -Recurse -Filter 'signtool.exe' -ErrorAction SilentlyContinue |
+      Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+      Sort-Object FullName -Descending |
+      Select-Object -First 1 -ExpandProperty FullName
+    if ($signtool) { break }
+  }
 }
 if (-not $signtool) {
   if ($Require) { throw 'No encuentro signtool.exe. Instala el Windows SDK.' }
@@ -42,15 +48,54 @@ if (-not $signtool) {
 }
 
 # --- Certificado -----------------------------------------------------------
-$pfx = $env:SHARIA_SIGN_PFX
-if ($null -eq $pfx) { $pfx = '' }
-$pfx = $pfx.Trim()
+$pfx = "$($env:SHARIA_SIGN_PFX)".Trim()
 $pfxPassword = $env:SHARIA_SIGN_PFX_PASSWORD
-$thumbprint = $env:SHARIA_SIGN_THUMBPRINT
-if ($null -eq $thumbprint) { $thumbprint = '' }
-$thumbprint = ($thumbprint -replace '\s', '').Trim()
+$thumbprint = ("$($env:SHARIA_SIGN_THUMBPRINT)" -replace '\s', '').Trim().ToUpperInvariant()
 
-if (-not $pfx -and -not $thumbprint) {
+$cert = $null
+$certOrigin = ''
+
+if ($thumbprint) {
+  foreach ($storeName in @('CurrentUser', 'LocalMachine')) {
+    $found = Get-ChildItem "Cert:\$storeName\My" -ErrorAction SilentlyContinue |
+      Where-Object { $_.Thumbprint -eq $thumbprint } |
+      Select-Object -First 1
+    if ($found) {
+      $cert = $found
+      $certOrigin = "almacén $storeName\My"
+      break
+    }
+  }
+  if (-not $cert) {
+    $msg = "No hay ningún certificado con huella $thumbprint en CurrentUser\My ni LocalMachine\My."
+    if ($Require) { throw $msg }
+    Write-Output "Firma omitida: $msg"
+    return
+  }
+} elseif ($pfx) {
+  if (-not (Test-Path $pfx)) {
+    $msg = "No existe el archivo PFX: $pfx"
+    if ($Require) { throw $msg }
+    Write-Output "Firma omitida: $msg"
+    return
+  }
+  try {
+    $secure = if ($pfxPassword) { ConvertTo-SecureString $pfxPassword -AsPlainText -Force } else { $null }
+    $cert = if ($secure) {
+      New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $secure)
+    } else {
+      New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx)
+    }
+    $certOrigin = "archivo $pfx"
+  } catch {
+    $msg = "No pude abrir el PFX (¿contraseña incorrecta?): $($_.Exception.Message)"
+    if ($Require) { throw $msg }
+    Write-Output "Firma omitida: $msg"
+    return
+  }
+}
+
+if (-not $cert) {
   if ($Require) {
     throw 'No hay certificado de firma. Define SHARIA_SIGN_PFX o SHARIA_SIGN_THUMBPRINT.'
   }
@@ -58,35 +103,90 @@ if (-not $pfx -and -not $thumbprint) {
   return
 }
 
-$timestamp = 'http://timestamp.digicert.com'
-$timestampAlt = 'http://timestamp.sectigo.com'
+# --- Comprobar que el certificado sirve para firmar código ------------------
+$problems = @()
+$codeSigningOid = '1.3.6.1.5.5.7.3.3'
+$keyUsageFlags = [System.Security.Cryptography.X509Certificates.X509KeyUsageFlags]
+
+$ekuExt = $cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | Select-Object -First 1
+if ($ekuExt) {
+  $ekuOids = @($ekuExt.EnhancedKeyUsages | ForEach-Object { $_.Value })
+  if ($ekuOids.Count -gt 0 -and $ekuOids -notcontains $codeSigningOid) {
+    $problems += 'el certificado no incluye el uso "Firma de código" (Code Signing EKU)'
+  }
+}
+if (-not $cert.HasPrivateKey) {
+  $problems += 'el certificado no tiene clave privada disponible'
+}
+if ($cert.NotAfter -lt (Get-Date)) {
+  $problems += "el certificado caducó el $($cert.NotAfter.ToString('yyyy-MM-dd'))"
+}
+if ($cert.NotBefore -gt (Get-Date)) {
+  $problems += "el certificado todavía no es válido hasta $($cert.NotBefore.ToString('yyyy-MM-dd'))"
+}
+$kuExt = $cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.15' } | Select-Object -First 1
+if ($kuExt) {
+  $flags = [System.Security.Cryptography.X509Certificates.X509KeyUsageFlags]$kuExt.KeyUsages
+  if (($flags -band $keyUsageFlags::DigitalSignature) -eq 0) {
+    $problems += 'la extensión Key Usage no permite "Digital Signature"'
+  }
+}
+
+$report = @(
+  "signtool:    $signtool",
+  "certificado: $($cert.Subject)",
+  "origen:      $certOrigin",
+  "huella:      $($cert.Thumbprint)",
+  "válido:      $($cert.NotBefore.ToString('yyyy-MM-dd')) → $($cert.NotAfter.ToString('yyyy-MM-dd'))"
+)
+Write-Output ($report -join "`n")
+
+if ($problems.Count -gt 0) {
+  $msg = 'El certificado no sirve para firmar SharIA: ' + ($problems -join '; ') + '.'
+  if ($Require) { throw $msg }
+  Write-Output "Firma omitida: $msg"
+  return
+}
+
+if ($Check) {
+  Write-Output 'Estado: listo para firmar. Certificado válido y signtool disponible.'
+  return
+}
+
+if (-not $Files -or $Files.Count -eq 0) {
+  throw 'Indica al menos un archivo para firmar.'
+}
+
+# Servidores de sellado de tiempo (RFC3161). Se prueban en orden.
+$timestamps = @(
+  'http://timestamp.digicert.com',
+  'http://timestamp.sectigo.com',
+  'http://timestamp.globalsign.com/tsa/r6advanced1',
+  'http://timestamp.ssl.com'
+)
 
 function Invoke-Sign([string]$file) {
-  $base = @('sign', '/fd', 'SHA256') + @('/tr', $timestamp, '/td', 'SHA256')
-  if ($pfx) {
-    $base += @('/f', $pfx)
-    if ($pfxPassword) { $base += @('/p', $pfxPassword) }
-  } else {
-    $base += @('/sha1', $thumbprint)
-  }
-  $base += $file
-
-  & $signtool @base
-  if ($LASTEXITCODE -ne 0) {
-    # Segundo intento con otro servidor de sellado de tiempo.
-    $alt = @('sign', '/fd', 'SHA256') + @('/tr', $timestampAlt, '/td', 'SHA256')
+  $signed = $false
+  foreach ($ts in $timestamps) {
+    $cmd = @('sign', '/fd', 'SHA256', '/tr', $ts, '/td', 'SHA256')
     if ($pfx) {
-      $alt += @('/f', $pfx)
-      if ($pfxPassword) { $alt += @('/p', $pfxPassword) }
+      $cmd += @('/f', $pfx)
+      if ($pfxPassword) { $cmd += @('/p', $pfxPassword) }
     } else {
-      $alt += @('/sha1', $thumbprint)
+      $cmd += @('/sha1', $cert.Thumbprint)
     }
-    $alt += $file
-    & $signtool @alt
-    if ($LASTEXITCODE -ne 0) { throw "No se pudo firmar: $file" }
-  }
+    $cmd += $file
 
-  & $signtool verify /pa /all $file
+    & $signtool @cmd 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+      $signed = $true
+      break
+    }
+    Write-Output "  sellado con $ts no disponible, probando otro…"
+  }
+  if (-not $signed) { throw "No se pudo firmar: $file" }
+
+  & $signtool verify /pa /all $file 2>&1 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "La firma no se pudo verificar: $file" }
 
   $signature = Get-AuthenticodeSignature -FilePath $file
@@ -97,7 +197,6 @@ function Invoke-Sign([string]$file) {
 }
 
 foreach ($file in $Files) {
-  $full = (Resolve-Path $file).Path
-  if (-not (Test-Path $full)) { throw "No existe el archivo: $file" }
-  Invoke-Sign $full
+  if (-not (Test-Path $file)) { throw "No existe el archivo: $file" }
+  Invoke-Sign ((Resolve-Path $file).Path)
 }

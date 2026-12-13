@@ -25,6 +25,7 @@
     "build:zip": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-package.ps1",
     "build:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1",
     "build:linux": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-linux.ps1",
+    "sign:check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign.ps1 -Check",
     "publish:release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
     "install:app": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1"
   }

@@ -2,14 +2,54 @@
 
 Windows muestra **“Windows protegió tu PC”** o **“Editor desconocido”** porque
 `SharIA.exe` y `SharIA-Setup.exe` no llevan una firma de código. Eso no se
-arregla desde el código: hace falta un certificado de firma de editor.
+arregla desde el código: hace falta un certificado de firma de editor emitido
+por una autoridad de certificación (CA). No se puede generar uno “de verdad”
+en el propio proyecto.
 
-El proyecto ya está preparado: `scripts/sign.ps1` firma y verifica los
-ejecutables, y los tres builds (`build-exe.ps1`, `build-package.ps1`,
+El proyecto ya está preparado y **probado**: `scripts/sign.ps1` firma los
+ejecutables con SHA-256 y sellado de tiempo RFC3161, comprueba la firma al
+terminar y los tres builds (`build-exe.ps1`, `build-package.ps1`,
 `build-installer.ps1`) lo llaman automáticamente si hay certificado. Sin
 certificado, el build sigue funcionando y solo omite la firma.
 
-Hay dos caminos.
+---
+
+## Estado en este equipo (verificado)
+
+- `signtool.exe` instalado (Windows SDK 10.0.26100, x64). ✔
+- Servidores de sellado de tiempo DigiCert y Sectigo accesibles. ✔
+- `scripts/sign.ps1` probado con un certificado temporal autofirmado:
+  firma correcta, sellado de tiempo correcto y `Status: Valid`. ✔
+- **No hay ningún certificado de firma de código instalado todavía.** ✘
+
+Falta únicamente el certificado. En cuanto lo tengas, los binarios salen
+firmados con un solo comando.
+
+---
+
+## Cómo funciona (sin sorpresas)
+
+```powershell
+# ¿Está todo listo? No firma nada, solo comprueba.
+npm run sign:check
+
+# Compila y firma SharIA.exe + SharIA-Setup.exe.
+$env:SHARIA_SIGN_THUMBPRINT = 'HUELLA_SIN_ESPACIOS'
+npm run build:setup
+
+# Publica la release con los binarios firmados.
+npm run publish:release
+```
+
+`sign.ps1` comprueba antes de firmar que el certificado:
+
+- tiene el uso **Firma de código** (Code Signing EKU),
+- incluye la **clave privada**,
+- está **vigente** (fecha de inicio y caducidad),
+- permite **Digital Signature** en Key Usage.
+
+Si algo falla, lo dice claro. Con `-Require` el build se detiene en vez de
+publicar algo sin firmar.
 
 ---
 
@@ -80,7 +120,8 @@ Certificado propio emitido a tu nombre como “Open Source Developer”. Se firm
 en tu PC con SimplySign (tarjeta virtual en la nube, sin lector USB).
 
 - Comprar: **https://shop.certum.eu/open-source-code-signing-on-simplysign.html**
-- Precio: **49 € brutos/año** (IVA incluido).
+- Precio orientativo: **49 € brutos/año** (IVA incluido); confirma el precio
+  actual en la tienda.
 - Requisitos: app **SimplySign** en el móvil, **SimplySign Desktop** en el PC,
   documento de identidad y demostrar que el proyecto es open source.
 - Verificación: **https://support.certum.eu/en/code-signing-required-documents/**
@@ -89,12 +130,14 @@ en tu PC con SimplySign (tarjeta virtual en la nube, sin lector USB).
 
 1. Instala SimplySign Desktop e inicia sesión (monta el certificado en el
    almacén de Windows).
-2. Averigua la huella del certificado:
+2. Comprueba que SharIA lo detecta y que sirve:
 
 ```powershell
 Get-ChildItem Cert:\CurrentUser\My |
   Where-Object { $_.Subject -like '*Open Source Developer*' } |
   Select-Object Subject, Thumbprint
+
+npm run sign:check
 ```
 
 3. Compila con la huella configurada:
@@ -105,11 +148,35 @@ npm run build:setup
 ```
 
 El build firma `SharIA.exe`, el del ZIP y `SharIA-Setup.exe`, y comprueba que
-la firma es válida.
+la firma es válida. Después, `npm run publish:release` sustituye los archivos
+de la release.
+
+> Si SimplySign monta el certificado en otro almacén o como token, usa
+> `SHARIA_SIGN_PFX` con el `.pfx` exportado y su contraseña.
 
 > Nota: con un certificado nuevo, SmartScreen puede seguir avisando hasta que
 > el archivo acumule descargas. Lo que desaparece desde el primer día es
 > “Editor desconocido”: Windows mostrará tu nombre.
+
+---
+
+## Opción C — Ya tengo un certificado
+
+Si tienes un `.pfx` (o `.p12`):
+
+```powershell
+$env:SHARIA_SIGN_PFX = 'C:\ruta\sharia.pfx'
+$env:SHARIA_SIGN_PFX_PASSWORD = 'la-contraseña'
+npm run sign:check
+npm run build:setup
+npm run publish:release
+```
+
+Si está instalado en Windows (token USB, SimplySign, Azure Key Vault…), usa
+`SHARIA_SIGN_THUMBPRINT` como en la Opción B.
+
+**Importante:** no subas el `.pfx` ni la contraseña al repositorio. La carpeta
+`keys/` solo contiene la clave de Android y está ignorada por Git.
 
 ---
 
@@ -120,7 +187,24 @@ Get-AuthenticodeSignature dist\SharIA-Setup.exe |
   Select-Object Status, StatusMessage, @{n='Firmante';e={$_.SignerCertificate.Subject}}
 ```
 
-Debe salir `Status: Valid` y el nombre del editor.
+Debe salir `Status: Valid` y el nombre del editor. También puedes usar:
+
+```powershell
+& "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe" verify /pa /all dist\SharIA-Setup.exe
+```
+
+---
+
+## Qué cambia al firmar
+
+- **Windows** deja de decir “Editor desconocido” y muestra tu nombre o el de
+  la fundación.
+- **El SHA-256 de los binarios cambia**: hay que regenerar `SHA256SUMS.txt` y
+  volver a subir los assets. `publish-release.ps1` lo hace solo.
+- **La actualización automática no se ve afectada**: el parche pequeño se firma
+  con Ed25519 y su propio SHA-256, independiente de Authenticode.
+- **SmartScreen**: la reputación se gana con descargas. Un certificado **EV**
+  (más caro) da reputación inmediata; uno estándar, no.
 
 ---
 
@@ -134,3 +218,4 @@ Debe salir `Status: Valid` y el nombre del editor.
 
 Si no hay ninguna, la firma se omite sin romper el build. Con `-Require` el
 build falla si no puede firmar (útil para una release oficial).
+Con `-Check` solo comprueba y no modifica nada.

@@ -30,6 +30,18 @@ jobs:
             node --check "$file"
           done
 
+      - name: Comprobar scripts de PowerShell
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $failed = @()
+          Get-ChildItem scripts -Filter *.ps1 -Recurse | ForEach-Object {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $failed += "$($_.FullName): $($errors[0].Message)" }
+          }
+          if ($failed) { $failed | ForEach-Object { Write-Error $_ }; exit 1 }
+
       - name: Pruebas del adaptador y del enrutador
         run: node test-providers.mjs
 
