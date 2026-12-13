@@ -17,6 +17,8 @@ $zip = Join-Path $root 'dist\SharIA-public.zip'
 $linux = Join-Path $root 'dist\SharIA-Linux-x86_64.tar.gz'
 $linuxArm = Join-Path $root 'dist\SharIA-Linux-aarch64.tar.gz'
 $hasArm = Test-Path $linuxArm
+$apk = Join-Path $root 'dist\SharIA-Android.apk'
+$hasApk = Test-Path $apk
 $checksums = Join-Path $root 'dist\SHA256SUMS.txt'
 
 foreach ($file in @($setup, $zip, $linux)) {
@@ -62,6 +64,7 @@ $shaZip = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 $shaLinux = (Get-FileHash $linux -Algorithm SHA256).Hash.ToLower()
 $shaLinuxArm = if ($hasArm) { (Get-FileHash $linuxArm -Algorithm SHA256).Hash.ToLower() } else { '' }
 $shaApp = (Get-FileHash $appPackage -Algorithm SHA256).Hash.ToLower()
+$shaApk = if ($hasApk) { (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower() } else { '' }
 
 # Archivo de huellas que usa el actualizador como respaldo si GitHub no
 # devuelve el digest del asset. Formato estándar de sha256sum.
@@ -72,6 +75,7 @@ $checksumLines = @(
   "$shaApp  SharIA-app-$version.tar.gz"
 )
 if ($hasArm) { $checksumLines += "$shaLinuxArm  SharIA-Linux-aarch64.tar.gz" }
+if ($hasApk) { $checksumLines += "$shaApk  SharIA-Android.apk" }
 $checksumText = $checksumLines -join "`n"
 [IO.File]::WriteAllText($checksums, $checksumText + "`n", (New-Object System.Text.UTF8Encoding($false)))
 
@@ -101,14 +105,15 @@ Linux ARM64: SharIA-Linux-aarch64.tar.gz
 "@ })
 
 Novedades de esta versión
-  - Ya no dependes de una sola nube: AI_PROVIDER permite Gemini, OpenAI, Groq, cualquier API compatible (LM Studio, OpenRouter…) y Ollama en local. En modo auto, si un proveedor se queda sin cupo o falla, SharIA pasa solo al siguiente.
-  - Memoria persistente: SharIA recuerda lo que le pides y lo consulta entre reinicios. Se guarda en memory.json dentro de tu carpeta de datos.
-  - Tareas programadas: pídele «cada lunes a las 9 resúmeme las noticias» o una fecha concreta. Se ejecutan solas; por seguridad, lo que requeriría permiso se deniega.
-  - Panel de Memoria y Tareas en la interfaz web, con crear, pausar, ejecutar y borrar sin escribir comandos.
-  - Linux ARM64: nuevo SharIA-Linux-aarch64.tar.gz para Raspberry Pi y servidores ARM de 64 bits.
-  - PWA mejorada: service worker con caché de la cáscara, atajos en el manifest y pantalla completa en iPhone/iPad.
-  - 148 pruebas automáticas, CI en Windows y Linux, paquetes reproducibles y política de privacidad publicada en docs/PRIVACIDAD.md.
-  - Se mantienen el agente con niveles de seguridad y CONFIRMO, la actualización pequeña firmada (Ed25519, SHA-256 y rollback), el APK de Android, el QR, Tailscale y la clave local automática.
+  - Móvil: la app ya no se queda en negro al abrirla por segunda vez. Guarda solo la dirección del PC y entra directa al chat; si el PC no responde, muestra «Reintentar» y «Cambiar dirección».
+  - El QR usa la IP directa del PC (funciona aunque la Wi-Fi no tenga internet) y deja el nombre sslip.io como respaldo.
+  - La app Android ya se actualiza sola: consulta el manifiesto cada 6 horas (y al abrir), descarga la versión nueva, comprueba su SHA-256 y abre el instalador. Solo queda pulsar «Instalar».
+  - PWA: service worker v3, sin pantallas en blanco; se actualiza al volver a la app y cada 30 minutos.
+  - 151 pruebas automáticas, CI en Windows y Linux, paquetes reproducibles y política de privacidad publicada en docs/PRIVACIDAD.md.
+  - Se mantienen el agente con niveles de seguridad y CONFIRMO, la actualización pequeña firmada (Ed25519, SHA-256 y rollback), el QR, Tailscale y la clave local automática.
+
+  APK de Android: SharIA-Android.apk (también en la web, con actualización automática)
+  https://angelmoonblosson-max.github.io/sharia/apk/SharIA-Android.apk
 
   El APK necesita el PC encendido y en la misma Wi-Fi (o conectado por Tailscale): la IA
   sigue corriendo en tu PC, el móvil es la ventana.
@@ -122,6 +127,7 @@ SHA-256 instalador: $shaSetup
 SHA-256 ZIP: $shaZip
 SHA-256 Linux: $shaLinux
 $(if ($hasArm) { "SHA-256 Linux ARM64: $shaLinuxArm" })
+$(if ($hasApk) { "SHA-256 APK: $shaApk" })
 "@
 
 $payload = @{
@@ -158,7 +164,8 @@ foreach ($asset in $assets) {
       $asset.name -eq 'SharIA-Linux-x86_64.tar.gz' -or $asset.name -eq 'SharIA-Linux-aarch64.tar.gz' -or
       $asset.name -eq 'SHA256SUMS.txt' -or
       $asset.name -eq 'update-manifest.json' -or $asset.name -eq 'update-manifest.json.sig' -or
-      $asset.name -like 'SharIA-app-*.tar.gz') {
+      $asset.name -eq 'SharIA-Android.apk' -or
+      $asset.name -like 'SharIA-app-*.tar.gz' -or $asset.name -like 'SharIA-*-Android.apk') {
     Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$slug/releases/assets/$($asset.id)" -Headers $headers -TimeoutSec 30
     Write-Output "asset anterior borrado: $($asset.name)"
   }
@@ -172,6 +179,13 @@ $uploads = @(
 if ($hasArm) {
   $uploads += @{ Path = $linuxArm; Name = 'SharIA-Linux-aarch64.tar.gz'; Type = 'application/gzip' }
 }
+if ($hasApk) {
+  $apkName = "SharIA-$version-Android.apk"
+  $uploads += @{ Path = $apk; Name = 'SharIA-Android.apk'; Type = 'application/vnd.android.package-archive' }
+  if (Test-Path (Join-Path $root "dist\$apkName")) {
+    $uploads += @{ Path = (Join-Path $root "dist\$apkName"); Name = $apkName; Type = 'application/vnd.android.package-archive' }
+  }
+}
 $uploads += @(
   @{ Path = $appPackage; Name = "SharIA-app-$version.tar.gz"; Type = 'application/gzip' },
   @{ Path = $manifest; Name = 'update-manifest.json'; Type = 'application/json' },
@@ -183,8 +197,18 @@ foreach ($item in $uploads) {
   $size = [math]::Round((Get-Item $item.Path).Length / 1MB, 1)
   Write-Output "Subiendo $($item.Name) ($size MB)..."
   $url = "https://uploads.github.com/repos/$slug/releases/$($release.id)/assets?name=$($item.Name)"
-  Invoke-RestMethod -Method Post -Uri $url -Headers $headers -InFile $item.Path -ContentType $item.Type -TimeoutSec 1200 | Out-Null
-  Write-Output "  subido"
+  try {
+    Invoke-RestMethod -Method Post -Uri $url -Headers $headers -InFile $item.Path -ContentType $item.Type -TimeoutSec 1200 | Out-Null
+    Write-Output "  subido"
+  } catch {
+    # Si otro proceso (CI, otra ejecución) ya subió ese asset, se conserva y se sigue.
+    $ex = $_.Exception.Message
+    if ($ex -match 'already_exists') {
+      Write-Output "  ya existía (se conserva): $($item.Name)"
+    } else {
+      throw
+    }
+  }
 }
 
 Write-Output ''

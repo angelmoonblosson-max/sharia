@@ -45,8 +45,10 @@ $stageExe = Join-Path $stage 'SharIA.exe'
 if ((Test-Path $sign) -and (Test-Path $stageExe)) { & $sign $stageExe }
 
 Write-Output 'Compilando SharIA-Setup.exe...'
+$version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
+Write-Output "Versión del instalador: $version"
 if (Test-Path $setup) { Remove-Item $setup -Force }
-& $iscc (Join-Path $PSScriptRoot 'installer.iss')
+& $iscc "/DAppVersion=$version" (Join-Path $PSScriptRoot 'installer.iss')
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setup)) {
   throw 'La compilación del instalador falló.'
 }
