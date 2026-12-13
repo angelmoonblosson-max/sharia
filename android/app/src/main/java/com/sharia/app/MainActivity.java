@@ -343,7 +343,7 @@ public class MainActivity extends Activity {
 
     private void showError(int code) {
         String saved = prefs.getString(PREF_URL, "");
-        errorAddress.setText(saved);
+        errorAddress.setText(originOf(saved));
 
         String detail;
         switch (code) {
@@ -470,7 +470,7 @@ public class MainActivity extends Activity {
 
         EditText urlField = new EditText(this);
         urlField.setHint("http://192.168.1.7:8787");
-        urlField.setText(prefs.getString(PREF_URL, ""));
+        urlField.setText(originOf(prefs.getString(PREF_URL, "")));
         urlField.setSingleLine(true);
         box.addView(urlField);
 
