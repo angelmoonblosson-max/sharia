@@ -104,13 +104,14 @@ GitHub Actions (Windows runner). We can build and sign in CI.
 
 ### Después de la aprobación (lo hago yo)
 
-- Crear el proyecto y la política de firma en SignPath.
-- Añadir `.github/workflows/release.yml` que:
-  1. compila `SharIA.exe` con `csc.exe`,
-  2. arma el ZIP y el instalador con Inno Setup,
-  3. envía los artefactos a SignPath,
-  4. publica los archivos firmados en la Release.
-- Verificar la firma con `Get-AuthenticodeSignature`.
+El workflow y las configuraciones ya están preparados:
+
+- `.github/workflows/signpath.yml` — compila, firma en dos fases y verifica.
+- `docs/signpath/sharia-exe.xml` — configuración para `SharIA.exe`.
+- `docs/signpath/sharia-setup.xml` — configuración para `SharIA-Setup.exe`.
+- `docs/SIGNPATH.md` — pasos exactos, variables y secretos.
+
+Solo hay que rellenar el token y las variables en GitHub y lanzar el workflow.
 
 ---
 
