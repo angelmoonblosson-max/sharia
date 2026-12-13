@@ -31,18 +31,39 @@ $code = [int]$parts[0] * 10000 + [int]$parts[1] * 100 + $patch
 $dir = Join-Path $root 'apk'
 New-Item -ItemType Directory -Path $dir -Force | Out-Null
 $dest = Join-Path $dir 'SharIA-Android.apk'
+$manifest = Join-Path $dir 'latest.json'
+
+$hash = (Get-FileHash $Apk -Algorithm SHA256).Hash.ToLower()
+
+# No repetir el commit si el APK publicado ya es exactamente este.
+if (Test-Path $manifest) {
+    try {
+        $old = Get-Content $manifest -Raw | ConvertFrom-Json
+        if ($old.sha256 -eq $hash -and [int]$old.versionCode -eq $code) {
+            Write-Output "Sin cambios: el APK $version ya esta publicado."
+            return
+        }
+    } catch { }
+}
+
 Copy-Item $Apk $dest -Force
 
-$hash = (Get-FileHash $dest -Algorithm SHA256).Hash.ToLower()
+# Un APK es un ZIP: evita publicar una pagina de error con extension .apk.
+$bytes = [IO.File]::ReadAllBytes($dest)
+if ($bytes.Length -lt 4096 -or $bytes[0] -ne 0x50 -or $bytes[1] -ne 0x4B) {
+    throw "El archivo no parece un APK valido: $dest"
+}
+
 $json = [ordered]@{
     versionName = $version
     versionCode = $code
     apk         = 'https://angelmoonblosson-max.github.io/sharia/apk/SharIA-Android.apk'
     sha256      = $hash
-    publishedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    publishedAt = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",
+        [Globalization.CultureInfo]::InvariantCulture)
 } | ConvertTo-Json
 
-[IO.File]::WriteAllText((Join-Path $dir 'latest.json'), $json + "`n",
+[IO.File]::WriteAllText($manifest, $json + "`n",
     (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Output "APK $version (codigo $code)"

@@ -590,12 +590,13 @@
         <ul class="ticks">
           <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> Los mismos chats y archivos que en el PC</li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> El QR lleva la clave: no hay que escribirla</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> Se actualiza sola: solo pulsas «Instalar»</li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> Por Wi-Fi en casa o por Tailscale fuera</li>
         </ul>
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Android.apk">
+          <a class="btn btn-primary" href="apk/SharIA-Android.apk">
             <svg class="icon" aria-hidden="true"><use href="#i-android"></use></svg>
-            Descargar APK <span class="btn-note">22 KB</span>
+            Descargar APK <span class="btn-note">29 KB</span>
           </a>
           <a class="btn btn-ghost" href="#instalar">Cómo conectarlo</a>
         </div>
@@ -675,14 +676,14 @@
             <div><h3>Android 6+</h3><p>App propia, no navegador</p></div>
             <span class="badge">Nuevo</span>
           </div>
-          <p class="os-file">SharIA-Android.apk · 22 KB</p>
+          <p class="os-file">SharIA-Android.apk · 29 KB</p>
           <ul>
             <li>Recuerda la dirección y la clave</li>
             <li>Chat a pantalla completa, sin barra</li>
             <li>Acepta IP, sslip.io o Tailscale</li>
-            <li>Se actualiza instalando el APK nuevo encima</li>
+            <li>Se actualiza sola; solo pulsas «Instalar»</li>
           </ul>
-          <a class="btn btn-primary btn-block" href="https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Android.apk">
+          <a class="btn btn-primary btn-block" href="apk/SharIA-Android.apk">
             <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
             Descargar APK
           </a>
@@ -835,10 +836,11 @@
 
     const base = "https://github.com/angelmoonblosson-max/sharia/releases/latest/download/";
     if (isAndroid) {
-      link.href = base + "SharIA-Android.apk";
+      // El APK de la web es el mismo que consulta la app para actualizarse.
+      link.href = "apk/SharIA-Android.apk";
       label.textContent = "Descargar para Android";
       if (icon) icon.setAttribute("href", "#i-android");
-      if (alt) alt.href = base + "SharIA-Android.apk";
+      if (alt) alt.href = "apk/SharIA-Android.apk";
     } else if (isLinux) {
       link.href = base + "SharIA-Linux-x86_64.tar.gz";
       label.textContent = "Descargar para Linux";

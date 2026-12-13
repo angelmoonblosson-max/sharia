@@ -8,9 +8,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.widget.Toast;
 
@@ -52,7 +55,9 @@ final class Updater {
     private final Activity activity;
     private final SharedPreferences prefs;
     private final BroadcastReceiver receiver;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean closed = false;
+    private boolean finishing = false;
 
     Updater(Activity activity) {
         this.activity = activity;
@@ -71,11 +76,30 @@ final class Updater {
 
         IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
         if (Build.VERSION.SDK_INT >= 33) {
-            activity.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            // El aviso lo manda el gestor de descargas del sistema, otro proceso:
+            // con RECEIVER_NOT_EXPORTED no llegaria nunca.
+            activity.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
         } else {
             activity.registerReceiver(receiver, filter);
         }
     }
+
+    private final Runnable pollDownload = new Runnable() {
+        @Override
+        public void run() {
+            if (closed) return;
+            long id = prefs.getLong(K_DL_ID, -1);
+            if (id == -1) return;
+            int status = downloadStatus(id);
+            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                finishDownload(id);
+            } else if (status == DownloadManager.STATUS_FAILED || status == -1) {
+                clearDownload();
+            } else {
+                handler.postDelayed(this, 3_000);
+            }
+        }
+    };
 
     /** Cada 6 horas como mucho, sin molestar. */
     void check() {
@@ -89,7 +113,7 @@ final class Updater {
                 prefs.edit().putLong(K_LAST, System.currentTimeMillis()).apply();
                 handleManifest(json);
             } catch (Exception ignored) {
-                /* Sin internet o sin manifiesto: se reintenta en la próxima. */
+                /* Sin internet o sin manifiesto: se reintenta en la proxima. */
             }
         }, "sharia-update").start();
     }
@@ -100,11 +124,16 @@ final class Updater {
         long ready = prefs.getLong(K_READY_ID, 0);
         if (ready != 0 && allowedToInstall()) {
             installReady(ready);
+            return;
         }
+        // Si el aviso del sistema no llego (pasa en algunos Android), se mira
+        // el estado de la descarga directamente.
+        if (prefs.getLong(K_DL_ID, -1) != -1) watchDownload();
     }
 
     void close() {
         closed = true;
+        handler.removeCallbacks(pollDownload);
         try {
             activity.unregisterReceiver(receiver);
         } catch (Exception ignored) { }
@@ -128,20 +157,53 @@ final class Updater {
         if (skipCode == code && System.currentTimeMillis() - skipAt < SKIP_MS) return;
 
         if (prefs.getLong(K_READY_ID, 0) != 0) return;
-        if (prefs.getLong(K_DL_ID, -1) != -1) {
-            DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
-            try {
-                android.database.Cursor cursor = dm.query(
-                        new DownloadManager.Query().setFilterById(prefs.getLong(K_DL_ID, -1)));
-                boolean running = cursor != null && cursor.moveToFirst() &&
-                        cursor.getInt(cursor.getColumnIndex(DownloadManager.COLUMN_STATUS))
-                                == DownloadManager.STATUS_RUNNING;
-                if (cursor != null) cursor.close();
-                if (running) return;
-            } catch (Exception ignored) { }
+        long pending = prefs.getLong(K_DL_ID, -1);
+        if (pending != -1) {
+            int status = downloadStatus(pending);
+            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                activity.runOnUiThread(() -> finishDownload(pending));
+                return;
+            }
+            if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING) {
+                watchDownload();
+                return;
+            }
+            // Fallo o descarga perdida: se borra y se vuelve a intentar.
+            clearDownload();
         }
 
         download(apk, name, hash, code);
+    }
+
+    private void watchDownload() {
+        handler.removeCallbacks(pollDownload);
+        handler.post(pollDownload);
+    }
+
+    private int downloadStatus(long id) {
+        DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+        if (dm == null) return -1;
+        Cursor cursor = null;
+        try {
+            cursor = dm.query(new DownloadManager.Query().setFilterById(id));
+            if (cursor != null && cursor.moveToFirst()) {
+                return cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        return -1;
+    }
+
+    private void clearDownload() {
+        handler.removeCallbacks(pollDownload);
+        prefs.edit()
+                .remove(K_DL_ID)
+                .remove(K_DL_HASH)
+                .remove(K_DL_CODE)
+                .remove(K_READY_ID)
+                .apply();
     }
 
     private void download(String url, String versionName, String hash, long code) {
@@ -164,40 +226,53 @@ final class Updater {
                     .putString(K_DL_HASH, hash)
                     .putLong(K_DL_CODE, code)
                     .apply();
+            watchDownload();
         } catch (Exception error) {
             /* Se reintenta en la próxima comprobación. */
         }
     }
 
     private void finishDownload(long id) {
-        if (closed) return;
-        String expected = prefs.getString(K_DL_HASH, "");
-        DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
-
-        Uri uri;
+        if (closed || finishing) return;
+        if (prefs.getLong(K_READY_ID, 0) != 0) return;
+        finishing = true;
         try {
-            uri = dm.getUriForDownloadedFile(id);
-        } catch (Exception error) {
-            uri = null;
-        }
-        if (uri == null) {
-            prefs.edit().remove(K_DL_ID).remove(K_DL_HASH).remove(K_DL_CODE).apply();
-            return;
-        }
+            String expected = prefs.getString(K_DL_HASH, "");
+            DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm == null) {
+                clearDownload();
+                return;
+            }
 
-        if (!expected.isEmpty() && !expected.equals(sha256(uri))) {
-            toast("La descarga no coincide con la firma esperada. Se canceló.");
-            try { dm.remove(id); } catch (Exception ignored) { }
-            prefs.edit().remove(K_DL_ID).remove(K_DL_HASH).remove(K_DL_CODE).apply();
-            return;
-        }
+            Uri uri;
+            try {
+                uri = dm.getUriForDownloadedFile(id);
+            } catch (Exception error) {
+                uri = null;
+            }
+            if (uri == null) {
+                clearDownload();
+                return;
+            }
 
-        prefs.edit().putLong(K_READY_ID, id).apply();
-        if (!allowedToInstall()) {
-            askForPermission(prefs.getLong(K_DL_CODE, 0));
-            return;
+            // Sin hash no se instala nada: el manifiesto siempre lo trae.
+            if (expected.length() != 64 || !expected.equals(sha256(uri))) {
+                toast("La descarga no coincide con la firma esperada. Se canceló.");
+                try { dm.remove(id); } catch (Exception ignored) { }
+                clearDownload();
+                return;
+            }
+
+            handler.removeCallbacks(pollDownload);
+            prefs.edit().putLong(K_READY_ID, id).apply();
+            if (!allowedToInstall()) {
+                askForPermission(prefs.getLong(K_DL_CODE, 0));
+                return;
+            }
+            installReady(id);
+        } finally {
+            finishing = false;
         }
-        installReady(id);
     }
 
     private void installReady(long id) {
@@ -253,8 +328,8 @@ final class Updater {
                     prefs.edit()
                             .putLong(K_SKIP_CODE, code)
                             .putLong(K_SKIP_AT, System.currentTimeMillis())
-                            .remove(K_READY_ID)
                             .apply();
+                    clearDownload();
                 })
                 .show();
     }
