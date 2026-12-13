@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
     private LinearLayout errorView;
     private TextView errorDetail;
     private TextView errorAddress;
+    private Updater updater;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable loadTimeout = new Runnable() {
@@ -247,6 +248,10 @@ public class MainActivity extends Activity {
         } else {
             load(appUrl(saved));
         }
+
+        // Actualizaciones: comprueba, descarga y abre el instalador solo.
+        updater = new Updater(this);
+        updater.check();
     }
 
     private String versionName() {
@@ -654,11 +659,15 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (updater != null) updater.onResume();
     }
 
     @Override
     protected void onDestroy() {
         mainHandler.removeCallbacks(loadTimeout);
+        if (updater != null) {
+            updater.close();
+        }
         if (web != null) {
             web.destroy();
         }

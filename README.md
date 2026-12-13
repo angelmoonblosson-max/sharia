@@ -290,6 +290,14 @@ En Android también puedes instalar SharIA como una **app normal** (no una pesta
 - Está firmada con una clave propia de SharIA, no con la de depuración: las versiones nuevas se instalan encima sin desinstalar.
 - En iPhone/iPad no hay APK; usa la PWA del paso 4.
 
+### Actualizaciones automáticas
+
+- **Android (APK)**: la app consulta `https://angelmoonblosson-max.github.io/sharia/apk/latest.json` cada 6 horas (y al abrir). Si hay una versión nueva, la descarga sola, comprueba su **SHA-256** y abre el instalador de Android. El único toque que queda es **Instalar**, porque Android no permite saltárselo.
+- La primera vez Android pedirá permitir **«Instalar apps desconocidas»** para SharIA. Si no lo permites, la app muestra un aviso con un botón a los Ajustes y continúa después sola.
+- La actualización va firmada con la misma clave que la instalada: Android rechaza cualquier APK que no sea auténtico.
+- **iPhone/iPad y PWA**: la app web se actualiza sola al abrir, porque el service worker pide primero la versión al PC y solo usa la caché si no hay conexión.
+- Para publicar un APK nuevo: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-apk.ps1`. Copia el APK a `apk\`, escribe el manifiesto con su hash y lo sube.
+
 - El dominio se genera con la IP actual del PC (`sharia.TU_IP.sslip.io`) y siempre apunta a ella. Si el celular no lo abre (por ejemplo, sin internet), debajo del QR aparece la IP como respaldo.
 - Los dos tienen que estar en la **misma Wi-Fi** y el PC encendido con SharIA abierta.
 - `--mobile` reinicia el motor escuchando en la red local (`0.0.0.0`), abre el puerto 8787 en el firewall y **recuerda el modo**: al reiniciar el PC, SharIA vuelve a arrancar en modo móvil y el celular sigue entrando. Para volver a solo PC usa `SharIA.exe --local`.
