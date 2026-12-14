@@ -22,6 +22,7 @@ import { createUsageTracker } from './usage.mjs';
 import { openApiDocument } from './openapi.mjs';
 import { MemoryStore, createMemoryHandlers } from './memory.mjs';
 import { JobStore, createJobHandlers } from './jobs.mjs';
+import { loadUiConfig, saveUiConfig, sanitizeUi, uiPromptBlock, uiByteSize } from './ui-config.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Arranque y estado                                                  */
@@ -156,6 +157,10 @@ const sessions = new SessionStore({
 /** Herramientas locales (solo si el agente está activado). */
 const memoryStore = new MemoryStore({ file: path.join(config.dataDir, 'memory.json') });
 const jobHandlers = {};
+
+/** Personalización compartida por el PC y el móvil. */
+const uiPath = path.join(config.dataDir, 'ui.json');
+let uiConfig = loadUiConfig(uiPath);
 
 const jobStore = new JobStore({
   file: path.join(config.dataDir, 'jobs.json'),
@@ -1190,7 +1195,7 @@ async function handleAgent(req, res) {
   attachFilesToLastUser(contents, attachments);
 
   const system = [
-    ...resolveSystemParts(body, systemParts),
+    ...resolveSystemParts(body, systemParts, wantsPersonalization(req)),
     buildAgentSystem({
       workdir: config.agentWorkdir,
       allowShell: config.agentAllowShell,
@@ -1257,7 +1262,7 @@ async function handleAgent(req, res) {
         for await (const event of ai.stream({
           models: fastModels,
           contents,
-          systemParts: [...resolveSystemParts(body, systemParts), memoryBlock, buildFastSystem()].filter(Boolean),
+          systemParts: [...resolveSystemParts(body, systemParts, wantsPersonalization(req)), memoryBlock, buildFastSystem()].filter(Boolean),
           temperature: temperature ?? 0.5,
           maxTokens: maxTokens ?? 900,
           topP,
@@ -1314,7 +1319,7 @@ async function handleAgent(req, res) {
           gemini: ai,
           models: fastModelChain(model),
           contents,
-          systemParts: [...resolveSystemParts(body, systemParts), memoryBlock, buildMiniSystem()].filter(Boolean),
+          systemParts: [...resolveSystemParts(body, systemParts, wantsPersonalization(req)), memoryBlock, buildMiniSystem()].filter(Boolean),
           tools,
           declarations: MINI_DECLARATIONS,
           emit,
@@ -1416,13 +1421,38 @@ async function handleAgent(req, res) {
   }
 }
 
-function resolveSystemParts(body, systemParts) {
+function resolveSystemParts(body, systemParts, personalize = false) {
   const parts = [...systemParts];
   if (typeof body.system === 'string' && body.system.trim()) parts.push(body.system);
   if (typeof body.systemInstruction === 'string' && body.systemInstruction.trim()) {
     parts.push(body.systemInstruction);
   }
+  if (personalize) {
+    const block = uiPromptBlock(uiConfig);
+    if (block) parts.push(block);
+  }
   return parts;
+}
+
+/** La interfaz marca sus peticiones para recibir la personalidad elegida. */
+function wantsPersonalization(req) {
+  return req.headers['x-sharia-ui'] === '1';
+}
+
+async function handleUiGet(req, res) {
+  sendJson(res, 200, { ok: true, ui: uiConfig }, corsHeaders(req));
+}
+
+async function handleUiPut(req, res) {
+  requireRateLimit(req);
+  const body = await readJson(req);
+  const next = sanitizeUi(body?.ui ?? body);
+  if (uiByteSize(next) > 700_000) {
+    throw new ApiError(413, 'La personalización con imágenes ocupa demasiado.', 'payload_too_large');
+  }
+  uiConfig = saveUiConfig(uiPath, next);
+  log('Personalización actualizada.');
+  sendJson(res, 200, { ok: true, ui: uiConfig }, corsHeaders(req));
 }
 
 async function handleNativeChat(req, res) {
@@ -1440,7 +1470,7 @@ async function handleNativeChat(req, res) {
   const thinkingBudget = parseThinking(body);
 
   const { contents: newContents, systemParts } = normalizeMessages(body.messages);
-  const system = resolveSystemParts(body, systemParts);
+  const system = resolveSystemParts(body, systemParts, wantsPersonalization(req));
 
   if (sessionId && body.reset === true) sessions.clear(sessionId);
   const history = sessionId ? sessions.getOrCreate(sessionId).contents : [];
@@ -1603,7 +1633,7 @@ async function handleOpenAIChat(req, res) {
     const thinkingBudget = parseThinking(body);
 
     const { contents: newContents, systemParts } = normalizeMessages(body.messages);
-    const system = resolveSystemParts(body, systemParts);
+    const system = resolveSystemParts(body, systemParts, wantsPersonalization(req));
 
     if (sessionId && body.reset === true) sessions.clear(sessionId);
     const history = sessionId ? sessions.getOrCreate(sessionId).contents : [];
@@ -2121,6 +2151,14 @@ async function route(req, res) {
     }
     if (pathname === '/v1/memory') {
       await handleMemory(req, res);
+      return;
+    }
+    if (pathname === '/v1/ui' && req.method === 'GET') {
+      await handleUiGet(req, res);
+      return;
+    }
+    if (pathname === '/v1/ui' && (req.method === 'PUT' || req.method === 'POST')) {
+      await handleUiPut(req, res);
       return;
     }
     if (pathname === '/v1/tasks') {

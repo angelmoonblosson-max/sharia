@@ -1920,6 +1920,389 @@
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 </style>
+<style id="studioStyles">
+  /* ====================== Estudio de personalización ====================== */
+  #studioDialog {
+    width: min(1120px, 96vw);
+    height: min(780px, 92vh);
+    max-height: 92vh;
+    display: none;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+  #studioDialog[open] { display: grid; }
+  .studio-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px 22px 16px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 80%), #060606;
+  }
+  .studio-head h2 { margin: 4px 0 0; font-size: 21px; letter-spacing: -0.02em; }
+  .studio-head p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .studio-head .studio-close {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--muted);
+    width: 32px; height: 32px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .studio-head .studio-close:hover { color: var(--white); border-color: var(--line-2); }
+  .studio-body {
+    display: grid;
+    grid-template-columns: 196px minmax(0, 1fr) 252px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+  .studio-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 12px 10px;
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+    background: #050505;
+  }
+  .studio-tab {
+    display: block;
+    width: 100%;
+    padding: 10px 11px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .studio-tab:hover { color: var(--white); background: #0d0d0d; }
+  .studio-tab.is-active {
+    background: var(--ui-accent, #fff);
+    color: var(--ui-accent-ink, #000);
+    font-weight: 700;
+  }
+  .studio-tab small {
+    display: block;
+    font-family: var(--mono);
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.62;
+    margin-top: 2px;
+  }
+  .studio-panes { overflow-y: auto; padding: 20px 24px 28px; }
+  .studio-pane { display: none; }
+  .studio-pane.is-active { display: block; animation: rise 0.16s ease both; }
+  .studio-pane > h3 {
+    margin: 0 0 4px;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+  }
+  .studio-pane > .studio-sub {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .studio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .studio-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .studio-field.full { grid-column: 1 / -1; }
+  .studio-field > label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted-2);
+  }
+  .studio-input,
+  .studio-select,
+  .studio-area {
+    width: 100%;
+    box-sizing: border-box;
+    background: #0b0b0b;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--ui-radius, 16px) * 0.45);
+    color: var(--text);
+    padding: 10px 11px;
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+  .studio-area { min-height: 92px; resize: vertical; line-height: 1.55; }
+  .studio-input:focus, .studio-select:focus, .studio-area:focus {
+    border-color: var(--ui-accent, #fff);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent, #fff) 16%, transparent);
+  }
+  .studio-hint { color: var(--muted-2); font-size: 11px; line-height: 1.5; }
+  .studio-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #090909;
+  }
+  .studio-switch b { font-size: 12.5px; font-weight: 600; display: block; }
+  .studio-switch small { display: block; color: var(--muted-2); font-size: 11px; margin-top: 3px; line-height: 1.45; }
+  .studio-switch input[type="checkbox"] {
+    width: 38px; height: 22px;
+    flex: 0 0 auto;
+    appearance: none;
+    background: #1d1d1d;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .studio-switch input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #777;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .studio-switch input[type="checkbox"]:checked { background: var(--ui-accent, #fff); border-color: var(--ui-accent, #fff); }
+  .studio-switch input[type="checkbox"]:checked::after { transform: translateX(16px); background: var(--ui-accent-ink, #000); }
+  .studio-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .studio-chip {
+    border: 1px solid var(--line-2);
+    background: #0b0b0b;
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .studio-chip:hover { color: var(--white); border-color: #4a4a4a; }
+  .studio-chip.is-active {
+    background: var(--ui-accent, #fff);
+    color: var(--ui-accent-ink, #000);
+    border-color: var(--ui-accent, #fff);
+    font-weight: 700;
+  }
+  .studio-swatches { display: flex; flex-wrap: wrap; gap: 7px; }
+  .studio-swatch {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    box-shadow: 0 0 0 1px #333 inset;
+    cursor: pointer;
+    padding: 0;
+  }
+  .studio-swatch.is-active { border-color: var(--ui-accent, #fff); box-shadow: 0 0 0 2px #050505, 0 0 0 3px var(--ui-accent, #fff); }
+  .studio-range-row { display: flex; align-items: center; gap: 12px; }
+  .studio-range-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--ui-accent, #fff);
+    height: 4px;
+    cursor: pointer;
+  }
+  .studio-range-row output {
+    min-width: 44px;
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+  }
+  .studio-files { display: flex; gap: 8px; flex-wrap: wrap; }
+  .studio-file-btn {
+    border: 1px solid var(--line-2);
+    background: #0b0b0b;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .studio-file-btn:hover { border-color: var(--ui-accent, #fff); }
+  .studio-media {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .studio-media-preview {
+    width: 40px; height: 40px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    background: #0a0a0a;
+    background-size: cover;
+    background-position: center;
+    font-size: 20px;
+    color: var(--text);
+  }
+  .studio-media-preview.has-image { color: transparent; }
+  .studio-link-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 30px 30px 34px;
+    gap: 6px;
+    align-items: center;
+    padding: 7px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #090909;
+    margin-bottom: 7px;
+  }
+  .studio-link-row input[type="text"] {
+    background: #0b0b0b;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 7px 8px;
+    font: inherit;
+    font-size: 12px;
+    min-width: 0;
+  }
+  .studio-link-row input[type="checkbox"] { accent-color: var(--ui-accent, #fff); width: 16px; height: 16px; justify-self: center; }
+  .studio-mini {
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 6px;
+    width: 28px; height: 28px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .studio-mini:hover { color: var(--white); border-color: #4a4a4a; }
+  .studio-preview {
+    border-left: 1px solid var(--line);
+    background: #050505;
+    padding: 18px 16px;
+    overflow-y: auto;
+  }
+  .studio-preview > small {
+    display: block;
+    font-family: var(--mono);
+    font-size: 8.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted-2);
+    margin-bottom: 12px;
+  }
+  .sp-card {
+    border: 1px solid var(--line);
+    border-radius: calc(var(--ui-radius, 16px) * 0.8);
+    background: #080808;
+    padding: 13px;
+    font-family: var(--ui-font, var(--sans));
+  }
+  .sp-head { display: flex; align-items: center; gap: 9px; padding-bottom: 11px; border-bottom: 1px solid var(--line); }
+  .sp-logo {
+    width: 26px; height: 26px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: #000;
+    border: 1px solid #333;
+    font-size: 14px;
+    background-size: cover;
+    background-position: center;
+  }
+  .sp-head b { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; display: block; }
+  .sp-head small { display: block; color: var(--muted-2); font-size: 8.5px; margin-top: 2px; }
+  .sp-line { display: flex; gap: 8px; margin-top: 12px; }
+  .sp-avatar {
+    width: 24px; height: 24px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: calc(var(--ui-radius, 16px) * 0.4);
+    background: var(--ui-accent, #fff);
+    color: var(--ui-accent-ink, #000);
+    font-family: var(--mono);
+    font-size: 8px;
+    font-weight: 800;
+    background-size: cover;
+    background-position: center;
+  }
+  .sp-bubble { font-size: 11.5px; line-height: var(--ui-line, 1.7); color: #e6e6e6; }
+  .sp-user {
+    margin: 12px 0 0 auto;
+    width: fit-content;
+    max-width: 88%;
+    background: linear-gradient(160deg, #202020, #161616);
+    border: 1px solid #343434;
+    border-radius: var(--ui-radius, 16px) var(--ui-radius, 16px) 4px var(--ui-radius, 16px);
+    padding: 8px 10px;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .sp-send {
+    margin-top: 14px;
+    padding: 9px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--line-2);
+    border-radius: calc(var(--ui-radius, 16px) * 0.6);
+    color: var(--muted-2);
+    font-size: 10.5px;
+  }
+  .sp-send i {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--ui-accent, #fff);
+    box-shadow: 0 4px 14px var(--ui-glow-color, rgba(255, 255, 255, 0.25));
+  }
+  .studio-foot {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--line);
+    background: #050505;
+  }
+  .studio-foot .studio-status { color: var(--muted-2); font-size: 11px; margin-right: auto; line-height: 1.4; }
+  .studio-foot .studio-status.ok { color: #9fe6b0; }
+  .studio-foot .studio-status.bad { color: var(--danger); }
+  .studio-danger { color: #d98b8b; border-color: #3a2020; }
+  .studio-danger:hover { background: #2a1414; border-color: #5a2525; color: #ffb3b3; }
+  @media (max-width: 1000px) {
+    .studio-body { grid-template-columns: 180px minmax(0, 1fr); }
+    .studio-preview { display: none; }
+  }
+  @media (max-width: 720px) {
+    #studioDialog {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      inset: 0;
+      border-radius: 0;
+      border: 0;
+    }
+    .studio-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
+    .studio-nav {
+      flex-direction: row;
+      gap: 5px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      overflow-x: auto;
+      padding: 9px;
+    }
+    .studio-tab { width: auto; flex: 0 0 auto; white-space: nowrap; padding: 8px 11px; }
+    .studio-tab small { display: none; }
+    .studio-panes { padding: 16px 16px 24px; }
+    .studio-grid { grid-template-columns: 1fr; }
+    .studio-foot { padding: 10px 12px; flex-wrap: wrap; }
+    .studio-foot .studio-status { width: 100%; }
+  }
+</style>
 </head>
 <body>
 <div class="scrim" id="scrim" aria-hidden="true"></div>
@@ -1985,6 +2368,15 @@
           <rect x="14" y="14" width="7" height="7" rx="1.5" />
         </svg>
       </a>
+
+      <button class="icon-btn" id="studioOpen" title="Personalizar SharIA" aria-label="Personalizar SharIA">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0" />
+          <circle cx="16" cy="7" r="2" />
+          <circle cx="10" cy="12" r="2" />
+          <circle cx="18" cy="17" r="2" />
+        </svg>
+      </button>
 
       <div class="model-wrap">
         <select class="model" id="modelSelect" aria-label="Modelo" title="Modelo"></select>
@@ -2166,6 +2558,251 @@
       </form>
       <div id="taskList" class="data-list"></div>
     </section>
+  </div>
+</dialog>
+
+<dialog id="studioDialog" aria-labelledby="studioTitle">
+  <div class="studio-head">
+    <div>
+      <div class="eyebrow">Personalización total</div>
+      <h2 id="studioTitle">Tu SharIA, a tu manera</h2>
+      <p>Nombre, personalidad, aspecto, tipografía y menú. Se guarda en tu PC y también se aplica en el móvil.</p>
+    </div>
+    <button class="studio-close" id="studioClose" type="button" title="Cerrar" aria-label="Cerrar">✕</button>
+  </div>
+
+  <div class="studio-body">
+    <nav class="studio-nav" aria-label="Secciones de personalización">
+      <button class="studio-tab is-active" data-studio-tab="identidad" type="button">Identidad<small>Nombre, avatar y logo</small></button>
+      <button class="studio-tab" data-studio-tab="personalidad" type="button">Personalidad<small>Cómo te habla</small></button>
+      <button class="studio-tab" data-studio-tab="aspecto" type="button">Aspecto<small>Color, luz y forma</small></button>
+      <button class="studio-tab" data-studio-tab="tipografia" type="button">Tipografía<small>Fuente y lectura</small></button>
+      <button class="studio-tab" data-studio-tab="menu" type="button">Menú<small>Enlaces y barra</small></button>
+      <button class="studio-tab" data-studio-tab="css" type="button">CSS propio<small>Control avanzado</small></button>
+    </nav>
+
+    <div class="studio-panes">
+      <section class="studio-pane is-active" data-studio-pane="identidad">
+        <h3>Identidad</h3>
+        <p class="studio-sub">El nombre, el saludo y la cara de tu IA. Puedes usar una imagen propia como avatar y como logotipo.</p>
+        <div class="studio-grid">
+          <div class="studio-field">
+            <label for="uiName">Nombre de la IA</label>
+            <input class="studio-input" id="uiName" type="text" maxlength="32" placeholder="SharIA" autocomplete="off" />
+          </div>
+          <div class="studio-field">
+            <label for="uiTagline">Frase corta</label>
+            <input class="studio-input" id="uiTagline" type="text" maxlength="60" placeholder="IA local · PC y móvil" autocomplete="off" />
+          </div>
+          <div class="studio-field full">
+            <label for="uiWelcome">Mensaje de bienvenida</label>
+            <input class="studio-input" id="uiWelcome" type="text" maxlength="90" placeholder="¿En qué puedo ayudarte?" autocomplete="off" />
+            <span class="studio-hint">Si pones tu nombre en el perfil, el saludo usará «Hola, tu nombre».</span>
+          </div>
+          <div class="studio-field">
+            <label for="uiAvatarEmoji">Avatar (emoji o inicial)</label>
+            <input class="studio-input" id="uiAvatarEmoji" type="text" maxlength="4" placeholder="IA" autocomplete="off" />
+            <div class="studio-files">
+              <button class="studio-file-btn" id="uiAvatarPick" type="button">Subir imagen…</button>
+              <button class="studio-file-btn" id="uiAvatarClear" type="button">Quitar</button>
+            </div>
+            <div class="studio-media">
+              <span class="studio-media-preview" id="uiAvatarPreview" aria-hidden="true">IA</span>
+              <span class="studio-hint">Se recorta a 256 px. Sin fondo transparente si la imagen lo tiene.</span>
+            </div>
+          </div>
+          <div class="studio-field">
+            <label for="uiLogoEmoji">Logotipo (emoji o inicial)</label>
+            <input class="studio-input" id="uiLogoEmoji" type="text" maxlength="4" placeholder="✦" autocomplete="off" />
+            <div class="studio-files">
+              <button class="studio-file-btn" id="uiLogoPick" type="button">Subir imagen…</button>
+              <button class="studio-file-btn" id="uiLogoClear" type="button">Quitar</button>
+            </div>
+            <div class="studio-media">
+              <span class="studio-media-preview" id="uiLogoPreview" aria-hidden="true">✦</span>
+              <span class="studio-hint">Aparece en la barra lateral y en la pantalla de inicio.</span>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="uiAvatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+        <input type="file" id="uiLogoFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+      </section>
+
+      <section class="studio-pane" data-studio-pane="personalidad">
+        <h3>Personalidad</h3>
+        <p class="studio-sub">Escribe con tus palabras cómo quieres que te hable. La personalidad cambia el estilo, nunca la verdad ni las reglas de seguridad.</p>
+        <div class="studio-switch" style="margin-bottom:14px">
+          <span>
+            <b>Usar una personalidad</b>
+            <small>Se añade a cada respuesta del chat y del agente.</small>
+          </span>
+          <input type="checkbox" id="uiPersonaOn" />
+        </div>
+        <div class="studio-chips" id="uiPresets"></div>
+        <div class="studio-field">
+          <label for="uiPersonaPrompt">Cómo quieres que te hable</label>
+          <textarea class="studio-area" id="uiPersonaPrompt" maxlength="2000" rows="6"
+            placeholder="Ej.: Háblame como un gatito cariñoso: usa «miau» de vez en cuando y frases cortas."></textarea>
+          <span class="studio-hint">Ejemplos: «como un pirata», «como un mentor exigente», «lo más breve posible», «con humor seco». Cuanto más concreto, mejor.</span>
+        </div>
+      </section>
+
+      <section class="studio-pane" data-studio-pane="aspecto">
+        <h3>Aspecto e iluminación</h3>
+        <p class="studio-sub">Color de acento, luz de fondo, resplandor, esquinas y ancho de la barra. Se ve al instante en toda la app.</p>
+        <div class="studio-grid">
+          <div class="studio-field">
+            <label for="uiAccent">Color de acento</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input type="color" id="uiAccent" value="#ffffff" style="width:44px;height:38px;background:transparent;border:1px solid var(--line);border-radius:8px;padding:2px;cursor:pointer" aria-label="Color de acento" />
+              <input class="studio-input" id="uiAccentHex" type="text" maxlength="7" value="#ffffff" spellcheck="false" aria-label="Color en hexadecimal" />
+            </div>
+            <div class="studio-swatches" id="uiSwatches" style="margin-top:4px"></div>
+          </div>
+          <div class="studio-field">
+            <label for="uiDensity">Densidad</label>
+            <select class="studio-select" id="uiDensity">
+              <option value="compacta">Compacta</option>
+              <option value="comoda">Cómoda</option>
+              <option value="amplia">Amplia</option>
+            </select>
+            <span class="studio-hint">Cuánto aire hay entre mensajes y en el menú.</span>
+          </div>
+          <div class="studio-field">
+            <label for="uiBrightness">Luz de fondo</label>
+            <div class="studio-range-row">
+              <input type="range" id="uiBrightness" min="0" max="70" step="1" value="16" />
+              <output id="uiBrightnessOut">16</output>
+            </div>
+          </div>
+          <div class="studio-field">
+            <label for="uiGlow">Resplandor del acento</label>
+            <div class="studio-range-row">
+              <input type="range" id="uiGlow" min="0" max="100" step="1" value="42" />
+              <output id="uiGlowOut">42</output>
+            </div>
+          </div>
+          <div class="studio-field">
+            <label for="uiRadius">Redondeo de esquinas</label>
+            <div class="studio-range-row">
+              <input type="range" id="uiRadius" min="0" max="26" step="1" value="16" />
+              <output id="uiRadiusOut">16</output>
+            </div>
+          </div>
+          <div class="studio-field">
+            <label for="uiWidth">Ancho de la barra lateral</label>
+            <div class="studio-range-row">
+              <input type="range" id="uiWidth" min="220" max="340" step="2" value="278" />
+              <output id="uiWidthOut">278</output>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="studio-pane" data-studio-pane="tipografia">
+        <h3>Tipografía</h3>
+        <p class="studio-sub">Fuente del sistema (sin descargas externas), tamaño del texto y espacio entre líneas.</p>
+        <div class="studio-grid">
+          <div class="studio-field full">
+            <label for="uiFont">Fuente</label>
+            <select class="studio-select" id="uiFont">
+              <option value="sistema">Sistema · limpia y neutra</option>
+              <option value="humana">Humana · Segoe UI</option>
+              <option value="geometrica">Geométrica · Trebuchet</option>
+              <option value="serif">Serif · Georgia</option>
+              <option value="mono">Monoespaciada · Consolas</option>
+              <option value="redondeada">Redondeada · Trebuchet suave</option>
+              <option value="manuscrita">Manuscrita · Segoe Script</option>
+              <option value="elegante">Elegante · Palatino</option>
+            </select>
+          </div>
+          <div class="studio-field">
+            <label for="uiFontSize">Tamaño del texto</label>
+            <div class="studio-range-row">
+              <input type="range" id="uiFontSize" min="13" max="19" step="0.5" value="15.5" />
+              <output id="uiFontSizeOut">15,5</output>
+            </div>
+          </div>
+          <div class="studio-field">
+            <label for="uiLine">Interlineado</label>
+            <div class="studio-range-row">
+              <input type="range" id="uiLine" min="1.4" max="2" step="0.05" value="1.7" />
+              <output id="uiLineOut">1,70</output>
+            </div>
+          </div>
+          <div class="studio-field full">
+            <div class="studio-switch">
+              <span>
+                <b>Vista previa</b>
+                <small id="uiFontSample" style="font-size:15.5px;color:var(--text)">Así se ve una respuesta de SharIA: clara, directa y sin adornos.</small>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="studio-pane" data-studio-pane="menu">
+        <h3>Menú y barra</h3>
+        <p class="studio-sub">Decide qué aparece en la barra lateral, cómo se llaman los enlaces y en qué orden. El resto de la app no cambia.</p>
+        <div class="studio-switch" style="margin-bottom:8px">
+          <span><b>Botón «Nuevo chat»</b><small>El botón grande de arriba.</small></span>
+          <input type="checkbox" id="uiMenuNewChat" />
+        </div>
+        <div class="studio-switch" style="margin-bottom:8px">
+          <span><b>Buscador de chats</b><small>Filtra tus conversaciones.</small></span>
+          <input type="checkbox" id="uiMenuSearch" />
+        </div>
+        <div class="studio-switch" style="margin-bottom:16px">
+          <span><b>Lista de recientes</b><small>El historial de conversaciones.</small></span>
+          <input type="checkbox" id="uiMenuRecent" />
+        </div>
+        <label class="studio-field" style="margin-bottom:8px">Enlaces de la barra</label>
+        <div id="uiLinks"></div>
+        <span class="studio-hint">La visibilidad y el nombre se aplican al guardar. Usa ↑ ↓ para cambiar el orden.</span>
+      </section>
+
+      <section class="studio-pane" data-studio-pane="css">
+        <h3>CSS propio</h3>
+        <p class="studio-sub">Control avanzado para quien quiera ir más allá. Se inyecta al final de los estilos de la app.</p>
+        <div class="studio-field">
+          <label for="uiCss">Tus estilos</label>
+          <textarea class="studio-area" id="uiCss" maxlength="8000" rows="12" spellcheck="false"
+            placeholder="Ejemplo:&#10;.bubble { letter-spacing: 0.01em; }&#10;.msg.user .bubble { background: #1b1b1b; }"></textarea>
+          <span class="studio-hint">No se permiten @import ni recursos externos. Las variables disponibles: --ui-accent, --ui-radius, --ui-font, --ui-size, --ui-line.</span>
+        </div>
+      </section>
+    </div>
+
+    <aside class="studio-preview" aria-label="Vista previa">
+      <small>Vista previa</small>
+      <div class="sp-card">
+        <div class="sp-head">
+          <span class="sp-logo" id="spLogo">✦</span>
+          <span>
+            <b id="spName">SharIA</b>
+            <small id="spTagline">IA local · PC y móvil</small>
+          </span>
+        </div>
+        <div class="sp-line">
+          <span class="sp-avatar" id="spAvatar">IA</span>
+          <div class="sp-bubble" id="spWelcome">¿En qué puedo ayudarte?</div>
+        </div>
+        <div class="sp-user">Escríbeme como quieras.</div>
+        <div class="sp-line">
+          <span class="sp-avatar" aria-hidden="true">IA</span>
+          <div class="sp-bubble">Aquí estoy. Dime qué necesitas y lo hago.</div>
+        </div>
+        <div class="sp-send"><span>Escribe un mensaje…</span><i aria-hidden="true"></i></div>
+      </div>
+      <p class="studio-hint" style="margin-top:12px">La vista previa usa el mismo color, fuente y redondeo que la app real.</p>
+    </aside>
+
+    <div class="studio-foot">
+      <span class="studio-status" id="uiStatus" role="status"></span>
+      <button class="btn studio-danger" id="uiReset" type="button">Restaurar</button>
+      <button class="btn" id="uiCancel" type="button">Cancelar</button>
+      <button class="btn primary" id="uiSave" type="button">Guardar cambios</button>
+    </div>
   </div>
 </dialog>
 
@@ -2745,8 +3382,8 @@
     wrapper.id = 'welcome';
     wrapper.innerHTML = `
       <div class="welcome-mark" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="eyebrow">Sesión local · Gemini</div>
-      <h1>${name ? `Hola, ${escapeHtml(name)}` : '¿En qué puedo ayudarte?'}</h1>
+      <div class="eyebrow">Sesión local</div>
+      <h1>${name ? `Hola, ${escapeHtml(name)}` : escapeHtml(uiCurrent.identity.welcome)}</h1>
       <p>Pregunta, escribe código o pide que trabaje en tu PC. Puede crear archivos, ejecutar comandos y comprobar que todo funciona.</p>
       <div class="welcome-profile">
         <span>${escapeHtml(summary[0])}</span><i>·</i>
@@ -2763,6 +3400,7 @@
       </div>`;
 
     wrapper.querySelector('#welcomeEdit').addEventListener('click', () => openProfile(false));
+    paintMark(wrapper.querySelector('.welcome-mark'), uiCurrent.identity.logo, '<i></i><i></i><i></i>');
     return wrapper;
   }
 
@@ -2780,7 +3418,7 @@
     if (!chat || chat.messages.length === 0) {
       messagesEl.append(buildWelcome());
       bindSuggestions();
-      document.title = 'SharIA';
+      document.title = uiCurrent.identity.name;
     } else {
       for (const message of chat.messages) {
         if (message.role !== 'user' && message.role !== 'assistant') continue;
@@ -2791,7 +3429,7 @@
           tools: Array.isArray(message.tools) ? message.tools : [],
         });
       }
-      document.title = `${chat.title} · SharIA`;
+      document.title = `${chat.title} · ${uiCurrent.identity.name}`;
     }
 
     scrollToBottom(true);
@@ -2805,7 +3443,7 @@
 
     const avatar = document.createElement('div');
     avatar.className = 'avatar';
-    avatar.textContent = 'IA';
+    paintMark(avatar, uiCurrent.identity.avatar, 'IA');
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
@@ -3459,7 +4097,11 @@
 
       const response = await fetch(useAgent ? '/v1/agent' : '/v1/chat', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': state.key },
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': state.key,
+          'x-sharia-ui': '1',
+        },
         body: JSON.stringify(body),
         signal: state.controller.signal,
       });
@@ -3932,9 +4574,669 @@
     }
   }
 
+  /* ---------------------- Personalización total --------------------- */
+
+  const STUDIO_FONTS = {
+    sistema: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    humana: '"Segoe UI", "Helvetica Neue", Arial, sans-serif',
+    geometrica: '"Century Gothic", "Trebuchet MS", "Segoe UI", sans-serif',
+    serif: 'Georgia, "Times New Roman", serif',
+    mono: 'ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace',
+    redondeada: '"Trebuchet MS", "Segoe UI", "Verdana", sans-serif',
+    manuscrita: '"Segoe Script", "Comic Sans MS", cursive',
+    elegante: '"Palatino Linotype", "Book Antiqua", Georgia, serif',
+  };
+
+  const STUDIO_PRESETS = [
+    { id: 'libre', label: 'Libre', prompt: '' },
+    { id: 'gatito', label: 'Gatito', prompt: 'Háblame como un gatito cariñoso y juguetón: usa «miau» de vez en cuando, frases cortas y mucha ternura, sin dejar de ser útil y precisa.' },
+    { id: 'pirata', label: 'Pirata', prompt: 'Háblame como un pirata del Caribe: «arr», «grumete», «botín», con humor y bravura, pero sin perder precisión ni claridad.' },
+    { id: 'mentor', label: 'Mentor', prompt: 'Háblame como un mentor sereno y exigente: directo, cálido, con un ejemplo cuando ayude y un siguiente paso claro al final.' },
+    { id: 'cientifico', label: 'Científico', prompt: 'Háblame como un científico riguroso: define los términos, distingue hechos de hipótesis y di cuánta incertidumbre hay.' },
+    { id: 'poeta', label: 'Poético', prompt: 'Háblame con un tono poético y sobrio: imágenes breves y precisas, sin florituras que oculten el dato.' },
+    { id: 'sarcastico', label: 'Sarcástico', prompt: 'Háblame con sarcasmo seco e ingenioso, sin insultar ni menospreciar; la información sigue siendo exacta y útil.' },
+    { id: 'breve', label: 'Breve', prompt: 'Responde lo más breve posible: la respuesta en la primera línea y detalles solo si los pido.' },
+  ];
+
+  const UI_DEFAULT = {
+    schema: 1,
+    identity: {
+      name: 'SharIA',
+      tagline: 'IA local · PC y móvil',
+      avatar: '',
+      logo: '',
+      welcome: '¿En qué puedo ayudarte?',
+    },
+    persona: { enabled: false, prompt: '', preset: 'libre' },
+    theme: {
+      accent: '#ffffff', glow: 42, brightness: 16, radius: 16,
+      density: 'comoda', width: 278, customCss: '',
+    },
+    typography: { font: 'sistema', size: 15.5, line: 1.7 },
+    menu: {
+      newChat: true, search: true, recent: true,
+      links: [
+        { id: 'memoria', label: 'Memoria', visible: true },
+        { id: 'tareas', label: 'Tareas', visible: true },
+        { id: 'panel', label: 'Panel', visible: true },
+        { id: 'personalizar', label: 'Personalizar', visible: true },
+      ],
+    },
+  };
+
+  const uiClone = (value) => JSON.parse(JSON.stringify(value));
+  let uiCurrent = uiClone(UI_DEFAULT);
+  let uiDraft = uiClone(UI_DEFAULT);
+  const uiDialog = $('studioDialog');
+
+  function uiMerge(raw) {
+    const base = uiClone(UI_DEFAULT);
+    if (!raw || typeof raw !== 'object') return base;
+    return {
+      identity: { ...base.identity, ...(raw.identity || {}) },
+      persona: { ...base.persona, ...(raw.persona || {}) },
+      theme: { ...base.theme, ...(raw.theme || {}) },
+      typography: { ...base.typography, ...(raw.typography || {}) },
+      menu: {
+        ...base.menu,
+        ...(raw.menu || {}),
+        links: Array.isArray(raw.menu?.links) && raw.menu.links.length
+          ? raw.menu.links.map((link) => ({
+              id: link.id,
+              label: String(link.label || ''),
+              visible: link.visible !== false,
+            }))
+          : base.menu.links,
+      },
+    };
+  }
+
+  function hexToRgb(hex) {
+    const clean = String(hex || '').replace('#', '');
+    const full = clean.length === 3
+      ? clean.split('').map((char) => char + char).join('')
+      : clean.padEnd(6, '0').slice(0, 6);
+    const number = Number.parseInt(full, 16);
+    if (!Number.isFinite(number)) return { r: 255, g: 255, b: 255 };
+    return { r: (number >> 16) & 255, g: (number >> 8) & 255, b: number & 255 };
+  }
+
+  function rgba(hex, alpha) {
+    const { r, g, b } = hexToRgb(hex);
+    return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
+  }
+
+  function inkFor(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    return luminance > 0.58 ? '#000000' : '#ffffff';
+  }
+
+  function uiSkinCss(ui) {
+    const accent = ui.theme.accent;
+    const ink = inkFor(accent);
+    const glow = ui.theme.glow / 100;
+    const light = ui.theme.brightness / 100;
+    const gap = ui.theme.density === 'compacta' ? 0.78 : ui.theme.density === 'amplia' ? 1.28 : 1;
+    const font = STUDIO_FONTS[ui.typography.font] || STUDIO_FONTS.sistema;
+    const radius = ui.theme.radius;
+    return `
+      :root {
+        --ui-accent: ${accent};
+        --ui-accent-ink: ${ink};
+        --ui-radius: ${radius}px;
+        --ui-gap: ${gap};
+        --ui-font: ${font};
+        --ui-size: ${ui.typography.size}px;
+        --ui-line: ${ui.typography.line};
+        --ui-glow-color: ${rgba(accent, glow * 0.32)};
+        --sidebar-w: ${ui.theme.width}px;
+      }
+      body {
+        font-family: var(--ui-font);
+        background:
+          radial-gradient(1100px 680px at 74% -12%, ${rgba(accent, light * 0.34)}, transparent 62%),
+          radial-gradient(900px 620px at 6% 108%, ${rgba(accent, light * 0.17)}, transparent 58%),
+          #070707;
+      }
+      #newChatBtn[hidden], .search[hidden], .side-label[hidden], #chatList[hidden], .side-links[hidden] { display: none !important; }
+      .has-image { background-size: cover !important; background-position: center !important; color: transparent !important; }
+      .logo.has-image i, .welcome-mark.has-image i { display: none; }
+      .logo .mark-text { font-size: 15px; line-height: 1; }
+      .welcome-mark .mark-text { font-size: 21px; line-height: 1; }
+      .avatar .mark-text { font-size: 10px; line-height: 1; }
+      .msg.assistant .avatar { background: var(--ui-accent); color: var(--ui-accent-ink); }
+      .msg.assistant .avatar.has-image { background-color: #111; }
+      .profile-avatar { background: var(--ui-accent); color: var(--ui-accent-ink); }
+      .send, .btn.primary, .studio-tab.is-active, .studio-chip.is-active, .studio-swatch.is-active {
+        background: var(--ui-accent); color: var(--ui-accent-ink);
+      }
+      .send { box-shadow: 0 6px 20px var(--ui-glow-color); }
+      .send:hover { background: var(--ui-accent); box-shadow: 0 8px 26px ${rgba(accent, Math.min(0.7, glow * 0.5))}; }
+      .send:focus-visible, .btn:focus-visible, .studio-input:focus, .studio-select:focus, .studio-area:focus {
+        outline-color: var(--ui-accent);
+      }
+      .btn:hover, .btn.primary:hover { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-accent-ink); filter: brightness(0.92); }
+      .new-chat:hover { border-color: ${rgba(accent, 0.4 + glow * 0.2)}; }
+      .side-link:hover, .side-tool:hover { color: var(--ui-accent); border-color: ${rgba(accent, 0.35 + glow * 0.2)}; }
+      .profile-card:hover { border-color: ${rgba(accent, 0.3 + glow * 0.2)}; }
+      .suggestion:hover { border-color: ${rgba(accent, 0.4 + glow * 0.25)}; }
+      .suggestion:hover .num { color: var(--ui-accent); }
+      .welcome-mark { box-shadow: 0 0 ${Math.round(24 + glow * 46)}px var(--ui-glow-color), inset 0 0 18px ${rgba(accent, 0.04)}; }
+      .msg.user .bubble { border-radius: var(--ui-radius) var(--ui-radius) 4px var(--ui-radius); font-size: calc(var(--ui-size) - 1px); line-height: var(--ui-line); }
+      .msg.assistant .bubble { font-size: var(--ui-size); line-height: var(--ui-line); }
+      .msg.assistant .avatar { border-radius: calc(var(--ui-radius) * 0.55); }
+      .composer { border-radius: calc(var(--ui-radius) + 1px); }
+      .composer textarea { font-size: calc(var(--ui-size) - 1px); }
+      .new-chat, .btn, .side-link, .side-tool, .profile-card, .suggestion, .studio-tab, .studio-input, .studio-select, .studio-area, .data-item {
+        border-radius: calc(var(--ui-radius) * 0.6);
+      }
+      .msg { margin-bottom: calc(28px * var(--ui-gap)); }
+      #messages { padding-top: calc(30px * var(--ui-gap)); }
+      .side-link { padding: calc(8px * var(--ui-gap)) 6px; }
+      .welcome p { font-size: var(--ui-size); line-height: var(--ui-line); }
+      .sp-bubble, .sp-user { font-family: var(--ui-font); }
+      ${ui.theme.customCss || ''}
+    `;
+  }
+
+  function applySkin(ui) {
+    let style = $('uiSkin');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'uiSkin';
+      document.head.append(style);
+    }
+    style.textContent = uiSkinCss(ui);
+  }
+
+  function paintMark(node, value, fallbackHtml) {
+    if (!node) return;
+    node.classList.remove('has-image');
+    node.style.backgroundImage = '';
+    node.textContent = '';
+    if (!value) {
+      node.innerHTML = fallbackHtml;
+      return;
+    }
+    if (/^data:image\//i.test(value)) {
+      node.classList.add('has-image');
+      node.style.backgroundImage = `url("${value.replace(/"/g, '%22')}")`;
+      return;
+    }
+    const span = document.createElement('span');
+    span.className = 'mark-text';
+    span.textContent = value;
+    node.append(span);
+  }
+
+  function renderSideLinks(links) {
+    const box = document.querySelector('.side-links');
+    if (!box) return;
+    const actions = {
+      memoria: () => openData('memory'),
+      tareas: () => openData('tasks'),
+      panel: () => { location.href = '/panel'; },
+      personalizar: () => openStudio(),
+    };
+    box.textContent = '';
+    for (const link of links) {
+      if (!link.visible || !actions[link.id]) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'side-link';
+      button.textContent = link.label || link.id;
+      button.addEventListener('click', actions[link.id]);
+      box.append(button);
+    }
+    box.hidden = box.children.length === 0;
+  }
+
+  function applyUi(ui) {
+    const clean = uiMerge(ui);
+    applySkin(clean);
+
+    document.querySelectorAll('.brand-text b').forEach((node) => { node.textContent = clean.identity.name; });
+    document.querySelectorAll('.brand-text small').forEach((node) => { node.textContent = clean.identity.tagline; });
+    paintMark(document.querySelector('.logo'), clean.identity.logo, '<i></i><i></i><i></i>');
+    paintMark(document.querySelector('.welcome-mark'), clean.identity.logo, '<i></i><i></i><i></i>');
+
+    document.querySelectorAll('.msg.assistant .avatar').forEach((node) => {
+      paintMark(node, clean.identity.avatar, 'IA');
+    });
+
+    const welcome = $('welcome');
+    if (welcome) {
+      const profileName = (state.profile?.name || '').trim();
+      const title = welcome.querySelector('h1');
+      if (title) title.textContent = profileName ? `Hola, ${profileName}` : clean.identity.welcome;
+    }
+
+    $('newChatBtn').hidden = !clean.menu.newChat;
+    const searchBox = document.querySelector('.search');
+    if (searchBox) searchBox.hidden = !clean.menu.search;
+    const recentLabel = document.querySelector('.side-label');
+    if (recentLabel) recentLabel.hidden = !clean.menu.recent;
+    chatListEl.hidden = !clean.menu.recent;
+    renderSideLinks(clean.menu.links);
+
+    const chat = getActiveChat();
+    document.title = chat ? `${chat.title} — ${clean.identity.name}` : clean.identity.name;
+    renderStudioPreview(clean);
+    return clean;
+  }
+
+  function renderStudioPreview(ui) {
+    if (!$('spName')) return;
+    $('spName').textContent = ui.identity.name;
+    $('spTagline').textContent = ui.identity.tagline;
+    $('spWelcome').textContent = ui.identity.welcome;
+    paintMark($('spLogo'), ui.identity.logo, '✦');
+    paintMark($('spAvatar'), ui.identity.avatar, 'IA');
+    document.querySelectorAll('.sp-avatar').forEach((node, index) => {
+      if (index > 0) paintMark(node, ui.identity.avatar, 'IA');
+    });
+    $('uiFontSample') && ($('uiFontSample').style.fontFamily = STUDIO_FONTS[ui.typography.font] || STUDIO_FONTS.sistema);
+    $('uiFontSample') && ($('uiFontSample').style.fontSize = `${ui.typography.size}px`);
+    $('uiFontSample') && ($('uiFontSample').style.lineHeight = String(ui.typography.line));
+  }
+
+  function renderPresets(activeId) {
+    const box = $('uiPresets');
+    if (!box) return;
+    box.textContent = '';
+    for (const preset of STUDIO_PRESETS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'studio-chip' + (preset.id === activeId ? ' is-active' : '');
+      button.textContent = preset.label;
+      button.addEventListener('click', () => {
+        $('uiPersonaPrompt').value = preset.prompt;
+        $('uiPersonaOn').checked = preset.id !== 'libre';
+        uiDraft.persona.prompt = preset.prompt;
+        uiDraft.persona.enabled = preset.id !== 'libre';
+        uiDraft.persona.preset = preset.id;
+        renderPresets(preset.id);
+        applyUi(uiDraft);
+      });
+      box.append(button);
+    }
+  }
+
+  function renderLinkRows() {
+    const box = $('uiLinks');
+    if (!box) return;
+    box.textContent = '';
+    uiDraft.menu.links.forEach((link, index) => {
+      const row = document.createElement('div');
+      row.className = 'studio-link-row';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 20;
+      input.value = link.label;
+      input.setAttribute('aria-label', `Nombre del enlace ${link.id}`);
+      input.addEventListener('input', () => {
+        uiDraft.menu.links[index].label = input.value;
+        renderSideLinks(uiDraft.menu.links);
+      });
+
+      const visible = document.createElement('input');
+      visible.type = 'checkbox';
+      visible.checked = link.visible;
+      visible.title = 'Visible';
+      visible.setAttribute('aria-label', `Mostrar ${link.id}`);
+      visible.addEventListener('change', () => {
+        uiDraft.menu.links[index].visible = visible.checked;
+        renderSideLinks(uiDraft.menu.links);
+      });
+
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'studio-mini';
+      up.textContent = '↑';
+      up.title = 'Subir';
+      up.disabled = index === 0;
+      up.addEventListener('click', () => {
+        if (index === 0) return;
+        const list = uiDraft.menu.links;
+        [list[index - 1], list[index]] = [list[index], list[index - 1]];
+        renderLinkRows();
+        renderSideLinks(uiDraft.menu.links);
+      });
+
+      const down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'studio-mini';
+      down.textContent = '↓';
+      down.title = 'Bajar';
+      down.disabled = index === uiDraft.menu.links.length - 1;
+      down.addEventListener('click', () => {
+        const list = uiDraft.menu.links;
+        if (index >= list.length - 1) return;
+        [list[index + 1], list[index]] = [list[index], list[index + 1]];
+        renderLinkRows();
+        renderSideLinks(uiDraft.menu.links);
+      });
+
+      row.append(input, visible, up, down);
+      box.append(row);
+    });
+  }
+
+  function fillStudio(ui) {
+    $('uiName').value = ui.identity.name;
+    $('uiTagline').value = ui.identity.tagline;
+    $('uiWelcome').value = ui.identity.welcome;
+    const avatarImage = /^data:image\//i.test(ui.identity.avatar);
+    const logoImage = /^data:image\//i.test(ui.identity.logo);
+    $('uiAvatarEmoji').value = avatarImage ? '' : ui.identity.avatar;
+    $('uiLogoEmoji').value = logoImage ? '' : ui.identity.logo;
+    paintMark($('uiAvatarPreview'), ui.identity.avatar, 'IA');
+    paintMark($('uiLogoPreview'), ui.identity.logo, '✦');
+    $('uiPersonaOn').checked = ui.persona.enabled;
+    $('uiPersonaPrompt').value = ui.persona.prompt;
+    $('uiAccent').value = ui.theme.accent;
+    $('uiAccentHex').value = ui.theme.accent;
+    $('uiGlow').value = ui.theme.glow;
+    $('uiGlowOut').textContent = String(ui.theme.glow);
+    $('uiBrightness').value = ui.theme.brightness;
+    $('uiBrightnessOut').textContent = String(ui.theme.brightness);
+    $('uiRadius').value = ui.theme.radius;
+    $('uiRadiusOut').textContent = String(ui.theme.radius);
+    $('uiWidth').value = ui.theme.width;
+    $('uiWidthOut').textContent = String(ui.theme.width);
+    $('uiDensity').value = ui.theme.density;
+    $('uiFont').value = ui.typography.font;
+    $('uiFontSize').value = ui.typography.size;
+    $('uiFontSizeOut').textContent = String(ui.typography.size).replace('.', ',');
+    $('uiLine').value = ui.typography.line;
+    $('uiLineOut').textContent = Number(ui.typography.line).toFixed(2).replace('.', ',');
+    $('uiMenuNewChat').checked = ui.menu.newChat;
+    $('uiMenuSearch').checked = ui.menu.search;
+    $('uiMenuRecent').checked = ui.menu.recent;
+    $('uiCss').value = ui.theme.customCss;
+    renderPresets(ui.persona.preset || 'libre');
+    renderLinkRows();
+  }
+
+  function syncFromRange(id, out, key, parse = Number) {
+    const input = $(id);
+    input.addEventListener('input', () => {
+      const value = parse(input.value);
+      if (out) $(out).textContent = String(value).replace('.', ',');
+      if (key === 'size') uiDraft.typography.size = value;
+      else if (key === 'line') uiDraft.typography.line = value;
+      else uiDraft.theme[key] = value;
+      applyUi(uiDraft);
+    });
+  }
+
+  function setAccent(value, from) {
+    const clean = /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : uiDraft.theme.accent;
+    uiDraft.theme.accent = clean;
+    if (from !== 'color') $('uiAccent').value = clean;
+    if (from !== 'hex') $('uiAccentHex').value = clean;
+    document.querySelectorAll('.studio-swatch').forEach((swatch) => {
+      swatch.classList.toggle('is-active', swatch.dataset.color === clean);
+    });
+    applyUi(uiDraft);
+  }
+
+  function bindStudioFields() {
+    const textFields = [
+      ['uiName', (value) => { uiDraft.identity.name = value; }],
+      ['uiTagline', (value) => { uiDraft.identity.tagline = value; }],
+      ['uiWelcome', (value) => { uiDraft.identity.welcome = value; }],
+      ['uiAvatarEmoji', (value) => { if (!/^data:image\//i.test(uiDraft.identity.avatar) || value) uiDraft.identity.avatar = value; paintMark($('uiAvatarPreview'), uiDraft.identity.avatar, 'IA'); }],
+      ['uiLogoEmoji', (value) => { if (!/^data:image\//i.test(uiDraft.identity.logo) || value) uiDraft.identity.logo = value; paintMark($('uiLogoPreview'), uiDraft.identity.logo, '✦'); }],
+      ['uiAccentHex', (value) => setAccent(value, 'hex')],
+      ['uiPersonaPrompt', (value) => {
+        uiDraft.persona.prompt = value;
+        uiDraft.persona.preset = 'libre';
+        renderPresets('libre');
+      }],
+      ['uiCss', (value) => { uiDraft.theme.customCss = value; }],
+    ];
+    for (const [id, apply] of textFields) {
+      const input = $(id);
+      input.addEventListener('input', () => {
+        apply(input.value);
+        if (id !== 'uiCss') applyUi(uiDraft);
+        if (id === 'uiCss') applySkin(uiDraft);
+      });
+    }
+
+    $('uiAccent').addEventListener('input', () => setAccent($('uiAccent').value, 'color'));
+    $('uiPersonaOn').addEventListener('change', () => {
+      uiDraft.persona.enabled = $('uiPersonaOn').checked;
+      applyUi(uiDraft);
+    });
+    $('uiDensity').addEventListener('change', () => {
+      uiDraft.theme.density = $('uiDensity').value;
+      applyUi(uiDraft);
+    });
+    $('uiFont').addEventListener('change', () => {
+      uiDraft.typography.font = $('uiFont').value;
+      applyUi(uiDraft);
+    });
+    $('uiMenuNewChat').addEventListener('change', () => {
+      uiDraft.menu.newChat = $('uiMenuNewChat').checked;
+      applyUi(uiDraft);
+    });
+    $('uiMenuSearch').addEventListener('change', () => {
+      uiDraft.menu.search = $('uiMenuSearch').checked;
+      applyUi(uiDraft);
+    });
+    $('uiMenuRecent').addEventListener('change', () => {
+      uiDraft.menu.recent = $('uiMenuRecent').checked;
+      applyUi(uiDraft);
+    });
+
+    syncFromRange('uiGlow', 'uiGlowOut', 'glow');
+    syncFromRange('uiBrightness', 'uiBrightnessOut', 'brightness');
+    syncFromRange('uiRadius', 'uiRadiusOut', 'radius');
+    syncFromRange('uiWidth', 'uiWidthOut', 'width');
+    syncFromRange('uiFontSize', 'uiFontSizeOut', 'size');
+    syncFromRange('uiLine', 'uiLineOut', 'line');
+
+    const swatches = ['#ffffff', '#8b7cff', '#4fd1ff', '#b6f36b', '#ffc857', '#ff8fb8', '#ff6b6b', '#5b9dff'];
+    const box = $('uiSwatches');
+    for (const color of swatches) {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.className = 'studio-swatch';
+      swatch.dataset.color = color;
+      swatch.style.background = color;
+      swatch.title = color;
+      swatch.setAttribute('aria-label', `Usar el color ${color}`);
+      swatch.addEventListener('click', () => setAccent(color, 'both'));
+      box.append(swatch);
+    }
+
+    $('uiAvatarPick').addEventListener('click', () => $('uiAvatarFile').click());
+    $('uiLogoPick').addEventListener('click', () => $('uiLogoFile').click());
+    $('uiAvatarClear').addEventListener('click', () => {
+      uiDraft.identity.avatar = '';
+      $('uiAvatarEmoji').value = '';
+      paintMark($('uiAvatarPreview'), '', 'IA');
+      applyUi(uiDraft);
+    });
+    $('uiLogoClear').addEventListener('click', () => {
+      uiDraft.identity.logo = '';
+      $('uiLogoEmoji').value = '';
+      paintMark($('uiLogoPreview'), '', '✦');
+      applyUi(uiDraft);
+    });
+    $('uiAvatarFile').addEventListener('change', () => uploadStudioImage('avatar'));
+    $('uiLogoFile').addEventListener('change', () => uploadStudioImage('logo'));
+
+    document.querySelectorAll('[data-studio-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('[data-studio-tab]').forEach((node) => node.classList.toggle('is-active', node === tab));
+        document.querySelectorAll('[data-studio-pane]').forEach((pane) => {
+          pane.classList.toggle('is-active', pane.dataset.studioPane === tab.dataset.studioTab);
+        });
+      });
+    });
+
+    $('studioClose').addEventListener('click', closeStudio);
+    $('uiCancel').addEventListener('click', closeStudio);
+    $('uiReset').addEventListener('click', resetStudio);
+    $('uiSave').addEventListener('click', saveStudio);
+    uiDialog.addEventListener('click', (event) => {
+      if (event.target === uiDialog) closeStudio();
+    });
+    uiDialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeStudio();
+    });
+  }
+
+  function uploadStudioImage(kind) {
+    const input = $(kind === 'avatar' ? 'uiAvatarFile' : 'uiLogoFile');
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (!/^image\//.test(file.type)) {
+      setStudioStatus('Ese archivo no es una imagen.', 'bad');
+      return;
+    }
+    if (file.size > 6 * 1024 * 1024) {
+      setStudioStatus('La imagen supera los 6 MB. Usa una más ligera.', 'bad');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const image = new Image();
+      image.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext('2d');
+        const side = Math.min(image.width, image.height);
+        context.drawImage(
+          image,
+          (image.width - side) / 2,
+          (image.height - side) / 2,
+          side,
+          side,
+          0,
+          0,
+          size,
+          size,
+        );
+        const dataUrl = canvas.toDataURL('image/webp', 0.9);
+        if (kind === 'avatar') {
+          uiDraft.identity.avatar = dataUrl;
+          $('uiAvatarEmoji').value = '';
+          paintMark($('uiAvatarPreview'), dataUrl, 'IA');
+        } else {
+          uiDraft.identity.logo = dataUrl;
+          $('uiLogoEmoji').value = '';
+          paintMark($('uiLogoPreview'), dataUrl, '✦');
+        }
+        setStudioStatus('Imagen lista. Guarda para conservarla.', 'ok');
+        applyUi(uiDraft);
+      };
+      image.onerror = () => setStudioStatus('No se pudo leer la imagen.', 'bad');
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function setStudioStatus(text, kind = '') {
+    const status = $('uiStatus');
+    if (!status) return;
+    status.textContent = text;
+    status.className = 'studio-status' + (kind ? ` ${kind}` : '');
+  }
+
+  function openStudio() {
+    if (!state.key) {
+      toast('Primero configura tu perfil y la clave de acceso.');
+      openProfile(false);
+      return;
+    }
+    uiDraft = uiClone(uiCurrent);
+    fillStudio(uiDraft);
+    setStudioStatus('Los cambios se ven al instante. Guarda para conservarlos.');
+    uiDialog.showModal();
+  }
+
+  function closeStudio() {
+    uiDraft = uiClone(uiCurrent);
+    applyUi(uiCurrent);
+    if (uiDialog.open) uiDialog.close();
+  }
+
+  function resetStudio() {
+    uiDraft = uiClone(UI_DEFAULT);
+    fillStudio(uiDraft);
+    applyUi(uiDraft);
+    setStudioStatus('Valores de fábrica cargados. Pulsa «Guardar cambios».');
+  }
+
+  async function saveStudio() {
+    const button = $('uiSave');
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Guardando…';
+    setStudioStatus('');
+    try {
+      const response = await fetch('/v1/ui', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'x-api-key': state.key },
+        body: JSON.stringify({ ui: uiDraft }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error?.message ?? `Error HTTP ${response.status}`);
+      }
+      const data = await response.json();
+      uiCurrent = uiMerge(data.ui);
+      uiDraft = uiClone(uiCurrent);
+      applyUi(uiCurrent);
+      fillStudio(uiCurrent);
+      setStudioStatus('Guardado. Se aplica en el PC y en el móvil.', 'ok');
+      toast('Personalización guardada.');
+      setTimeout(() => {
+        if (uiDialog.open) uiDialog.close();
+      }, 450);
+    } catch (error) {
+      setStudioStatus(error.message || 'No se pudo guardar.', 'bad');
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
+  async function loadUi() {
+    if (!state.key) return;
+    try {
+      const response = await fetch('/v1/ui', { headers: { 'x-api-key': state.key } });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (data.ui) {
+        uiCurrent = uiMerge(data.ui);
+        uiDraft = uiClone(uiCurrent);
+        applyUi(uiCurrent);
+      }
+    } catch {
+      /* Sin conexión con el servidor: se queda el aspecto por defecto. */
+    }
+  }
+
+  function bindStudio() {
+    bindStudioFields();
+    $('studioOpen').addEventListener('click', openStudio);
+  }
+
   /* ----------------------------- Eventos ---------------------------- */
 
   function bindEvents() {
+    bindStudio();
     $('sidebarToggle').addEventListener('click', toggleSidebar);
     $('sideClose').addEventListener('click', () => {
       if (isMobile()) closeSidebarOnMobile();
@@ -4187,6 +5489,7 @@
       return;
     }
 
+    await loadUi();
     await loadModels();
     refreshUsage();
     loadAgentInfo();
@@ -4233,6 +5536,4 @@ if ('serviceWorker' in navigator) {
     }).catch(function () {});
   });
 }
-</script>
-</body>
-</html>
+</scri                                                                                                                                     

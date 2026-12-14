@@ -282,6 +282,79 @@ async function main() {
       assert.match(js, /sharia-shell-v3/);
       assert.match(js, /Sin conexión con el PC/);
     });
+
+    await test('la personalización exige autenticación', async () => {
+      const response = await request('/v1/ui', { key: '' });
+      assert.equal(response.status, 401);
+    });
+
+    await test('la personalización empieza con valores seguros', async () => {
+      const response = await request('/v1/ui');
+      assert.equal(response.status, 200);
+      assert.equal(response.data.ui.identity.name, 'SharIA');
+      assert.equal(response.data.ui.persona.enabled, false);
+      assert.equal(response.data.ui.menu.links.length, 4);
+    });
+
+    await test('guarda identidad, personalidad, aspecto y menú', async () => {
+      const response = await request('/v1/ui', {
+        method: 'PUT',
+        body: {
+          ui: {
+            identity: { name: 'Michi', tagline: 'Gatita doméstica', welcome: '¿Miau? ¿Qué hacemos?' },
+            persona: { enabled: true, prompt: 'Habla como un gatito y termina con miau.', preset: 'gatito' },
+            theme: { accent: '#7C5CFF', glow: 80, brightness: 30, radius: 20, density: 'compacta', width: 300 },
+            typography: { font: 'serif', size: 17, line: 1.8 },
+            menu: {
+              newChat: false,
+              links: [
+                { id: 'personalizar', label: 'Mi estudio' },
+                { id: 'memoria', label: 'Recuerdos', visible: false },
+              ],
+            },
+          },
+        },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.data.ui.identity.name, 'Michi');
+      assert.equal(response.data.ui.theme.accent, '#7c5cff');
+      assert.equal(response.data.ui.persona.enabled, true);
+      assert.match(response.data.ui.persona.prompt, /gatito/);
+      assert.equal(response.data.ui.menu.newChat, false);
+      assert.equal(response.data.ui.menu.links[0].id, 'personalizar');
+      assert.equal(response.data.ui.menu.links[1].visible, false);
+    });
+
+    await test('ui.json queda escrito en la carpeta de datos', async () => {
+      const file = path.join(dataDir, 'ui.json');
+      assert.ok(fs.existsSync(file));
+      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      assert.equal(saved.identity.name, 'Michi');
+    });
+
+    await test('la personalización sobrevive a un reinicio', async () => {
+      await restartServer();
+      const response = await request('/v1/ui');
+      assert.equal(response.status, 200);
+      assert.equal(response.data.ui.identity.name, 'Michi');
+      assert.equal(response.data.ui.typography.font, 'serif');
+      assert.equal(response.data.ui.menu.links[0].label, 'Mi estudio');
+    });
+
+    await test('descarta avatares que no son imágenes', async () => {
+      const response = await request('/v1/ui', {
+        method: 'PUT',
+        body: {
+          ui: {
+            identity: { name: 'Michi', avatar: 'data:text/html;base64,PHNjcmlwdD4=' },
+            theme: { customCss: '@import url("http://malo"); body{}' },
+          },
+        },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.data.ui.identity.avatar, '');
+      assert.equal(response.data.ui.theme.customCss.includes('@import'), false);
+    });
   } finally {
     await stopServer();
     fs.rmSync(dataDir, { recursive: true, force: true });

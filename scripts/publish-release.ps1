@@ -105,12 +105,12 @@ Linux ARM64: SharIA-Linux-aarch64.tar.gz
 "@ })
 
 Novedades de esta versión
-  - Móvil: la app ya no se queda en negro al abrirla por segunda vez. Guarda solo la dirección del PC y entra directa al chat; si el PC no responde, muestra «Reintentar» y «Cambiar dirección».
-  - El QR usa la IP directa del PC (funciona aunque la Wi-Fi no tenga internet) y deja el nombre sslip.io como respaldo.
-  - La app Android ya se actualiza sola: consulta el manifiesto cada 6 horas (y al abrir), descarga la versión nueva, comprueba su SHA-256 y abre el instalador. Solo queda pulsar «Instalar».
-  - PWA: service worker v3, sin pantallas en blanco; se actualiza al volver a la app y cada 30 minutos.
-  - 151 pruebas automáticas, CI en Windows y Linux, paquetes reproducibles y política de privacidad publicada en docs/PRIVACIDAD.md.
+  - Personalización total: nombre, avatar y logotipo propios; personalidad libre (por ejemplo, «como un gatito»), color de acento, luz de fondo, resplandor, redondeo, densidad, tipografía, enlaces del menú y CSS propio.
+  - El estudio de personalización se abre desde el icono de controles o desde «Personalizar». Los cambios se ven al instante; se guardan en ui.json y también visten la página del móvil.
+  - La personalidad solo cambia cómo habla la IA: nunca la verdad, las reglas de seguridad ni lo que puede hacer el agente. Las imágenes se recortan en el navegador y no salen del PC.
+  - 168 pruebas automáticas (saneado, persistencia, reinicio, menú, tipografía y avatares), CI en Windows y Linux, paquetes reproducibles y política de privacidad publicada en docs/PRIVACIDAD.md.
   - Se mantienen el agente con niveles de seguridad y CONFIRMO, la actualización pequeña firmada (Ed25519, SHA-256 y rollback), el QR, Tailscale y la clave local automática.
+  - Móvil: la app entra directa al chat, el QR usa la IP directa del PC y el APK se actualiza solo cada 6 horas con verificación SHA-256.
 
   APK de Android: SharIA-Android.apk (también en la web, con actualización automática)
   https://angelmoonblosson-max.github.io/sharia/apk/SharIA-Android.apk

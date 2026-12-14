@@ -395,6 +395,7 @@ El programa **SharIA** abre directamente el **Centro de control** (`/panel`); de
 - **Chat tipo GPT**: mensajes del usuario a la derecha, respuestas a la izquierda, copiado con un clic y streaming en vivo.
 - **Límite de uso arriba a la derecha**: peticiones restantes del minuto, con barra de progreso y renovación automática.
 - **Personalización inicial** (sin menús de ajustes): idioma, país, jerga y tono. Se puede editar desde tu perfil o desde «Cambiar» en la pantalla de inicio.
+- **Personalización total**: nombre, avatar, logotipo, personalidad (por ejemplo, «como un gatito»), color, luz, tipografía, menú y CSS propio. Se guarda en `ui.json` y también viste el móvil. Ver [docs/PERSONALIZACION.md](docs/PERSONALIZACION.md).
 - **Adjuntar archivos** con el clip, arrastrando o pegando (imágenes, PDF, código, texto…). Se guardan en `uploads/` dentro de la carpeta de trabajo.
 - **Interruptor Preguntar / Auto**: en *Preguntar* la IA te muestra cada acción y espera tu permiso; en *Auto* actúa sola dentro de su carpeta.
 - **Actividad visible**: cada herramienta aparece con su resultado y su salida se puede desplegar.

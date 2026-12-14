@@ -17,6 +17,8 @@
     --muted: #666;
     --line: #e4e4e4;
     --white: #fff;
+    --accent: #0b0b0b;
+    --accent-ink: #fff;
   }
   * { box-sizing: border-box; }
   html, body { min-height: 100%; }
@@ -55,6 +57,8 @@
     font-weight: 900;
     letter-spacing: -2px;
     font-size: 17px;
+    background-size: cover;
+    background-position: center;
   }
   header b { display: block; font-size: 19px; letter-spacing: -.02em; }
   header span { color: #a9a9a9; font-size: 12.5px; }
@@ -119,8 +123,8 @@
   .steps b { color: #000; }
   .pill {
     display: inline-block;
-    background: #0b0b0b;
-    color: #fff;
+    background: var(--accent);
+    color: var(--accent-ink);
     border-radius: 999px;
     padding: 2px 9px;
     font-size: 12px;
@@ -134,8 +138,9 @@
     gap: 8px;
     width: 100%;
     margin-top: 16px;
-    background: #0b0b0b;
-    color: #fff;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 1px solid color-mix(in srgb, var(--accent-ink) 22%, transparent);
     text-decoration: none;
     font-weight: 800;
     font-size: 15px;
@@ -145,7 +150,7 @@
   .note {
     margin-top: 26px;
     border: 1px solid var(--line);
-    border-left: 4px solid #0b0b0b;
+    border-left: 4px solid var(--accent);
     border-radius: 12px;
     background: rgba(255,255,255,.86);
     padding: 16px 18px;
@@ -370,6 +375,44 @@
     }
   });
 })();
+
+// La identidad y el color elegidos en el PC también visten esta página.
+(function brandFromUi() {
+  var key = '';
+  try { key = localStorage.getItem('mi-api-key') || ''; } catch (error) { return; }
+  if (!key) return;
+  fetch('/v1/ui', { headers: { 'x-api-key': key } })
+    .then(function (response) { return response.ok ? response.json() : null; })
+    .then(function (data) {
+      if (!data || !data.ui) return;
+      var ui = data.ui;
+      var nameEl = document.querySelector('header b');
+      var tagEl = document.querySelector('header span');
+      var markEl = document.querySelector('.mark');
+      if (nameEl && ui.identity.name) nameEl.textContent = ui.identity.name;
+      if (tagEl && ui.identity.tagline) tagEl.textContent = ui.identity.tagline;
+      if (markEl && ui.identity.logo) {
+        if (/^data:image\//i.test(ui.identity.logo)) {
+          markEl.textContent = '';
+          markEl.style.backgroundImage = 'url("' + ui.identity.logo.replace(/"/g, '%22') + '")';
+        } else {
+          markEl.textContent = ui.identity.logo;
+        }
+      }
+      var accent = /^#[0-9a-f]{6}$/i.test(ui.theme.accent) ? ui.theme.accent : '#0b0b0b';
+      var hex = accent.slice(1);
+      var r = parseInt(hex.slice(0, 2), 16);
+      var g = parseInt(hex.slice(2, 4), 16);
+      var b = parseInt(hex.slice(4, 6), 16);
+      var ink = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.58 ? '#000000' : '#ffffff';
+      var root = document.documentElement;
+      root.style.setProperty('--accent', accent);
+      root.style.setProperty('--accent-ink', ink);
+      document.title = (ui.identity.name || 'SharIA') + ' en tu celular';
+    })
+    .catch(function () { /* sin conexión: se queda la identidad de fábrica */ });
+})();
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('/sw.js').catch(function () {});

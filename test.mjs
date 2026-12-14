@@ -24,6 +24,13 @@ import { applyJob } from './src/apply-update.mjs';
 import { classifyRequest } from './src/intent.mjs';
 import { runAgent, settleApproval } from './src/agent.mjs';
 import { assessCall, needsApproval } from './src/safety.mjs';
+import {
+  defaultUi,
+  loadUiConfig,
+  sanitizeUi,
+  saveUiConfig,
+  uiPromptBlock,
+} from './src/ui-config.mjs';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -963,6 +970,70 @@ async function main() {
     body: { model: '../etc/passwd', messages: [{ role: 'user', content: 'hola' }] },
   });
   ok('Rechaza model malicioso (400)', badModel.status === 400, `→ ${badModel.status}`);
+
+  // 12. Personalización de la interfaz y personalidad
+  const uiDefaults = sanitizeUi({});
+  ok('La personalización parte de valores seguros', uiDefaults.identity.name === 'SharIA' &&
+    uiDefaults.persona.enabled === false && uiDefaults.menu.links.length === 4 &&
+    uiDefaults.typography.font === 'sistema');
+  const uiClamped = sanitizeUi({
+    theme: { brightness: 999, radius: -5, width: 9999, glow: -20 },
+    typography: { size: 99, line: 9 },
+  });
+  ok('Los números se limitan a rangos razonables',
+    uiClamped.theme.brightness === 70 && uiClamped.theme.radius === 0 &&
+    uiClamped.theme.width === 340 && uiClamped.theme.glow === 0 &&
+    uiClamped.typography.size === 19 && uiClamped.typography.line === 2);
+  const uiColors = sanitizeUi({ theme: { accent: 'rojo' } });
+  ok('Rechaza colores no válidos y normaliza los cortos',
+    uiColors.theme.accent === '#ffffff' && sanitizeUi({ theme: { accent: '#ABC' } }).theme.accent === '#aabbcc');
+  const uiCss = sanitizeUi({
+    theme: { customCss: '@import url("http://malo/x.css"); body {} </style><script>alert(1)</script>' },
+  });
+  ok('El CSS propio no puede importar ni cerrar la etiqueta style',
+    !uiCss.theme.customCss.includes('@import') && !/<\/style/i.test(uiCss.theme.customCss));
+  const uiAvatar = sanitizeUi({
+    identity: {
+      avatar: 'data:text/html;base64,PHNjcmlwdD4=',
+      logo: '🔥',
+    },
+  });
+  ok('El avatar solo acepta imágenes o un emoji corto', uiAvatar.identity.avatar === '' && uiAvatar.identity.logo === '🔥');
+  ok('Rechaza avatares gigantes',
+    sanitizeUi({ identity: { avatar: 'data:image/png;base64,' + 'A'.repeat(230_000) } }).identity.avatar === '');
+  const uiMenu = sanitizeUi({
+    menu: {
+      newChat: false,
+      links: [
+        { id: 'tareas', label: '  Mis tareas  ', visible: false },
+        { id: 'memoria', label: 'Recuerdos' },
+        { id: 'inventado', label: 'X' },
+      ],
+    },
+  });
+  ok('El menú respeta orden, nombres y visibilidad',
+    uiMenu.menu.newChat === false &&
+    uiMenu.menu.links.map((link) => link.id).join(',') === 'tareas,memoria,panel,personalizar' &&
+    uiMenu.menu.links[0].label === 'Mis tareas' &&
+    uiMenu.menu.links[0].visible === false &&
+    uiMenu.menu.links.some((link) => link.id === 'panel'));
+  const uiPromptOff = uiPromptBlock({ persona: { enabled: false, prompt: 'Habla como un gatito' } });
+  const uiPromptOn = uiPromptBlock({
+    identity: { name: 'Michi' },
+    persona: { enabled: true, prompt: 'Habla como un gatito y usa "miau" al final.' },
+  });
+  ok('La personalidad desactivada no se cuela en el prompt', !uiPromptOff.includes('gatito'));
+  ok('La personalidad activa incluye el nombre y el texto, sin saltarse la seguridad',
+    uiPromptOn.includes('Te llamas Michi') && uiPromptOn.includes('miau') && uiPromptOn.includes('seguridad'));
+  const uiDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sharia-ui-'));
+  const uiFile = path.join(uiDir, 'ui.json');
+  const uiSaved = saveUiConfig(uiFile, { identity: { name: 'Nova' }, theme: { accent: '#7c5cff' } });
+  const uiLoaded = loadUiConfig(uiFile);
+  ok('La personalización se guarda y se recupera igual',
+    uiLoaded.identity.name === 'Nova' && uiLoaded.theme.accent === '#7c5cff' &&
+    JSON.stringify(uiSaved) === JSON.stringify(uiLoaded));
+  fs.rmSync(uiDir, { recursive: true, force: true });
+  ok('La configuración de fábrica sigue intacta', defaultUi().identity.name === 'SharIA');
 
   // 9. Health
   const health = await json('/health');

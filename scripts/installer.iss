@@ -4,7 +4,7 @@
 
 #define AppName "SharIA"
 #ifndef AppVersion
-  #define AppVersion "1.7.3"
+  #define AppVersion "1.8.0"
 #endif
 #define AppPublisher "angelmoonblosson-max"
 #define AppURL "https://angelmoonblosson-max.github.io/sharia/"
