@@ -202,7 +202,7 @@ foreach ($item in $uploads) {
     Write-Output "  subido"
   } catch {
     # Si otro proceso (CI, otra ejecución) ya subió ese asset, se conserva y se sigue.
-    $ex = $_.Exception.Message
+    $ex = "$($_.Exception.Message) $($_.ErrorDetails.Message)"
     if ($ex -match 'already_exists') {
       Write-Output "  ya existía (se conserva): $($item.Name)"
     } else {
