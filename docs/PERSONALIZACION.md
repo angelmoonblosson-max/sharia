@@ -24,6 +24,13 @@ se aplica en el PC y en el móvil, porque la configuración vive en el servidor.
 Las imágenes se recortan en el navegador a 256 × 256 px y se guardan como WebP.
 No se sube nada a Internet.
 
+## En el móvil
+
+El estudio se abre a pantalla completa. Las pestañas, los campos y los botones
+miden al menos 44 px de alto para que se puedan tocar con comodidad; **Guardar
+cambios** ocupa todo el ancho y la barra superior se adapta hasta 320 px sin
+desbordarse.
+
 ## Dónde se guarda
 
 - `ui.json` dentro de `SHARIA_DATA_DIR` (por defecto `%LOCALAPPDATA%\SharIA`).

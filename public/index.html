@@ -1916,6 +1916,18 @@
     .composer { border-radius: 17px; padding-left: 13px; }
   }
 
+  /* En pantallas estrechas el límite por minuto vive en el Centro de control:
+     así la barra superior no empuja los botones fuera de la pantalla. */
+  @media (max-width: 430px) {
+    .topbar { padding: 9px 10px; gap: 6px; }
+    .usage { display: none; }
+  }
+  @media (max-width: 360px) {
+    #modeLabel { display: none; }
+    .mode-toggle { padding: 6px 8px; }
+    select.model { max-width: 92px; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -2295,12 +2307,35 @@
       overflow-x: auto;
       padding: 9px;
     }
-    .studio-tab { width: auto; flex: 0 0 auto; white-space: nowrap; padding: 8px 11px; }
+    .studio-head { padding: 14px 16px 12px; }
+    .studio-head .studio-close { width: 44px; height: 44px; }
+    .studio-tab {
+      width: auto;
+      flex: 0 0 auto;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 10px 12px;
+    }
     .studio-tab small { display: none; }
     .studio-panes { padding: 16px 16px 24px; }
     .studio-grid { grid-template-columns: 1fr; }
-    .studio-foot { padding: 10px 12px; flex-wrap: wrap; }
-    .studio-foot .studio-status { width: 100%; }
+    .studio-input, .studio-select { min-height: 44px; }
+    .studio-chip { min-height: 40px; display: inline-flex; align-items: center; }
+    .studio-swatch { width: 36px; height: 36px; }
+    .studio-file-btn { min-height: 44px; }
+    .studio-link-row { grid-template-columns: minmax(0, 1fr) 40px 40px 44px; }
+    .studio-mini { width: 40px; height: 40px; }
+    .studio-foot {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    }
+    .studio-foot .studio-status { grid-column: 1 / -1; width: 100%; margin: 0; }
+    .studio-foot .btn { min-height: 44px; padding: 10px 12px; }
+    .studio-foot #uiSave { grid-column: 1 / -1; }
   }
 </style>
 </head>

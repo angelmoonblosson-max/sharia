@@ -105,6 +105,7 @@ Linux ARM64: SharIA-Linux-aarch64.tar.gz
 "@ })
 
 Novedades de esta versión
+  - Estudio de personalización a pantalla completa en el móvil: botones y pestañas de 44 px, Guardar a lo ancho y la barra superior siempre dentro de la pantalla, también a 320 px.
   - Personalización total: nombre, avatar y logotipo propios; personalidad libre (por ejemplo, «como un gatito»), color de acento, luz de fondo, resplandor, redondeo, densidad, tipografía, enlaces del menú y CSS propio.
   - El estudio de personalización se abre desde el icono de controles o desde «Personalizar». Los cambios se ven al instante; se guardan en ui.json y también visten la página del móvil.
   - La personalidad solo cambia cómo habla la IA: nunca la verdad, las reglas de seguridad ni lo que puede hacer el agente. Las imágenes se recortan en el navegador y no salen del PC.
