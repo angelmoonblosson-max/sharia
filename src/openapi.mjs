@@ -149,6 +149,36 @@ export function openApiDocument(version = '0.0.0', { defaultModel = 'gemini-3.5-
           responses: { 200: { description: 'Acción resuelta', content: jsonContent({ type: 'object' }) } },
         },
       },
+      '/v1/ui': {
+        get: {
+          summary: 'Personalización actual (identidad, aspecto, fondo y IA)',
+          responses: { 200: { description: 'Configuración saneada', content: jsonContent({ type: 'object' }) } },
+        },
+        put: {
+          summary: 'Guardar la personalización',
+          requestBody: { required: true, content: jsonContent({ type: 'object' }) },
+          responses: { 200: { description: 'Configuración guardada', content: jsonContent({ type: 'object' }) } },
+        },
+      },
+      '/v1/ui/design': {
+        post: {
+          summary: 'Diseñador con IA: propone una configuración a partir de texto y fotos',
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: 'object',
+              properties: {
+                message: { type: 'string' },
+                history: { type: 'array', items: { type: 'object' } },
+                attachments: { type: 'array', items: { type: 'object' } },
+                draft: { type: 'object' },
+                model: { type: 'string' },
+              },
+            }),
+          },
+          responses: { 200: { description: 'Propuesta de diseño', content: jsonContent({ type: 'object' }) } },
+        },
+      },
       '/v1/files': {
         post: {
           summary: 'Subir un archivo a la carpeta de trabajo',

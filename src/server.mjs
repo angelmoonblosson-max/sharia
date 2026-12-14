@@ -23,6 +23,7 @@ import { openApiDocument } from './openapi.mjs';
 import { MemoryStore, createMemoryHandlers } from './memory.mjs';
 import { JobStore, createJobHandlers } from './jobs.mjs';
 import { loadUiConfig, saveUiConfig, sanitizeUi, uiPromptBlock, uiByteSize } from './ui-config.mjs';
+import { designSystemPrompt, mergeUiPatch, parseDesignReply } from './ui-design.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Arranque y estado                                                  */
@@ -1445,14 +1446,90 @@ async function handleUiGet(req, res) {
 
 async function handleUiPut(req, res) {
   requireRateLimit(req);
-  const body = await readJson(req);
+  const body = await readJson(req, 2_600_000);
   const next = sanitizeUi(body?.ui ?? body);
-  if (uiByteSize(next) > 700_000) {
+  if (uiByteSize(next) > 1_400_000) {
     throw new ApiError(413, 'La personalización con imágenes ocupa demasiado.', 'payload_too_large');
   }
   uiConfig = saveUiConfig(uiPath, next);
   log('Personalización actualizada.');
   sendJson(res, 200, { ok: true, ui: uiConfig }, corsHeaders(req));
+}
+
+/**
+ * El diseñador: una conversación aparte que propone cambios de configuración.
+ * No guarda nada; la interfaz enseña la propuesta y el usuario decide.
+ */
+async function handleUiDesign(req, res) {
+  requireRateLimit(req);
+  requireDailyBudget();
+  const body = await readJson(req, 1_500_000);
+
+  const message = typeof body.message === 'string' ? body.message.trim().slice(0, 4_000) : '';
+  const draft = sanitizeUi(body.draft ?? uiConfig);
+  if (!message && !(Array.isArray(body.attachments) && body.attachments.length)) {
+    throw new ApiError(400, 'Escribe qué quieres cambiar o adjunta una foto.', 'invalid_request');
+  }
+
+  const contents = [];
+  const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
+  for (const item of history) {
+    if (!item || typeof item !== 'object') continue;
+    const text = typeof item.text === 'string' ? item.text.trim().slice(0, 4_000) : '';
+    if (!text) continue;
+    const role = item.role === 'assistant' ? 'model' : 'user';
+    contents.push({ role, parts: [{ text }] });
+  }
+  contents.push({
+    role: 'user',
+    parts: [{ text: message || '[Quiero usar una foto como referencia para el diseño]' }],
+  });
+
+  let attachments = { notes: [], inline: [] };
+  if (Array.isArray(body.attachments) && body.attachments.length) {
+    if (!agentTools) {
+      throw new ApiError(400, 'Para adjuntar fotos hace falta el agente local activado.', 'agent_disabled');
+    }
+    attachments = await prepareAttachments(body.attachments);
+  }
+  attachFilesToLastUser(contents, attachments);
+
+  const requested = typeof body.model === 'string' && body.model.trim()
+    ? parseModel(body.model)
+    : defaultModel;
+  let result;
+  try {
+    result = await ai.generate({
+      models: modelChain(requested),
+      contents,
+      systemParts: [designSystemPrompt(draft)],
+      temperature: 0.6,
+      maxTokens: 1_800,
+      thinkingBudget: 0,
+    });
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(502, 'El diseñador no pudo responder. Prueba otra vez.', 'design_failed');
+  }
+
+  const parsed = parseDesignReply(result.text);
+  const merged = parsed.ui ? mergeUiPatch(draft, parsed.ui) : draft;
+  const changed = parsed.ui ? JSON.stringify(merged) !== JSON.stringify(draft) : false;
+  log(`Diseñador: propuesta ${changed ? 'con cambios' : 'sin cambios'}.`);
+
+  sendJson(
+    res,
+    200,
+    {
+      ok: true,
+      reply: parsed.reply,
+      ui: changed ? merged : null,
+      changed,
+      model: result.model,
+      usage: result.usage ?? null,
+    },
+    corsHeaders(req),
+  );
 }
 
 async function handleNativeChat(req, res) {
@@ -2159,6 +2236,10 @@ async function route(req, res) {
     }
     if (pathname === '/v1/ui' && (req.method === 'PUT' || req.method === 'POST')) {
       await handleUiPut(req, res);
+      return;
+    }
+    if (pathname === '/v1/ui/design' && req.method === 'POST') {
+      await handleUiDesign(req, res);
       return;
     }
     if (pathname === '/v1/tasks') {

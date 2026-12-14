@@ -31,6 +31,7 @@ import {
   saveUiConfig,
   uiPromptBlock,
 } from './src/ui-config.mjs';
+import { mergeUiPatch, parseDesignReply } from './src/ui-design.mjs';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1017,6 +1018,49 @@ async function main() {
     uiMenu.menu.links[0].label === 'Mis tareas' &&
     uiMenu.menu.links[0].visible === false &&
     uiMenu.menu.links.some((link) => link.id === 'panel'));
+  const uiLook = sanitizeUi({
+    background: {
+      image: 'data:text/html;base64,PHNjcmlwdD4=',
+      opacity: 999, blur: -3, dim: 200, fit: 'estirar', position: 'left',
+    },
+    assistant: {
+      model: '../../etc/passwd',
+      temperature: 9,
+      maxTokens: 999999,
+      responseLength: 'eterna',
+      emojis: 'todos',
+      voice: 'sí',
+    },
+  });
+  ok('El fondo solo acepta imágenes y ajustes dentro del rango',
+    uiLook.background.image === '' && uiLook.background.opacity === 100 &&
+    uiLook.background.blur === 0 && uiLook.background.dim === 95 &&
+    uiLook.background.fit === 'cover' && uiLook.background.position === 'center');
+  ok('Las preferencias de la IA se sanean',
+    uiLook.assistant.model === '' && uiLook.assistant.temperature === 2 &&
+    uiLook.assistant.maxTokens === 8192 && uiLook.assistant.responseLength === 'normal' &&
+    uiLook.assistant.emojis === 'auto' && uiLook.assistant.voice === false);
+  const uiBgOk = sanitizeUi({
+    background: {
+      image: 'data:image/webp;base64,AAAA',
+      opacity: 40, blur: 6, dim: 80, fit: 'repeat', position: 'top', fixed: false,
+    },
+  });
+  ok('Un fondo válido conserva imagen, opacidad y posición',
+    uiBgOk.background.image.startsWith('data:image/webp') && uiBgOk.background.opacity === 40 &&
+    uiBgOk.background.blur === 6 && uiBgOk.background.fit === 'repeat' &&
+    uiBgOk.background.position === 'top' && uiBgOk.background.fixed === false);
+  const uiAiBlock = uiPromptBlock({ assistant: { responseLength: 'breve', emojis: 'ninguno' } });
+  ok('Longitud y emojis llegan al prompt sin tocar la seguridad',
+    uiAiBlock.includes('breve') && uiAiBlock.includes('emojis') && uiAiBlock.includes('seguridad'));
+  const designParsed = parseDesignReply('```json\n{"reply":"Hecho","ui":{"theme":{"accent":"#ff88aa"}}}\n```');
+  const designMerged = mergeUiPatch({ identity: { name: 'Michi' } }, designParsed.ui);
+  ok('El diseñador entiende JSON con fences y mezcla solo los cambios',
+    designParsed.reply === 'Hecho' && designMerged.theme.accent === '#ff88aa' &&
+    designMerged.identity.name === 'Michi');
+  const designText = parseDesignReply('No puedo hacer eso, pero te propongo otra cosa.');
+  ok('Si el diseñador responde en prosa, no se pierde la respuesta',
+    designText.ui === null && designText.reply.includes('propongo'));
   const uiPromptOff = uiPromptBlock({ persona: { enabled: false, prompt: 'Habla como un gatito' } });
   const uiPromptOn = uiPromptBlock({
     identity: { name: 'Michi' },

@@ -105,11 +105,12 @@ Linux ARM64: SharIA-Linux-aarch64.tar.gz
 "@ })
 
 Novedades de esta versión
-  - Estudio de personalización a pantalla completa en el móvil: botones y pestañas de 44 px, Guardar a lo ancho y la barra superior siempre dentro de la pantalla, también a 320 px.
-  - Personalización total: nombre, avatar y logotipo propios; personalidad libre (por ejemplo, «como un gatito»), color de acento, luz de fondo, resplandor, redondeo, densidad, tipografía, enlaces del menú y CSS propio.
-  - El estudio de personalización se abre desde el icono de controles o desde «Personalizar». Los cambios se ven al instante; se guardan en ui.json y también visten la página del móvil.
-  - La personalidad solo cambia cómo habla la IA: nunca la verdad, las reglas de seguridad ni lo que puede hacer el agente. Las imágenes se recortan en el navegador y no salen del PC.
-  - 168 pruebas automáticas (saneado, persistencia, reinicio, menú, tipografía y avatares), CI en Windows y Linux, paquetes reproducibles y política de privacidad publicada en docs/PRIVACIDAD.md.
+  - Fondo propio: sube una foto, un dibujo o un patrón y decora toda la app con opacidad, desenfoque, oscurecido, ajuste (cubrir, entera o repetida), posición y fondo fijo. También viste la página del móvil.
+  - Diseñador con IA dentro del estudio: describe cómo la quieres o adjunta una foto de referencia. Te propone los cambios, los ves en la vista previa y los aplicas tú. La foto se puede usar directamente de fondo, avatar o logo.
+  - Sección «La IA»: modelo, creatividad, longitud máxima, estilo de respuesta, emojis, sugerencias, lectura en voz alta, sonido al terminar y avisos del sistema.
+  - Personalización total anterior: nombre, avatar y logotipo; personalidad libre («como un gatito»), color de acento, luz, resplandor, redondeo, densidad, tipografía, enlaces del menú y CSS propio.
+  - Todo se guarda en ui.json y se comparte entre PC y móvil. La personalidad, la longitud y los emojis solo cambian cómo habla la IA: nunca la verdad, las reglas de seguridad ni lo que puede hacer el agente.
+  - 176 pruebas automáticas (saneado, fondo, preferencias de la IA, diseñador, persistencia, reinicio y menú), CI en Windows y Linux, paquetes reproducibles y política de privacidad publicada en docs/PRIVACIDAD.md.
   - Se mantienen el agente con niveles de seguridad y CONFIRMO, la actualización pequeña firmada (Ed25519, SHA-256 y rollback), el QR, Tailscale y la clave local automática.
   - Móvil: la app entra directa al chat, el QR usa la IP directa del PC y el APK se actualiza solo cada 6 horas con verificación SHA-256.
 

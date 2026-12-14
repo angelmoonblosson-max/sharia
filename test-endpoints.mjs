@@ -305,6 +305,17 @@ async function main() {
             persona: { enabled: true, prompt: 'Habla como un gatito y termina con miau.', preset: 'gatito' },
             theme: { accent: '#7C5CFF', glow: 80, brightness: 30, radius: 20, density: 'compacta', width: 300 },
             typography: { font: 'serif', size: 17, line: 1.8 },
+            background: { opacity: 60, blur: 5, dim: 70, fit: 'contain', position: 'top' },
+            assistant: {
+              temperature: 1.2,
+              maxTokens: 1600,
+              voice: true,
+              sound: true,
+              notify: true,
+              suggestions: false,
+              responseLength: 'detallada',
+              emojis: 'pocos',
+            },
             menu: {
               newChat: false,
               links: [
@@ -323,6 +334,11 @@ async function main() {
       assert.equal(response.data.ui.menu.newChat, false);
       assert.equal(response.data.ui.menu.links[0].id, 'personalizar');
       assert.equal(response.data.ui.menu.links[1].visible, false);
+      assert.equal(response.data.ui.background.opacity, 60);
+      assert.equal(response.data.ui.background.fit, 'contain');
+      assert.equal(response.data.ui.assistant.responseLength, 'detallada');
+      assert.equal(response.data.ui.assistant.temperature, 1.2);
+      assert.equal(response.data.ui.assistant.suggestions, false);
     });
 
     await test('ui.json queda escrito en la carpeta de datos', async () => {
@@ -354,6 +370,16 @@ async function main() {
       assert.equal(response.status, 200);
       assert.equal(response.data.ui.identity.avatar, '');
       assert.equal(response.data.ui.theme.customCss.includes('@import'), false);
+    });
+
+    await test('el diseñador exige una idea o una foto', async () => {
+      const response = await request('/v1/ui/design', { method: 'POST', body: {} });
+      assert.equal(response.status, 400);
+    });
+
+    await test('el diseñador exige autenticación', async () => {
+      const response = await request('/v1/ui/design', { method: 'POST', key: '', body: { message: 'algo' } });
+      assert.equal(response.status, 401);
     });
   } finally {
     await stopServer();

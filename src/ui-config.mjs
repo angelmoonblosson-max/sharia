@@ -20,8 +20,13 @@ export const UI_FONTS = [
   'elegante',
 ];
 export const UI_DENSITIES = ['compacta', 'comoda', 'amplia'];
+export const UI_BACKGROUND_FITS = ['cover', 'contain', 'repeat'];
+export const UI_BACKGROUND_POSITIONS = ['center', 'top', 'bottom'];
+export const UI_RESPONSE_LENGTHS = ['breve', 'normal', 'detallada'];
+export const UI_EMOJI_MODES = ['auto', 'pocos', 'ninguno'];
 
 const MAX_IMAGE = 220_000;
+const MAX_BACKGROUND = 600_000;
 const MAX_PERSONA = 2_000;
 const MAX_CSS = 8_000;
 
@@ -68,6 +73,27 @@ export function defaultUi() {
       font: 'sistema',
       size: 15.5,
       line: 1.7,
+    },
+    background: {
+      image: '',
+      opacity: 100,
+      blur: 0,
+      dim: 55,
+      fit: 'cover',
+      position: 'center',
+      fixed: true,
+    },
+    assistant: {
+      model: '',
+      temperature: 0.7,
+      maxTokens: 0,
+      voice: false,
+      voiceName: '',
+      sound: false,
+      notify: false,
+      suggestions: true,
+      responseLength: 'normal',
+      emojis: 'auto',
     },
     menu: {
       newChat: true,
@@ -123,6 +149,35 @@ function safeAvatar(value, max = MAX_IMAGE) {
     return clean;
   }
   return '';
+}
+
+/** Solo imágenes incrustadas (para el fondo no vale un emoji). */
+function safeBackgroundImage(value, max = MAX_BACKGROUND) {
+  if (typeof value !== 'string') return '';
+  const clean = value.trim();
+  if (!clean) return '';
+  if (/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(clean) && clean.length <= max) {
+    return clean;
+  }
+  return '';
+}
+
+function safeInt(value, min, max, fallback) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(number)));
+}
+
+function safeEnum(value, list, fallback) {
+  return list.includes(value) ? value : fallback;
+}
+
+function safeModelId(value) {
+  if (typeof value !== 'string') return '';
+  const clean = value.trim();
+  if (!/^[a-zA-Z0-9._:/-]{1,80}$/.test(clean)) return '';
+  if (clean.startsWith('.') || clean.includes('..') || clean.includes('//')) return '';
+  return clean;
 }
 
 function safeCss(value) {
@@ -184,6 +239,8 @@ export function sanitizeUi(raw) {
   const persona = src.persona && typeof src.persona === 'object' ? src.persona : {};
   const theme = src.theme && typeof src.theme === 'object' ? src.theme : {};
   const typography = src.typography && typeof src.typography === 'object' ? src.typography : {};
+  const background = src.background && typeof src.background === 'object' ? src.background : {};
+  const assistant = src.assistant && typeof src.assistant === 'object' ? src.assistant : {};
   const menu = src.menu && typeof src.menu === 'object' ? src.menu : {};
 
   const preset = safeText(persona.preset, 20, 'libre');
@@ -215,6 +272,27 @@ export function sanitizeUi(raw) {
       size: clampNumber(typography.size, 13, 19, base.typography.size),
       line: clampNumber(typography.line, 1.4, 2, base.typography.line),
     },
+    background: {
+      image: safeBackgroundImage(background.image),
+      opacity: clampNumber(background.opacity, 0, 100, base.background.opacity),
+      blur: clampNumber(background.blur, 0, 24, base.background.blur),
+      dim: clampNumber(background.dim, 0, 95, base.background.dim),
+      fit: safeEnum(background.fit, UI_BACKGROUND_FITS, base.background.fit),
+      position: safeEnum(background.position, UI_BACKGROUND_POSITIONS, base.background.position),
+      fixed: background.fixed !== false,
+    },
+    assistant: {
+      model: safeModelId(assistant.model),
+      temperature: clampNumber(assistant.temperature, 0, 2, base.assistant.temperature),
+      maxTokens: safeInt(assistant.maxTokens, 0, 8192, base.assistant.maxTokens),
+      voice: assistant.voice === true,
+      voiceName: safeText(assistant.voiceName, 80, ''),
+      sound: assistant.sound === true,
+      notify: assistant.notify === true,
+      suggestions: assistant.suggestions !== false,
+      responseLength: safeEnum(assistant.responseLength, UI_RESPONSE_LENGTHS, base.assistant.responseLength),
+      emojis: safeEnum(assistant.emojis, UI_EMOJI_MODES, base.assistant.emojis),
+    },
     menu: {
       newChat: menu.newChat !== false,
       search: menu.search !== false,
@@ -237,11 +315,21 @@ export function uiPromptBlock(ui) {
   if (clean.persona.enabled && clean.persona.prompt) {
     parts.push(`Personalidad elegida por el usuario: ${clean.persona.prompt}`);
   }
+  if (clean.assistant.responseLength === 'breve') {
+    parts.push('Responde breve: la idea principal primero y los detalles solo si hacen falta.');
+  } else if (clean.assistant.responseLength === 'detallada') {
+    parts.push('Responde con detalle y explica los pasos importantes, sin relleno.');
+  }
+  if (clean.assistant.emojis === 'ninguno') {
+    parts.push('No uses emojis en las respuestas.');
+  } else if (clean.assistant.emojis === 'pocos') {
+    parts.push('Usa emojis solo de vez en cuando, nunca varios seguidos.');
+  }
   if (!parts.length) return '';
   return [
     ...parts,
     'Mantén siempre la veracidad, las reglas de seguridad y el formato que ya tienes: ' +
-      'la personalidad solo cambia cómo hablas, nunca lo que puedes hacer ni lo que afirmas.',
+      'estas preferencias solo cambian cómo hablas, nunca lo que puedes hacer ni lo que afirmas.',
   ].join(' ');
 }
 

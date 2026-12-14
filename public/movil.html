@@ -32,6 +32,22 @@
     -webkit-font-smoothing: antialiased;
     padding-bottom: env(safe-area-inset-bottom);
   }
+  #brandBg {
+    position: fixed;
+    inset: -30px;
+    z-index: -1;
+    pointer-events: none;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    opacity: 1;
+  }
+  #brandBg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 5, 5, var(--brand-dim, 0.42));
+  }
   header {
     background: #0b0b0b;
     color: #fff;
@@ -409,6 +425,23 @@
       root.style.setProperty('--accent', accent);
       root.style.setProperty('--accent-ink', ink);
       document.title = (ui.identity.name || 'SharIA') + ' en tu celular';
+
+      var bg = ui.background;
+      if (bg && bg.image) {
+        var layer = document.createElement('div');
+        layer.id = 'brandBg';
+        layer.setAttribute('aria-hidden', 'true');
+        layer.style.backgroundImage = 'url("' + bg.image + '")';
+        layer.style.backgroundSize = bg.fit === 'repeat' ? 'auto' : bg.fit;
+        layer.style.backgroundRepeat = bg.fit === 'repeat' ? 'repeat' : 'no-repeat';
+        layer.style.backgroundPosition = bg.position === 'top'
+          ? 'center top'
+          : bg.position === 'bottom' ? 'center bottom' : 'center';
+        layer.style.opacity = String(Math.max(0, Math.min(100, Number(bg.opacity) || 0)) / 100);
+        layer.style.filter = 'blur(' + (Math.max(0, Math.min(24, Number(bg.blur) || 0))) + 'px)';
+        layer.style.setProperty('--brand-dim', String((Math.max(0, Math.min(95, Number(bg.dim) || 0)) / 100) * 0.7));
+        document.body.appendChild(layer);
+      }
     })
     .catch(function () { /* sin conexión: se queda la identidad de fábrica */ });
 })();

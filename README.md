@@ -395,7 +395,7 @@ El programa **SharIA** abre directamente el **Centro de control** (`/panel`); de
 - **Chat tipo GPT**: mensajes del usuario a la derecha, respuestas a la izquierda, copiado con un clic y streaming en vivo.
 - **Límite de uso arriba a la derecha**: peticiones restantes del minuto, con barra de progreso y renovación automática.
 - **Personalización inicial** (sin menús de ajustes): idioma, país, jerga y tono. Se puede editar desde tu perfil o desde «Cambiar» en la pantalla de inicio.
-- **Personalización total**: nombre, avatar, logotipo, personalidad (por ejemplo, «como un gatito»), color, luz, tipografía, menú y CSS propio. Se guarda en `ui.json` y también viste el móvil. Ver [docs/PERSONALIZACION.md](docs/PERSONALIZACION.md).
+- **Personalización total**: nombre, avatar, logotipo, personalidad (por ejemplo, «como un gatito»), color, luz, tipografía, menú y CSS propio. También fondo con foto propia (opacidad, desenfoque, oscurecido, ajuste y posición), un **diseñador con IA** que acepta fotos de referencia y una sección **La IA** para modelo, creatividad, longitud, emojis, voz, sonido y avisos. Se guarda en `ui.json` y también viste el móvil. Ver [docs/PERSONALIZACION.md](docs/PERSONALIZACION.md).
 - **Adjuntar archivos** con el clip, arrastrando o pegando (imágenes, PDF, código, texto…). Se guardan en `uploads/` dentro de la carpeta de trabajo.
 - **Interruptor Preguntar / Auto**: en *Preguntar* la IA te muestra cada acción y espera tu permiso; en *Auto* actúa sola dentro de su carpeta.
 - **Actividad visible**: cada herramienta aparece con su resultado y su salida se puede desplegar.
@@ -912,7 +912,7 @@ npm run test:autonomy
 npm run test:endpoints
 ```
 
-Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fallback, memoria, streaming, compatibilidad OpenAI, uso, agente local, herramientas de control del equipo, centro de control (`/panel` y `/pc/*`), medios protegidos, subida de archivos, autorizaciones, validaciones, salud y la lógica de actualizaciones (versiones, huellas SHA-256, firma Ed25519 del manifiesto, actualización pequeña y rollback). Las otras suites prueban sin red externa el adaptador OpenAI-compatible, el enrutador con fallback, la memoria persistente, el planificador de tareas (cron, fechas, reinicios y errores) y los endpoints reales de memoria y tareas en un puerto y una carpeta temporales. Resultado actual: **148/148**.
+Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fallback, memoria, streaming, compatibilidad OpenAI, uso, agente local, herramientas de control del equipo, centro de control (`/panel` y `/pc/*`), medios protegidos, subida de archivos, personalización (fondo, preferencias de la IA y diseñador), autorizaciones, validaciones, salud y la lógica de actualizaciones (versiones, huellas SHA-256, firma Ed25519 del manifiesto, actualización pequeña y rollback). Las otras suites prueban sin red externa el adaptador OpenAI-compatible, el enrutador con fallback, la memoria persistente, el planificador de tareas (cron, fechas, reinicios y errores) y los endpoints reales de memoria, tareas y personalización en un puerto y una carpeta temporales. Resultado actual: **176/176**.
 
 ---
 
