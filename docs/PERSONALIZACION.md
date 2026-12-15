@@ -2,7 +2,8 @@
 
 SharIA se puede cambiar entera desde la propia app: nombre, avatar, logotipo,
 personalidad, color, iluminación, tipografía, menú y CSS propio. Lo que guardes
-se aplica en el PC y en el móvil, porque la configuración vive en el servidor.
+se aplica al instante en la app de este PC, porque la configuración vive en el
+servidor local.
 
 ## Cómo abrirlo
 
@@ -41,12 +42,11 @@ avatar o logo, súbela en las pestañas **Fondo** o **Identidad**. La foto de
 referencia le sirve para inspirarse en colores y estilo.
 
 
-## En el móvil
+## En otro ordenador
 
-El estudio se abre a pantalla completa. Las pestañas, los campos y los botones
-miden al menos 44 px de alto para que se puedan tocar con comodidad; **Guardar
-cambios** ocupa todo el ancho y la barra superior se adapta hasta 320 px sin
-desbordarse.
+La app se abre en el navegador del segundo PC con la misma configuración, porque
+el estudio y `ui.json` viven en el PC principal. No hay que configurar nada dos
+veces: los cambios se ven al recargar la página.
 
 ## Dónde se guarda
 

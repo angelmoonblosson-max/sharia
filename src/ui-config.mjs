@@ -1,8 +1,8 @@
 /**
  * Personalización de SharIA: identidad, personalidad, aspecto, tipografía y menú.
  *
- * El archivo se guarda en SHARIA_DATA_DIR/ui.json y lo comparten el PC y el
- * móvil. Todo lo que entra se sanea aquí: la interfaz solo pinta lo que este
+ * El archivo se guarda en SHARIA_DATA_DIR/ui.json y lo comparte la app en este
+ * PC. Todo lo que entra se sanea aquí: la interfaz solo pinta lo que este
  * módulo devuelve, así que un valor absurdo o malicioso nunca llega al HTML.
  */
 import fs from 'node:fs';
@@ -50,7 +50,7 @@ export function defaultUi() {
     schema: 1,
     identity: {
       name: 'SharIA',
-      tagline: 'IA local · PC y móvil',
+      tagline: 'IA local en tu PC',
       avatar: '',
       logo: '',
       welcome: '¿En qué puedo ayudarte?',

@@ -7,7 +7,7 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ENV_FILE="$DIR/.env"
 PID_FILE="$DIR/.sharia.pid"
 LOG_FILE="$DIR/server.log"
-MOBILE_MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/SharIA/mobile-mode"
+LAN_MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/SharIA/lan-mode"
 
 if [ -x "$DIR/bin/node" ]; then
   NODE="$DIR/bin/node"
@@ -84,7 +84,7 @@ fetch("http://127.0.0.1:" + process.argv[1] + "/health")
 
 server_is_lan() {
   "$NODE" -e '
-fetch("http://127.0.0.1:" + process.argv[1] + "/movil/info")
+fetch("http://127.0.0.1:" + process.argv[1] + "/network/info")
   .then((r) => r.json())
   .then((j) => process.exit(j && j.lan ? 0 : 1))
   .catch(() => process.exit(2));
@@ -206,22 +206,22 @@ start_server() {
   exit 1
 }
 
-mobile_preferred() {
-  [ -f "$MOBILE_MARKER" ]
+lan_preferred() {
+  [ -f "$LAN_MARKER" ]
 }
 
-save_mobile() {
-  mkdir -p "$(dirname "$MOBILE_MARKER")"
-  printf '1\n' > "$MOBILE_MARKER"
+save_lan() {
+  mkdir -p "$(dirname "$LAN_MARKER")"
+  printf '1\n' > "$LAN_MARKER"
 }
 
-clear_mobile() {
-  rm -f "$MOBILE_MARKER"
+clear_lan() {
+  rm -f "$LAN_MARKER"
 }
 
-# Respeta el modo elegido la última vez (móvil o solo PC).
+# Respeta el modo elegido la última vez (red local o solo este PC).
 mode_from_marker() {
-  if mobile_preferred; then
+  if lan_preferred; then
     HOST=0.0.0.0
     ensure_mode 1
   else
@@ -258,10 +258,10 @@ open_url() {
 
 show_urls() {
   lan=$(lan_ip)
-  printf '\n  PC:      http://127.0.0.1:%s\n' "$PORT"
+  printf '\n  PC:        http://127.0.0.1:%s\n' "$PORT"
   if [ -n "$lan" ] && server_is_lan; then
-    printf '  Celular: http://%s:%s/movil\n' "$lan" "$PORT"
-    printf '  Dominio: http://sharia.%s.sslip.io:%s/movil\n' "$lan" "$PORT"
+    printf '  Otro PC:   http://%s:%s\n' "$lan" "$PORT"
+    printf '  Dominio:   http://sharia.%s.sslip.io:%s\n' "$lan" "$PORT"
   fi
   printf '\n'
 }
@@ -281,8 +281,8 @@ SharIA para Linux
 Uso:
   SharIA                 Abre el Centro de control
   SharIA --chat          Abre el chat
-  SharIA --mobile        Modo móvil por Wi-Fi (QR y dominio); se recuerda
-  SharIA --local         Vuelve a modo solo PC y olvida el modo móvil
+  SharIA --lan           Abre SharIA desde otro PC de la red; se recuerda
+  SharIA --local         Vuelve a modo solo este PC y olvida el modo red local
   SharIA --remote        Acceso privado desde cualquier sitio (Tailscale)
   SharIA --remote-off    Desactiva el acceso remoto
   SharIA --key           Muestra tu clave local de acceso
@@ -325,25 +325,25 @@ case "${1:-}" in
     fi
     ;;
   --local)
-    clear_mobile
+    clear_lan
     HOST=127.0.0.1
     ensure_mode 0
     start_server
     open_url "http://127.0.0.1:$PORT/panel"
     ;;
-  --mobile)
-    save_mobile
+  --lan)
+    save_lan
     HOST=0.0.0.0
     ensure_mode 1
     start_server
     show_urls
     if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi 'Status: active'; then
-      echo "  Firewall ufw activo. Si el celular no entra: sudo ufw allow $PORT/tcp"
+      echo "  Firewall ufw activo. Si el otro PC no entra: sudo ufw allow $PORT/tcp"
     fi
     if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
-      echo "  Firewall firewalld activo. Si el celular no entra: sudo firewall-cmd --add-port=$PORT/tcp"
+      echo "  Firewall firewalld activo. Si el otro PC no entra: sudo firewall-cmd --add-port=$PORT/tcp"
     fi
-    open_url "http://127.0.0.1:$PORT/movil"
+    open_url "http://127.0.0.1:$PORT/red"
     ;;
   --stop)
     stop_server

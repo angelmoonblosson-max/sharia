@@ -3,14 +3,9 @@
 <head>
 <!--SHARIA_LOCAL_KEY-->
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#070707" />
-<meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black" />
-<meta name="apple-mobile-web-app-title" content="SharIA" />
-<link rel="apple-touch-icon" href="/icon-180.png" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <title>SharIA</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='black'/><g fill='white'><rect x='14' y='18' width='12' height='64' transform='skewX(-14)'/><rect x='44' y='18' width='12' height='64' transform='skewX(-14)'/><rect x='74' y='18' width='12' height='64' transform='skewX(-14)'/></g></svg>" />
@@ -1867,44 +1862,6 @@
   .btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-  /* Aviso para guardar SharIA en la pantalla de inicio del iPhone */
-  .ios-install {
-    display: none;
-    position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: calc(96px + env(safe-area-inset-bottom));
-    z-index: 80;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 12px 12px 14px;
-    background: #fff;
-    color: #000;
-    border-radius: 14px;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
-    font-size: 12.5px;
-    line-height: 1.35;
-  }
-  .ios-install.show { display: flex; }
-  .ios-install span { flex: 1; }
-  .ios-install a {
-    flex: 0 0 auto;
-    color: #000;
-    font-weight: 800;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  .ios-install button {
-    flex: 0 0 auto;
-    border: 0;
-    background: transparent;
-    color: #000;
-    font-size: 16px;
-    line-height: 1;
-    padding: 4px;
-    cursor: pointer;
-  }
-
   /* ============================ Responsive ========================== */
 
   @media (max-width: 900px) {
@@ -2462,7 +2419,7 @@
       <div class="logo" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="brand-text">
         <b>SharIA</b>
-        <small>IA local · PC y móvil</small>
+        <small>IA local en tu PC</small>
       </div>
     </div>
     <button class="side-close" id="sideClose" title="Cerrar panel" aria-label="Cerrar panel">✕</button>
@@ -2573,12 +2530,6 @@
   </main>
 </div>
 
-<div class="ios-install" id="iosInstall" role="region" aria-label="Instalar SharIA en el iPhone">
-  <span>Para abrirla como app: <b>Compartir → Añadir a pantalla de inicio</b>.</span>
-  <a href="/movil">Ver cómo</a>
-  <button id="iosInstallClose" type="button" aria-label="Cerrar aviso">✕</button>
-</div>
-
 <dialog id="shotDialog" aria-label="Captura de pantalla">
   <img id="shotImage" alt="Captura de pantalla vista por el agente" />
 </dialog>
@@ -2644,14 +2595,14 @@
           <input id="pNotify" type="checkbox" />
           <span>
             <b>Avisarme cuando termine</b>
-            <small>Muestra una notificación del navegador si la respuesta llega mientras estás en otra pestaña o aplicación. En el móvil por Wi-Fi puede requerir HTTPS.</small>
+            <small>Muestra una notificación del navegador si la respuesta llega mientras estás en otra pestaña o aplicación.</small>
           </span>
         </label>
 
         <div class="field" id="keyField">
           <label for="pKey">Clave de acceso de la API</label>
           <input id="pKey" type="password" placeholder="sk-local-…" autocomplete="off" />
-          <small class="field-hint">En este PC se rellena sola. En el celular, usa el QR del modo móvil.</small>
+          <small class="field-hint">En este PC se rellena sola. Desde otro PC, usa la clave que muestra «Ver mi clave».</small>
         </div>
 
         <div class="key-auto" id="keyAuto" hidden>
@@ -2667,7 +2618,7 @@
     </div>
 
     <div class="onboard-foot">
-      <span class="note">En el PC la clave se rellena sola.<br />En el celular, escanea el QR del modo móvil.</span>
+      <span class="note">En este PC la clave se rellena sola.<br />Desde otro PC, usa la clave de «Ver mi clave».</span>
       <div class="actions">
         <button class="btn" type="button" id="profileCancel">Cancelar</button>
         <button class="btn primary" type="submit" id="profileSave">Empezar a chatear</button>
@@ -2715,7 +2666,7 @@
     <div>
       <div class="eyebrow">Personalización total</div>
       <h2 id="studioTitle">Tu SharIA, a tu manera</h2>
-      <p>Nombre, personalidad, aspecto, tipografía y menú. Se guarda en tu PC y también se aplica en el móvil.</p>
+      <p>Nombre, personalidad, aspecto, fondo, la IA, tipografía y menú. Se guarda en tu PC y se aplica al instante.</p>
     </div>
     <button class="studio-close" id="studioClose" type="button" title="Cerrar" aria-label="Cerrar">✕</button>
   </div>
@@ -2767,7 +2718,7 @@
           </div>
           <div class="studio-field">
             <label for="uiTagline">Frase corta</label>
-            <input class="studio-input" id="uiTagline" type="text" maxlength="60" placeholder="IA local · PC y móvil" autocomplete="off" />
+            <input class="studio-input" id="uiTagline" type="text" maxlength="60" placeholder="IA local en tu PC" autocomplete="off" />
           </div>
           <div class="studio-field full">
             <label for="uiWelcome">Mensaje de bienvenida</label>
@@ -2795,7 +2746,7 @@
             </div>
             <div class="studio-media">
               <span class="studio-media-preview" id="uiLogoPreview" aria-hidden="true">✦</span>
-              <span class="studio-hint">Aparece en la barra lateral y en la pantalla de inicio.</span>
+              <span class="studio-hint">Aparece en la barra lateral y en la pestaña del navegador.</span>
             </div>
           </div>
         </div>
@@ -3092,7 +3043,7 @@
           <span class="sp-logo" id="spLogo">✦</span>
           <span>
             <b id="spName">SharIA</b>
-            <small id="spTagline">IA local · PC y móvil</small>
+            <small id="spTagline">IA local en tu PC</small>
           </span>
         </div>
         <div class="sp-line">
@@ -4981,7 +4932,7 @@
     schema: 1,
     identity: {
       name: 'SharIA',
-      tagline: 'IA local · PC y móvil',
+      tagline: 'IA local en tu PC',
       avatar: '',
       logo: '',
       welcome: '¿En qué puedo ayudarte?',
@@ -6127,7 +6078,7 @@
       fillStudio(uiCurrent);
       storage.set('sharia-notify', uiCurrent.assistant.notify ? '1' : '0');
       if ($('pNotify')) $('pNotify').checked = uiCurrent.assistant.notify;
-      setStudioStatus('Guardado. Se aplica en el PC y en el móvil.', 'ok');
+      setStudioStatus('Guardado. Se aplica al instante en este PC.', 'ok');
       toast('Personalización guardada.');
       setTimeout(() => {
         if (uiDialog.open) uiDialog.close();
@@ -6310,7 +6261,7 @@
     const typedKey = $('pKey').value.trim();
     const key = $('keyField').hidden ? (state.key || '') : typedKey;
     if (!key) {
-      showProfileError('No hay clave de acceso. Abre SharIA desde este PC o escanea el QR del modo móvil.');
+      showProfileError('No hay clave de acceso. Abre SharIA desde este PC o usa la clave de «Ver mi clave».');
       return;
     }
 
@@ -6431,26 +6382,6 @@
 })();
 </script>
 <script>
-(function () {
-  var ua = navigator.userAgent;
-  var isIOS = /iPad|iPhone|iPod/.test(ua) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
-  var standalone = window.navigator.standalone === true ||
-    window.matchMedia('(display-mode: standalone)').matches;
-  if (!isSafari || standalone) return;
-  try {
-    if (localStorage.getItem('sharia-install-hint') === 'off') return;
-  } catch (error) { }
-  var box = document.getElementById('iosInstall');
-  var close = document.getElementById('iosInstallClose');
-  if (!box || !close) return;
-  box.classList.add('show');
-  close.addEventListener('click', function () {
-    box.classList.remove('show');
-    try { localStorage.setItem('sharia-install-hint', 'off'); } catch (error) { }
-  });
-})();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('/sw.js').then(function (registration) {

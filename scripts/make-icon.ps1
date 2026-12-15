@@ -15,8 +15,8 @@ function New-IconBitmap([int]$size, [switch]$Square) {
   $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
   $g.Clear([System.Drawing.Color]::Transparent)
 
-  # Fondo negro: cuadrado completo para el celular (iOS/Android recortan
-  # ellos mismos) o con esquinas redondeadas para el icono de Windows.
+  # Fondo negro: cuadrado completo para la app web (los navegadores lo
+  # recortan ellos mismos) o con esquinas redondeadas para el icono de Windows.
   $pad = if ($Square) { 0.0 } else { [double]$size * 0.045 }
   $side = [double]$size - 2 * $pad
   $radius = if ($Square) { 0.0 } else { [double]$size * 0.22 }
@@ -112,7 +112,7 @@ $fs.Close()
 
 "icono creado: $target ($((Get-Item $target).Length) bytes)"
 
-# Iconos para el celular (PWA / pantalla de inicio del iPhone).
+# Iconos de la app web (PWA en el escritorio).
 $public = Join-Path $root 'public'
 New-Item -Path $public -ItemType Directory -Force | Out-Null
 foreach ($s in @(180, 192, 512)) {
@@ -120,5 +120,5 @@ foreach ($s in @(180, 192, 512)) {
   $out = Join-Path $public "icon-$s.png"
   $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
   $bmp.Dispose()
-  "icono movil: $out"
+  "icono web: $out"
 }

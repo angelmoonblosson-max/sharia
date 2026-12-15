@@ -162,7 +162,7 @@ echo
 echo "Listo. SharIA quedó instalada."
 echo "  Abrir:        sharia"
 echo "  Clave local:  sharia --key"
-echo "  Celular:      sharia --mobile"
+echo "  Otro PC:      sharia --lan"
 echo
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;

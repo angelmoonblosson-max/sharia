@@ -6,7 +6,8 @@
 //        SharIA.exe --stop     -> Detener el servidor
 //        SharIA.exe --key      -> Ver la clave local de acceso
 //        SharIA.exe --startup  -> Arranque silencioso (sin ventanas ni clave)
-//        SharIA.exe --local    -> Volver a modo solo PC (desactiva modo móvil)
+//        SharIA.exe --lan      -> Abrir SharIA desde otro PC de la red local
+//        SharIA.exe --local    -> Volver a modo solo este PC (desactiva --lan)
 //        SharIA.exe --welcome  -> Ver la clave y abrir el Centro de control
 //        SharIA.exe --remote   -> Acceso privado desde cualquier sitio (Tailscale)
 //        SharIA.exe --remote-off -> Desactiva el acceso remoto
@@ -59,7 +60,7 @@ static class MiIA
             bool welcome = false;
             bool startup = false;
             bool chat = false;
-            bool mobile = false;
+            bool lan = false;
             bool localOnly = false;
             bool noOpen = false;
             bool remote = false;
@@ -71,7 +72,7 @@ static class MiIA
                     case "--welcome": welcome = true; break;
                     case "--startup": startup = true; break;
                     case "--chat": chat = true; break;
-                    case "--mobile": mobile = true; break;
+                    case "--lan": lan = true; break;
                     case "--local": localOnly = true; break;
                     case "--remote": remote = true; break;
                     case "--remote-off": break;
@@ -81,12 +82,12 @@ static class MiIA
 
             if (keyOnly) { ShowKeyDialog(true); return 0; }
 
-            // El modo móvil se recuerda entre reinicios: si se activó una vez,
-            // el arranque automático y las aperturas normales siguen en modo
-            // móvil hasta usar --local.
-            if (mobile) SaveMobilePreferred(true);
-            if (localOnly) SaveMobilePreferred(false);
-            bool keepMobile = !localOnly && MobilePreferred();
+            // El modo red local se recuerda entre reinicios: si se activó una
+            // vez, el arranque automático sigue escuchando en la red hasta
+            // usar --local.
+            if (lan) SaveLanPreferred(true);
+            if (localOnly) SaveLanPreferred(false);
+            bool keepLan = !localOnly && LanPreferred();
 
             // Al iniciar sesión en Windows: el motor arranca en segundo plano
             // y la clave se conecta sola. Sin ventanas y sin pedir nada.
@@ -105,7 +106,7 @@ static class MiIA
             string target = BaseUrl + (chat ? "" : "panel");
             bool configuredNow = false;
             bool serverUp = HealthOk();
-            bool wantLan = mobile || keepMobile;
+            bool wantLan = lan || keepLan;
 
             if (!serverUp)
             {
@@ -150,8 +151,8 @@ static class MiIA
 
             if (wantLan)
             {
-                // El modo móvil necesita escuchar en toda la red local. Si ya
-                // había un servidor local, se reinicia una sola vez.
+                // El acceso desde otro PC necesita escuchar en toda la red
+                // local. Si ya había un servidor local, se reinicia una vez.
                 if (serverUp && !IsLanMode())
                 {
                     KillServers();
@@ -163,8 +164,8 @@ static class MiIA
             }
             else if (serverUp && IsLanMode())
             {
-                // Modo solo PC: si quedó expuesto para el celular, se cierra
-                // al puerto local.
+                // Modo solo este PC: si quedó expuesto a la red, se cierra al
+                // puerto local.
                 KillServers();
                 WaitForServerDown(8000);
                 StartServer(false);
@@ -183,9 +184,9 @@ static class MiIA
 
             if (remote) return EnableRemote(noOpen);
 
-            if (mobile)
+            if (lan)
             {
-                if (!noOpen) OpenUrl(BaseUrl + "movil");
+                if (!noOpen) OpenUrl(BaseUrl + "red");
                 return 0;
             }
 
@@ -215,12 +216,12 @@ static class MiIA
         catch { return false; }
     }
 
-    /// <summary>True si el motor está escuchando en toda la red (modo móvil).</summary>
+    /// <summary>True si el motor está escuchando en toda la red local.</summary>
     static bool IsLanMode()
     {
         try
         {
-            var request = (HttpWebRequest)WebRequest.Create(BaseUrl + "movil/info");
+            var request = (HttpWebRequest)WebRequest.Create(BaseUrl + "network/info");
             request.Timeout = 1500;
             request.ReadWriteTimeout = 1500;
             request.Proxy = null;
@@ -302,18 +303,18 @@ static class MiIA
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
         };
-        // En modo móvil escucha en toda la red local; en modo normal, solo este PC.
+        // Con --lan escucha en toda la red local; en modo normal, solo este PC.
         if (lan) info.EnvironmentVariables["HOST"] = "0.0.0.0";
         Process.Start(info);
     }
 
-    /// <summary>Abre la regla de firewall del modo móvil.</summary>
+    /// <summary>Abre la regla de firewall para otro PC de la red local.</summary>
     static void EnsureFirewallRule()
     {
         string port = ReadEnv("PORT");
         if (string.IsNullOrWhiteSpace(port)) port = "8787";
 
-        EnsureRule("SharIA (celular)", "dir=in action=allow protocol=TCP localport=" + port + " profile=any");
+        EnsureRule("SharIA (red local)", "dir=in action=allow protocol=TCP localport=" + port + " profile=any");
     }
 
     static void EnsureRule(string ruleName, string spec)
@@ -539,7 +540,7 @@ static class MiIA
             MessageBox(IntPtr.Zero,
                 "Para usar SharIA desde cualquier sitio hace falta Tailscale (gratis).\n\n" +
                 "1. Se abrirá la página de descarga.\n" +
-                "2. Instálalo e inicia sesión con tu cuenta, en este PC y en el celular.\n" +
+                "2. Instálalo e inicia sesión con tu cuenta, en este PC y en el otro ordenador.\n" +
                 "3. Vuelve a pulsar \"Acceso remoto\".\n\n" +
                 "Tus dispositivos quedan en una red privada: nadie más puede entrar.",
                 "SharIA - Acceso remoto", MB_OK | MB_ICONINFORMATION);
@@ -725,25 +726,25 @@ static class MiIA
         catch { }
     }
 
-    /// <summary>Recuerda si el modo móvil debe seguir activo tras reiniciar.</summary>
-    static string MobileMarkerPath()
+    /// <summary>Recuerda si el acceso desde otro PC sigue activo tras reiniciar.</summary>
+    static string LanMarkerPath()
     {
         return Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "SharIA", "mobile-mode");
+            "SharIA", "lan-mode");
     }
 
-    static bool MobilePreferred()
+    static bool LanPreferred()
     {
-        try { return File.Exists(MobileMarkerPath()); }
+        try { return File.Exists(LanMarkerPath()); }
         catch { return false; }
     }
 
-    static void SaveMobilePreferred(bool active)
+    static void SaveLanPreferred(bool active)
     {
         try
         {
-            string file = MobileMarkerPath();
+            string file = LanMarkerPath();
             if (active)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
@@ -850,7 +851,7 @@ static class MiIA
             form.Controls.Add(new WinForms.Label
             {
                 Text = "Es la clave que protege tu SharIA (no es tu clave de Gemini).\n" +
-                       "En este PC se rellena sola; en el celular llega con el QR.",
+                       "En este PC se rellena sola; desde otro PC usa esta misma clave.",
                 ForeColor = Drawing.Color.FromArgb(64, 64, 64),
                 Location = new Drawing.Point(28, 104),
                 Size = new Drawing.Size(504, 42),

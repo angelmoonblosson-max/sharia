@@ -17,8 +17,6 @@ $zip = Join-Path $root 'dist\SharIA-public.zip'
 $linux = Join-Path $root 'dist\SharIA-Linux-x86_64.tar.gz'
 $linuxArm = Join-Path $root 'dist\SharIA-Linux-aarch64.tar.gz'
 $hasArm = Test-Path $linuxArm
-$apk = Join-Path $root 'dist\SharIA-Android.apk'
-$hasApk = Test-Path $apk
 $checksums = Join-Path $root 'dist\SHA256SUMS.txt'
 
 foreach ($file in @($setup, $zip, $linux)) {
@@ -64,7 +62,6 @@ $shaZip = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 $shaLinux = (Get-FileHash $linux -Algorithm SHA256).Hash.ToLower()
 $shaLinuxArm = if ($hasArm) { (Get-FileHash $linuxArm -Algorithm SHA256).Hash.ToLower() } else { '' }
 $shaApp = (Get-FileHash $appPackage -Algorithm SHA256).Hash.ToLower()
-$shaApk = if ($hasApk) { (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower() } else { '' }
 
 # Archivo de huellas que usa el actualizador como respaldo si GitHub no
 # devuelve el digest del asset. Formato estándar de sha256sum.
@@ -75,12 +72,11 @@ $checksumLines = @(
   "$shaApp  SharIA-app-$version.tar.gz"
 )
 if ($hasArm) { $checksumLines += "$shaLinuxArm  SharIA-Linux-aarch64.tar.gz" }
-if ($hasApk) { $checksumLines += "$shaApk  SharIA-Android.apk" }
 $checksumText = $checksumLines -join "`n"
 [IO.File]::WriteAllText($checksums, $checksumText + "`n", (New-Object System.Text.UTF8Encoding($false)))
 
 $body = @"
-SharIA $version - Asistente de IA local para Windows y Linux.
+SharIA $version - Asistente de IA local para ordenadores Windows y Linux.
 
 Windows - Instalador recomendado: SharIA-Setup.exe
   - Instala sin administrador, crea accesos directos y desinstalador.
@@ -96,7 +92,7 @@ Linux: SharIA-Linux-x86_64.tar.gz
       cd SharIA-Linux
       ./install.sh
   - Deja la app en ~/.local/share/SharIA, el comando "sharia" y una entrada en el menú.
-  - Comandos: sharia, sharia --chat, sharia --mobile, sharia --remote, sharia --key, sharia --config, sharia --stop.
+  - Comandos: sharia, sharia --chat, sharia --lan, sharia --local, sharia --remote, sharia --key, sharia --config, sharia --stop.
 $(if ($hasArm) { @"
 
 Linux ARM64: SharIA-Linux-aarch64.tar.gz
@@ -105,23 +101,18 @@ Linux ARM64: SharIA-Linux-aarch64.tar.gz
 "@ })
 
 Novedades de esta versión
-  - Fondo propio: sube una foto, un dibujo o un patrón y decora toda la app con opacidad, desenfoque, oscurecido, ajuste (cubrir, entera o repetida), posición y fondo fijo. También viste la página del móvil.
-  - Diseñador con IA dentro del estudio: describe cómo la quieres o adjunta una foto de referencia. Te propone los cambios, los ves en la vista previa y los aplicas tú. La foto se puede usar directamente de fondo, avatar o logo.
-  - Sección «La IA»: modelo, creatividad, longitud máxima, estilo de respuesta, emojis, sugerencias, lectura en voz alta, sonido al terminar y avisos del sistema.
-  - Personalización total anterior: nombre, avatar y logotipo; personalidad libre («como un gatito»), color de acento, luz, resplandor, redondeo, densidad, tipografía, enlaces del menú y CSS propio.
-  - Todo se guarda en ui.json y se comparte entre PC y móvil. La personalidad, la longitud y los emojis solo cambian cómo habla la IA: nunca la verdad, las reglas de seguridad ni lo que puede hacer el agente.
-  - 176 pruebas automáticas (saneado, fondo, preferencias de la IA, diseñador, persistencia, reinicio y menú), CI en Windows y Linux, paquetes reproducibles y política de privacidad publicada en docs/PRIVACIDAD.md.
-  - Se mantienen el agente con niveles de seguridad y CONFIRMO, la actualización pequeña firmada (Ed25519, SHA-256 y rollback), el QR, Tailscale y la clave local automática.
-  - Móvil: la app entra directa al chat, el QR usa la IP directa del PC y el APK se actualiza solo cada 6 horas con verificación SHA-256.
+  - SharIA pasa a ser exclusivamente para ordenadores. Se eliminan la app Android, el APK,
+    la página /movil, el código QR y el modo móvil. La web ya no ofrece descargas para teléfonos.
+  - Abrir desde otro PC: "Abrir en otro PC" (o SharIA.exe --lan) muestra la dirección de tu red
+    local. Los dos equipos deben estar en la misma Wi-Fi o por cable y usan la misma clave de acceso.
+  - Fuera de casa: Tailscale entre ordenadores, con una dirección HTTPS privada y sin abrir puertos.
+  - Se mantienen el fondo propio, el diseñador con IA, la sección «La IA», la personalización total,
+    el agente con niveles de seguridad y CONFIRMO, y la actualización pequeña firmada con rollback.
+  - 174 pruebas automáticas (saneado, fondo, preferencias de la IA, diseñador, persistencia,
+    reinicio y menú), CI en Windows y Linux, paquetes reproducibles y privacidad publicada.
 
-  APK de Android: SharIA-Android.apk (también en la web, con actualización automática)
-  https://angelmoonblosson-max.github.io/sharia/apk/SharIA-Android.apk
-
-  El APK necesita el PC encendido y en la misma Wi-Fi (o conectado por Tailscale): la IA
-  sigue corriendo en tu PC, el móvil es la ventana.
-
-  Si vienes de la 1.3.3 o anterior, instala esta versión a mano una vez. Desde la 1.4.0
-  las siguientes se actualizan desde el propio panel.
+  Si vienes de la 1.9.0 o anterior, esta versión se instala sola desde el panel. Si usabas el móvil,
+  deja de estar disponible: SharIA sigue funcionando en tu PC con todo lo demás.
 
 Web: https://$owner.github.io/$repo/
 
@@ -129,7 +120,6 @@ SHA-256 instalador: $shaSetup
 SHA-256 ZIP: $shaZip
 SHA-256 Linux: $shaLinux
 $(if ($hasArm) { "SHA-256 Linux ARM64: $shaLinuxArm" })
-$(if ($hasApk) { "SHA-256 APK: $shaApk" })
 "@
 
 $payload = @{
@@ -166,8 +156,7 @@ foreach ($asset in $assets) {
       $asset.name -eq 'SharIA-Linux-x86_64.tar.gz' -or $asset.name -eq 'SharIA-Linux-aarch64.tar.gz' -or
       $asset.name -eq 'SHA256SUMS.txt' -or
       $asset.name -eq 'update-manifest.json' -or $asset.name -eq 'update-manifest.json.sig' -or
-      $asset.name -eq 'SharIA-Android.apk' -or
-      $asset.name -like 'SharIA-app-*.tar.gz' -or $asset.name -like 'SharIA-*-Android.apk') {
+      $asset.name -like 'SharIA-app-*.tar.gz') {
     Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$slug/releases/assets/$($asset.id)" -Headers $headers -TimeoutSec 30
     Write-Output "asset anterior borrado: $($asset.name)"
   }
@@ -180,13 +169,6 @@ $uploads = @(
 )
 if ($hasArm) {
   $uploads += @{ Path = $linuxArm; Name = 'SharIA-Linux-aarch64.tar.gz'; Type = 'application/gzip' }
-}
-if ($hasApk) {
-  $apkName = "SharIA-$version-Android.apk"
-  $uploads += @{ Path = $apk; Name = 'SharIA-Android.apk'; Type = 'application/vnd.android.package-archive' }
-  if (Test-Path (Join-Path $root "dist\$apkName")) {
-    $uploads += @{ Path = (Join-Path $root "dist\$apkName"); Name = $apkName; Type = 'application/vnd.android.package-archive' }
-  }
 }
 $uploads += @(
   @{ Path = $appPackage; Name = "SharIA-app-$version.tar.gz"; Type = 'application/gzip' },

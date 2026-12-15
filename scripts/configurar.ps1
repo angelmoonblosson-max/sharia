@@ -275,7 +275,7 @@ $save.Add_Click({
     $status.Text = 'Listo. La clave quedó guardada en este PC.'
     $status.ForeColor = [Drawing.Color]::FromArgb(20, 110, 20)
     [Windows.Forms.MessageBox]::Show(
-      "Listo. SharIA ya puede usar Gemini.`n`nTu clave local de acceso es:`n$localKey`n`nSolo la necesitas si abres SharIA en otro dispositivo sin el QR.",
+      "Listo. SharIA ya puede usar Gemini.`n`nTu clave local de acceso es:`n$localKey`n`nSolo la necesitas si abres SharIA desde otro ordenador.",
       'SharIA', 'OK', 'Information') | Out-Null
     $form.Close()
   } catch {

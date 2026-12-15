@@ -83,9 +83,9 @@ Latest release: https://github.com/angelmoonblosson-max/sharia/releases/latest
 
 Description:
 SharIA is a local AI assistant for Windows and Linux. It runs on the user's
-own computer and is controlled from the PC or from an iPhone/Android over the
-local network. It includes chat, PC control with approval, image/video/audio
-tools, a local API and an installable mobile web app.
+own computer and can be opened from another computer over the local network or
+Tailscale. It includes chat, PC control with approval, image/video/audio
+tools, a local API and a desktop web interface.
 
 The Windows installer (SharIA-Setup.exe) bundles Node.js and ffmpeg so users
 do not need to install anything else. The Linux package is a .tar.gz with the
@@ -177,7 +177,7 @@ Si está instalado en Windows (token USB, SimplySign, Azure Key Vault…), usa
 `SHARIA_SIGN_THUMBPRINT` como en la Opción B.
 
 **Importante:** no subas el `.pfx` ni la contraseña al repositorio. La carpeta
-`keys/` solo contiene la clave de Android y está ignorada por Git.
+`keys/` solo contiene las claves Ed25519 de las actualizaciones y está ignorada por Git.
 
 ---
 

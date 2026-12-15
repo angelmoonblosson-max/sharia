@@ -109,8 +109,9 @@ También queda en el menú Inicio (pulsa `Windows`, escribe `SharIA`) y activa e
 "SharIA.exe" --key      :: Muestra la clave local de acceso (API_ACCESS_KEY)
 "SharIA.exe" --startup  :: Arranque silencioso: motor listo y clave conectada (lo que se ejecuta al iniciar sesión)
 "SharIA.exe" --welcome  :: Muestra la clave y deja el motor listo (manual)
-"SharIA.exe" --mobile   :: Abre SharIA en el celular por Wi-Fi (QR) y recuerda el modo
-"SharIA.exe" --local    :: Vuelve a modo solo PC y desactiva el modo móvil guardado
+"SharIA.exe" --lan      :: Abre SharIA desde otro PC de la red local y recuerda el modo
+"SharIA.exe" --local    :: Vuelve a modo solo este PC y desactiva el modo red guardado
+"SharIA.exe" --remote   :: Acceso privado desde cualquier sitio con Tailscale
 "SharIA.exe" --stop     :: Detiene el servidor
 "SharIA.exe" --no-open  :: Arranca el motor sin abrir el navegador (diagnóstico)
 ```
@@ -140,7 +141,7 @@ Usa el compilador de C# que ya trae Windows (.NET Framework 4.x); no descarga na
 2. Sigue el asistente. Por defecto deja activado **Iniciar SharIA con Windows** (conexión automática, sin ventanas); puedes desmarcarlo. SharIA queda lista en segundo plano y se conecta sola.
 3. Al terminar, SharIA se abre y te pide tu clave de Gemini.
 
-Crea los accesos **SharIA**, **Ver mi clave**, **Usar en el móvil**, **Modo solo PC**, **Acceso remoto**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.
+Crea los accesos **SharIA**, **Ver mi clave**, **Abrir en otro PC**, **Modo solo este PC**, **Acceso remoto**, **Detener SharIA**, **Configurar clave** y **Desinstalar SharIA**, y se instala en `%LOCALAPPDATA%\Programs\SharIA`. El desinstalador conserva tu `.env` por si vuelves a instalarla.
 
 **Crear o actualizar el instalador** después de cambiar la app:
 
@@ -239,8 +240,8 @@ Comandos:
 ```bash
 sharia              # Centro de control
 sharia --chat       # Chat
-sharia --mobile     # Modo móvil por Wi-Fi (QR); se recuerda tras reiniciar
-sharia --local      # Vuelve a modo solo PC
+sharia --lan        # Abrir en otro PC de la red local; se recuerda tras reiniciar
+sharia --local      # Vuelve a modo solo este PC
 sharia --remote     # Acceso privado desde cualquier sitio (Tailscale)
 sharia --remote-off # Desactiva el acceso remoto
 sharia --key        # Ver la clave local
@@ -248,8 +249,8 @@ sharia --config     # Cambiar la clave de Gemini
 sharia --stop       # Detener el servidor
 ```
 
-- En Linux el Centro de control del PC y algunas acciones concretas (captura de pantalla, procesos, portapapeles, brillo) siguen siendo funciones de Windows. El chat, el agente, la terminal, los archivos, el vídeo, la música, la voz, el móvil y la API funcionan en Linux.
-- Si el firewall está activo, permite el puerto para el celular: `sudo ufw allow 8787/tcp` o `sudo firewall-cmd --add-port=8787/tcp`.
+- En Linux el Centro de control del PC y algunas acciones concretas (captura de pantalla, procesos, portapapeles, brillo) siguen siendo funciones de Windows. El chat, el agente, la terminal, los archivos, el vídeo, la música, la voz y la API funcionan en Linux.
+- Si el firewall está activo, permite el puerto para abrir SharIA desde otro PC: `sudo ufw allow 8787/tcp` o `sudo firewall-cmd --add-port=8787/tcp`.
 - Desinstalar: `~/.local/share/SharIA/uninstall.sh`. La carpeta `~/IA` y tus archivos no se borran.
 
 **Crear o actualizar el paquete de Linux** (en Windows, con Python 3 instalado):
@@ -262,62 +263,40 @@ Genera `dist\SharIA-Linux-x86_64.tar.gz`. Descarga Node.js y ffmpeg de Linux una
 
 ---
 
-## 0.4 Usar SharIA en el celular (iPhone / Android)
+## 0.4 Abrir SharIA desde otro ordenador (red local)
 
-SharIA se abre desde el celular por la Wi-Fi de casa, sin App Store y sin instalar nada en el teléfono.
+SharIA se ejecuta en un PC y se abre desde otro ordenador con el navegador, sin instalar nada en el segundo equipo.
 
-1. En el PC, abre **Inicio → SharIA → Usar en el móvil** (o ejecuta `SharIA.exe --mobile`).
+1. En el PC principal: **Inicio → SharIA → Abrir en otro PC** (o `SharIA.exe --lan`).
 2. Windows puede pedir permiso para abrir el puerto 8787 la primera vez. Acepta.
-3. Se abre una página con un **código QR** que apunta a la IP del PC (y, como respaldo, el nombre automático **http://sharia.TU_IP.sslip.io:8787/movil**). Escanea el QR con la cámara del celular: te lleva a la página de instalación.
-4. En **iPhone/iPad**: Safari → **Compartir** → **Añadir a pantalla de inicio**. En **Android**: Chrome → menú **⋮** → **Instalar app** o **Añadir a pantalla de inicio**.
-5. Si escaneaste el QR, el celular queda conectado solo: no hay que escribir ninguna clave. Si abres la dirección a mano, sí te pedirá la clave local (en el PC: **Inicio → SharIA → Ver mi clave**).
+3. Se abre una página con la dirección, por ejemplo `http://192.168.1.7:8787` (y el nombre automático `http://sharia.TU_IP.sslip.io:8787`).
+4. En el otro ordenador, abre esa dirección y escribe la clave local (en el PC: **Inicio → SharIA → Ver mi clave**).
+5. SharIA recuerda el modo red local al reiniciar. Para volver a solo este PC: `SharIA.exe --local`.
 
-El enlace del QR se usa **una sola vez**: la app guarda el PC y, a partir de ahí, abre directamente el chat. Si el enlace caduca, no pasa nada mientras la clave ya esté guardada.
+- Los dos equipos deben estar en la **misma Wi-Fi o por cable**, y el PC encendido con SharIA abierta.
+- `--lan` reinicia el motor escuchando en la red local (`0.0.0.0`) y abre el puerto 8787 en el firewall.
+- El puerto solo queda abierto mientras usas el modo red local. No lo actives en una **Wi-Fi pública** (cafetería, aeropuerto): en casa o en una red de confianza.
+- El service worker guarda la app para que abra al instante; las respuestas y los archivos siempre van al PC.
 
-### App Android (APK)
+### Actualizaciones de la app web
 
-En Android también puedes instalar SharIA como una **app normal** (no una pestaña del navegador):
-
-1. Descarga el APK desde **[angelmoonblosson-max.github.io/sharia/apk/SharIA-Android.apk](https://angelmoonblosson-max.github.io/sharia/apk/SharIA-Android.apk)** (o desde la [última versión](https://github.com/angelmoonblosson-max/sharia/releases/latest)).
-2. Abre el archivo en el celular y acepta «Instalar de origen desconocido» (Android lo pide porque la app no viene de Play Store).
-3. La primera vez escribe o pega la dirección que muestra SharIA en el PC (por ejemplo `http://192.168.1.5:8787`, o el enlace del QR). La app guarda el PC y las siguientes veces abre sola el chat, sin volver a pedir nada.
-4. Para cambiar la dirección o borrar la clave: botón **Atrás** cuando ya estás en la pantalla principal.
-
-- La app recuerda dirección y clave, abre el chat a pantalla completa y permite subir archivos, usar el micrófono y descargar lo que genere.
-- Si el PC no responde o la Wi-Fi cambia, muestra una pantalla con **Reintentar** y **Cambiar dirección** en lugar de quedarse en negro.
-- Funciona con la IP de casa, con el dominio `sslip.io` o con la dirección de **Tailscale**; acepta cualquier dirección.
-- La IA sigue corriendo en el PC: el móvil es la ventana. El PC tiene que estar encendido.
-- Está firmada con una clave propia de SharIA, no con la de depuración: las versiones nuevas se instalan encima sin desinstalar.
-- En iPhone/iPad no hay APK; usa la PWA del paso 4.
-
-- El dominio se genera con la IP actual del PC (`sharia.TU_IP.sslip.io`) y siempre apunta a ella. Si el celular no lo abre (por ejemplo, sin internet), debajo del QR aparece la IP como respaldo.
-- Los dos tienen que estar en la **misma Wi-Fi** y el PC encendido con SharIA abierta.
-- `--mobile` reinicia el motor escuchando en la red local (`0.0.0.0`), abre el puerto 8787 en el firewall y **recuerda el modo**: al reiniciar el PC, SharIA vuelve a arrancar en modo móvil y el celular sigue entrando. Para volver a solo PC usa `SharIA.exe --local`.
-- El puerto solo queda abierto mientras usas el modo móvil. No la actives en una **Wi-Fi pública** (cafetería, aeropuerto): en casa o en una red de confianza.
-
-### Actualizaciones automáticas
-
-- **Android (APK)**: la app consulta `https://angelmoonblosson-max.github.io/sharia/apk/latest.json` cada 6 horas (y al abrir). Si hay una versión nueva, la descarga sola, comprueba su **SHA-256** y abre el instalador de Android. El único toque que queda es **Instalar**, porque Android no permite saltárselo.
-- La primera vez Android pedirá permitir **«Instalar apps desconocidas»** para SharIA. Si no lo permites, la app muestra un aviso con un botón a los Ajustes y continúa después sola.
-- La actualización va firmada con la misma clave que la instalada: Android rechaza cualquier APK que no sea auténtico.
-- **iPhone/iPad y PWA**: la app web se actualiza sola al abrir, porque el service worker pide primero la versión al PC y solo usa la caché si no hay conexión.
-- Para publicar un APK nuevo: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-apk.ps1`. Copia el APK a `apk\`, escribe el manifiesto con su hash y lo sube.
+- La app web se actualiza sola al abrir, porque el service worker pide primero la versión al PC y solo usa la caché si no hay conexión.
+- Las versiones de escritorio se actualizan desde el panel con el manifiesto firmado (ver 0.6).
 
 ---
 
 ## 0.5 Usarla desde cualquier sitio (Tailscale)
 
-La Wi-Fi de casa solo llega hasta la puerta. Para entrar desde el móvil en cualquier red (datos, trabajo, viaje) sin abrir puertos en el router, SharIA usa **Tailscale**: una red privada entre tus dispositivos.
+La red local solo llega hasta tu casa. Para abrir SharIA desde otro ordenador en cualquier red (trabajo, viaje) sin abrir puertos en el router, usa **Tailscale**: una red privada entre tus equipos.
 
-1. Instala Tailscale (gratis) en el PC: <https://tailscale.com/download/windows>
-2. Crea la cuenta e inicia sesión.
-3. Instala Tailscale en el iPhone/Android y entra con la **misma cuenta**.
-4. En el PC: **Inicio → SharIA → Acceso remoto** (o `SharIA.exe --remote`).
-5. SharIA te dará una dirección HTTPS parecida a `https://tu-pc.tu-red.ts.net`. Ábrela en el móvil (con Tailscale activo) y añádela a la pantalla de inicio.
+1. Instala Tailscale (gratis) en los dos PCs: <https://tailscale.com/download/windows>
+2. Crea la cuenta e inicia sesión con la **misma cuenta** en ambos.
+3. En el PC principal: **Inicio → SharIA → Acceso remoto** (o `SharIA.exe --remote`).
+4. SharIA te dará una dirección HTTPS parecida a `https://tu-pc.tu-red.ts.net`. Ábrela en el otro ordenador (con Tailscale activo).
 
 - La dirección es **privada**: solo los dispositivos conectados a tu cuenta de Tailscale pueden entrar. No se abre ningún puerto del router y el tráfico va cifrado.
 - Si Tailscale avisa de que **HTTPS no está activado**, actívalo en su panel web (**DNS → HTTPS**) y vuelve a pulsar **Acceso remoto**.
-- El PC tiene que estar encendido y SharIA arrancando con Windows (el modo móvil o local da igual: Tailscale llega al puerto local).
+- El PC tiene que estar encendido y SharIA arrancando con Windows (el modo red local o solo PC da igual: Tailscale llega al puerto local).
 - Para desactivarlo: `SharIA.exe --remote-off`.
 - En Linux: `sharia --remote` y `sharia --remote-off`.
 
@@ -343,7 +322,7 @@ El proceso vive fuera del servidor (`src/apply-update.mjs`), así que puede desh
 
 1. Pulsa **Actualizar ahora** y confirma.
 2. SharIA descarga el instalador y comprueba su **SHA-256** contra el que publica GitHub. Si no coincide, borra el archivo y no ejecuta nada.
-3. El instalador se abre en modo silencioso, conserva tu `.env` y tus claves, y SharIA vuelve a arrancar sola en segundo plano (con el modo móvil que tuvieras guardado).
+3. El instalador se abre en modo silencioso, conserva tu `.env` y tus claves, y SharIA vuelve a arrancar sola en segundo plano (con el modo red local que tuvieras guardado).
 4. La página del panel se reconecta sola cuando el servidor nuevo está listo.
 
 - En **Linux**, la actualización usa el `.tar.gz`, lo verifica y ejecuta el instalador incluido con `--prefix` en la misma carpeta, conservando `.env`.
@@ -385,7 +364,7 @@ Verás:
   Centro:       http://127.0.0.1:8787/panel
 ```
 
-El programa **SharIA** abre directamente el **Centro de control** (`/panel`); desde ahí se entra al chat. También puedes abrir `http://127.0.0.1:8787` en el navegador. La primera vez aparece la pantalla **«Personaliza tu experiencia»**: nombre, idioma de las respuestas, país, jerga y tono. La clave `API_ACCESS_KEY` se rellena sola en el PC y se muestra como **Conectado automáticamente**; en el celular llega con el QR. A partir de ahí la IA adapta su forma de hablarte y todo queda guardado en tu navegador.
+El programa **SharIA** abre directamente el **Centro de control** (`/panel`); desde ahí se entra al chat. También puedes abrir `http://127.0.0.1:8787` en el navegador. La primera vez aparece la pantalla **«Personaliza tu experiencia»**: nombre, idioma de las respuestas, país, jerga y tono. La clave `API_ACCESS_KEY` se rellena sola en el PC y se muestra como **Conectado automáticamente**; desde otro ordenador se escribe la clave de **Ver mi clave**. A partir de ahí la IA adapta su forma de hablarte y todo queda guardado en tu navegador.
 
 > No hace falta `npm install`: el proyecto usa solo módulos nativos de Node (fetch, http, crypto).
 
@@ -394,8 +373,8 @@ El programa **SharIA** abre directamente el **Centro de control** (`/panel`); de
 - **Barra lateral** con tus conversaciones recientes, búsqueda, título automático, borrado con deshacer y perfil al pie.
 - **Chat tipo GPT**: mensajes del usuario a la derecha, respuestas a la izquierda, copiado con un clic y streaming en vivo.
 - **Límite de uso arriba a la derecha**: peticiones restantes del minuto, con barra de progreso y renovación automática.
-- **Personalización inicial** (sin menús de ajustes): idioma, país, jerga y tono. Se puede editar desde tu perfil o desde «Cambiar» en la pantalla de inicio.
-- **Personalización total**: nombre, avatar, logotipo, personalidad (por ejemplo, «como un gatito»), color, luz, tipografía, menú y CSS propio. También fondo con foto propia (opacidad, desenfoque, oscurecido, ajuste y posición), un **diseñador con IA** que acepta fotos de referencia y una sección **La IA** para modelo, creatividad, longitud, emojis, voz, sonido y avisos. Se guarda en `ui.json` y también viste el móvil. Ver [docs/PERSONALIZACION.md](docs/PERSONALIZACION.md).
+- **Personalización inicial** (sin menús de ajustes): idioma, país, jerga y tono. Se puede editar desde tu perfil o desde «Cambiar» en la pantalla de bienvenida.
+- **Personalización total**: nombre, avatar, logotipo, personalidad (por ejemplo, «como un gatito»), color, luz, tipografía, menú y CSS propio. También fondo con foto propia (opacidad, desenfoque, oscurecido, ajuste y posición), un **diseñador con IA** que acepta fotos de referencia y una sección **La IA** para modelo, creatividad, longitud, emojis, voz, sonido y avisos. Se guarda en `ui.json` y se aplica al instante en este PC. Ver [docs/PERSONALIZACION.md](docs/PERSONALIZACION.md).
 - **Adjuntar archivos** con el clip, arrastrando o pegando (imágenes, PDF, código, texto…). Se guardan en `uploads/` dentro de la carpeta de trabajo.
 - **Interruptor Preguntar / Auto**: en *Preguntar* la IA te muestra cada acción y espera tu permiso; en *Auto* actúa sola dentro de su carpeta.
 - **Actividad visible**: cada herramienta aparece con su resultado y su salida se puede desplegar.
@@ -549,7 +528,7 @@ Tokens consumidos hoy y coste estimado. El servidor lo alimenta con cada respues
 ```
 
 ### `GET /diagnostics`
-Estado del servidor para soporte: versión, tiempo activo, memoria, rutas, última comprobación de actualización, uso del día y las últimas 250 líneas del registro. **Solo responde desde el propio PC** (loopback); desde el móvil devuelve 403.
+Estado del servidor para soporte: versión, tiempo activo, memoria, rutas, última comprobación de actualización, uso del día y las últimas 250 líneas del registro. **Solo responde desde el propio PC** (loopback); desde otro ordenador devuelve 403.
 
 ### `GET /openapi.json`
 Especificación OpenAPI 3.1 de toda la API, lista para importar en Postman, Insomnia o generar un cliente.
@@ -614,13 +593,13 @@ Sube un archivo (JSON con base64) a `uploads/` dentro de la carpeta de trabajo. 
 Devuelve `{ "path": "uploads/20261124…-informe.pdf", "name": "informe.pdf", "size": 123456 }`. Las imágenes y PDF se envían al modelo como contenido nativo.
 
 ### `GET /panel`
-Centro de control del equipo. Página independiente del chat con módulos de **Inicio** (resumen real del PC), **Rendimiento**, **Archivos**, **Componentes**, **Procesos**, **Red**, **Pantalla** y **La IA**. Usa la misma clave local del chat para los endpoints `/pc/*`; en el propio PC se conecta sola y solo muestra la pantalla de clave si se abre desde otro dispositivo sin el QR.
+Centro de control del equipo. Página independiente del chat con módulos de **Inicio** (resumen real del PC), **Rendimiento**, **Archivos**, **Componentes**, **Procesos**, **Red**, **Pantalla** y **La IA**. Usa la misma clave local del chat para los endpoints `/pc/*`; en el propio PC se conecta sola y solo muestra la pantalla de clave si se abre desde otro ordenador.
 
 ### `GET /update/check` y `POST /update/apply`
 Comprueban y aplican actualizaciones. Exigen `x-api-key` y **solo funcionan desde el propio PC** (`403` desde la red local). `GET /update/check` devuelve la versión instalada, la última, las notas y la huella SHA-256; `?force=1` ignora la caché de 10 minutos. `POST /update/apply` descarga el paquete, verifica la huella, lo borra si no coincide y lanza el instalador en silencio. No acepta una URL del cliente: siempre usa la Release de GitHub configurada en `UPDATE_REPO`.
 
-### `GET /movil` y `GET /movil/info`
-Página para usar SharIA desde el celular: muestra la dirección de la red local, un **dominio automático** (`sharia.TU_IP.sslip.io`) y un **código QR**, con instrucciones para añadirla a la pantalla de inicio en iPhone/iPad y Android. El QR abre la propia página de instalación (`installUrl`), no el chat. `/movil/info` devuelve la URL LAN, la URL de instalación, el dominio, la IP, el puerto y si el motor está escuchando en toda la red (`lan`). Solo tiene sentido con `HOST=0.0.0.0` (lo activa `SharIA.exe --mobile`).
+### `GET /red` y `GET /network/info`
+Página para abrir SharIA desde otro ordenador: muestra la dirección de la red local y el **dominio automático** (`sharia.TU_IP.sslip.io`), con instrucciones para la misma red y para Tailscale. `/network/info` devuelve la URL LAN, el dominio, la IP, el puerto y si el motor está escuchando en toda la red (`lan`). Solo tiene sentido con `HOST=0.0.0.0` (lo activa `SharIA.exe --lan`).
 
 ### Endpoints `/pc/*` (centro de control)
 Todos requieren `x-api-key` (`401` sin clave).
@@ -912,7 +891,7 @@ npm run test:autonomy
 npm run test:endpoints
 ```
 
-Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fallback, memoria, streaming, compatibilidad OpenAI, uso, agente local, herramientas de control del equipo, centro de control (`/panel` y `/pc/*`), medios protegidos, subida de archivos, personalización (fondo, preferencias de la IA y diseñador), autorizaciones, validaciones, salud y la lógica de actualizaciones (versiones, huellas SHA-256, firma Ed25519 del manifiesto, actualización pequeña y rollback). Las otras suites prueban sin red externa el adaptador OpenAI-compatible, el enrutador con fallback, la memoria persistente, el planificador de tareas (cron, fechas, reinicios y errores) y los endpoints reales de memoria, tareas y personalización en un puerto y una carpeta temporales. Resultado actual: **176/176**.
+Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fallback, memoria, streaming, compatibilidad OpenAI, uso, agente local, herramientas de control del equipo, centro de control (`/panel` y `/pc/*`), medios protegidos, subida de archivos, personalización (fondo, preferencias de la IA y diseñador), autorizaciones, validaciones, salud y la lógica de actualizaciones (versiones, huellas SHA-256, firma Ed25519 del manifiesto, actualización pequeña y rollback). Las otras suites prueban sin red externa el adaptador OpenAI-compatible, el enrutador con fallback, la memoria persistente, el planificador de tareas (cron, fechas, reinicios y errores) y los endpoints reales de memoria, tareas y personalización en un puerto y una carpeta temporales. Resultado actual: **174/174**.
 
 ---
 
@@ -920,7 +899,7 @@ Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fall
 
 - El archivo `.env` contiene tus dos secretos y está en `.gitignore`. **Nunca lo subas a un repositorio ni lo pegues en chats públicos.**
 - Por defecto el servidor escucha solo en `127.0.0.1`: nadie de fuera de tu PC puede usarlo.
-- Si quieres usarlo desde el móvil en tu red local, cambia `HOST=0.0.0.0` y abre el puerto en el Firewall de Windows; en ese caso usa una clave larga y no lo expongas directamente a Internet (pon delante un túnel como Cloudflare Tunnel o Tailscale).
+- Si quieres usarlo desde otro ordenador en tu red local, cambia `HOST=0.0.0.0` y abre el puerto en el Firewall de Windows; en ese caso usa una clave larga y no lo expongas directamente a Internet (pon delante un túnel como Cloudflare Tunnel o Tailscale).
 - Los límites de tamaño, tiempo y frecuencia están activos por defecto.
 - **El agente puede modificar archivos y ejecutar comandos.** Las herramientas de archivos están confinadas a `AGENT_WORKDIR`, pero la terminal puede llegar al resto del equipo. Usa `Preguntar` (por defecto) si quieres revisar cada acción. `AGENT_AUTO_APPROVE=true` o el botón *Permitir siempre* agilizan lo normal, nunca lo muy peligroso.
 - **También controla el ratón y el teclado de verdad.** Con `AGENT_ALLOW_INPUT=true` puede hacer clic y escribir en cualquier ventana abierta, exactamente como tú: no existe sandbox posible para eso. Si prefieres que solo mire, pon `AGENT_ALLOW_INPUT=false`: mantendrá las capturas de pantalla pero no podrá mover el ratón ni pulsar teclas.

@@ -1,11 +1,11 @@
 /* SharIA · trabajador de servicio.
  *
- * La cáscara de la app (chat, móvil, iconos) queda en caché para que abra al
+ * La cáscara de la app (chat, red, iconos) queda en caché para que abra al
  * instante y siga disponible con mala cobertura. Las respuestas de la IA y los
  * archivos NUNCA se guardan: siempre van a la red y a tu propio PC.
  */
-const CACHE = 'sharia-shell-v3';
-const SHELL = ['/', '/movil', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
+const CACHE = 'sharia-shell-v4';
+const SHELL = ['/', '/red', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
 
 // Página mínima cuando no hay red ni caché: nunca una pantalla en blanco.
 const OFFLINE = `<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -17,7 +17,7 @@ div{max-width:360px;text-align:center}h1{font-size:22px;margin:0 0 10px}
 p{color:#aaa;margin:0 0 18px}a{display:inline-block;background:#fff;color:#000;
 text-decoration:none;font-weight:700;border-radius:10px;padding:11px 18px}</style></head>
 <body><div><h1>Sin conexión con el PC</h1>
-<p>Comprueba que SharIA siga abierta y que el celular esté en la misma Wi-Fi.</p>
+<p>Comprueba que SharIA siga abierta en el PC y que este equipo esté en la misma red.</p>
 <a href="/">Reintentar</a></div></body></html>`;
 
 self.addEventListener('install', (event) => {

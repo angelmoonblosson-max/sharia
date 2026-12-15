@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { config, ensureEnvFile } from './config.mjs';
 import { ApiError, GeminiClient } from './gemini.mjs';
 import { OpenAiCompatClient } from './providers/openai-compat.mjs';
@@ -159,7 +159,7 @@ const sessions = new SessionStore({
 const memoryStore = new MemoryStore({ file: path.join(config.dataDir, 'memory.json') });
 const jobHandlers = {};
 
-/** Personalización compartida por el PC y el móvil. */
+/** Personalización de la interfaz, guardada en este PC. */
 const uiPath = path.join(config.dataDir, 'ui.json');
 let uiConfig = loadUiConfig(uiPath);
 
@@ -185,9 +185,8 @@ jobStore.start();
 
 const indexPath = path.join(config.rootDir, 'public', 'index.html');
 const panelPath = path.join(config.rootDir, 'public', 'panel.html');
-const movilPath = path.join(config.rootDir, 'public', 'movil.html');
+const redPath = path.join(config.rootDir, 'public', 'red.html');
 const manifestPath = path.join(config.rootDir, 'public', 'manifest.webmanifest');
-const qrVendorPath = path.join(config.rootDir, 'public', 'vendor', 'qrcode.js');
 const packagePath = path.join(config.rootDir, 'SharIA.zip');
 const setupPath = path.join(config.rootDir, 'SharIA-Setup.exe');
 
@@ -208,7 +207,7 @@ const updater = config.updateEnabled
     })
   : null;
 
-/** Dirección IPv4 de la red local, para el acceso desde el celular. */
+/** Dirección IPv4 de la red local, para abrir SharIA desde otro ordenador. */
 function lanAddress() {
   const candidates = [];
   for (const [name, addresses] of Object.entries(os.networkInterfaces())) {
@@ -442,34 +441,6 @@ function withLocalKey(req, html) {
     '<!--SHARIA_LOCAL_KEY-->',
     `<script>window.__SHARIA_LOCAL_KEY__=${keyJson};</script>`,
   );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Conexión automática del celular por QR                             */
-/* ------------------------------------------------------------------ */
-
-/**
- * El PC genera un enlace de un solo uso para el QR. El celular lo canjea
- * por la clave local sin que el usuario tenga que escribirla.
- */
-const connectTokens = new Map();
-const CONNECT_TOKEN_TTL_MS = 10 * 60_000;
-
-function createConnectToken() {
-  const now = Date.now();
-  for (const [token, expires] of connectTokens) {
-    if (expires <= now) connectTokens.delete(token);
-  }
-  const token = randomBytes(18).toString('base64url');
-  connectTokens.set(token, now + CONNECT_TOKEN_TTL_MS);
-  return token;
-}
-
-function takeConnectToken(token) {
-  if (!token) return false;
-  const expires = connectTokens.get(token);
-  connectTokens.delete(token);
-  return Boolean(expires && Date.now() <= expires);
 }
 
 function requireRateLimit(req) {
@@ -1884,41 +1855,24 @@ async function route(req, res) {
     return;
   }
 
-  if (req.method === 'GET' && (pathname === '/movil' || pathname === '/mobile')) {
-    serveFile(res, movilPath, 'text/html; charset=utf-8', 'no-cache');
+  if (req.method === 'GET' && pathname === '/red') {
+    serveFile(res, redPath, 'text/html; charset=utf-8', 'no-cache');
     return;
   }
 
-  if (req.method === 'GET' && pathname === '/movil/info') {
+  if (req.method === 'GET' && pathname === '/network/info') {
     const address = lanAddress();
     const domain = `sharia.${address}.sslip.io`;
-    const installUrl = `http://${domain}:${config.port}/movil`;
-    const mobileUrl = `http://${address}:${config.port}/movil`;
-    const token = isLoopback(req) ? createConnectToken() : '';
     sendJson(res, 200, {
       url: `http://${address}:${config.port}`,
-      mobileUrl,
       domain,
       domainUrl: `http://${domain}:${config.port}`,
-      installUrl,
-      connectUrl: token ? `${installUrl}?t=${token}` : '',
-      connectMobileUrl: token ? `${mobileUrl}?t=${token}` : '',
       address,
       port: config.port,
       hostname: os.hostname(),
       version: appVersion,
       lan: config.host === '0.0.0.0',
     });
-    return;
-  }
-
-  if (req.method === 'POST' && pathname === '/movil/connect') {
-    requireRateLimit(req);
-    const body = await readJson(req, 4_096);
-    if (!takeConnectToken(String(body.token ?? ''))) {
-      throw new ApiError(401, 'El enlace de conexión caducó. Vuelve a escanear el QR del PC.', 'token_expired');
-    }
-    sendJson(res, 200, { key: config.accessKey });
     return;
   }
 
@@ -1932,7 +1886,7 @@ async function route(req, res) {
     return;
   }
 
-  if (req.method === 'GET' && (pathname === '/apple-touch-icon.png' || pathname === '/icon-180.png')) {
+  if (req.method === 'GET' && pathname === '/icon-180.png') {
     serveFile(res, path.join(config.rootDir, 'public', 'icon-180.png'), 'image/png');
     return;
   }
@@ -1944,11 +1898,6 @@ async function route(req, res) {
 
   if (req.method === 'GET' && pathname === '/icon-512.png') {
     serveFile(res, path.join(config.rootDir, 'public', 'icon-512.png'), 'image/png');
-    return;
-  }
-
-  if (req.method === 'GET' && pathname === '/vendor/qrcode.js') {
-    serveFile(res, qrVendorPath, 'text/javascript; charset=utf-8');
     return;
   }
 
@@ -2031,7 +1980,7 @@ async function route(req, res) {
         endpoints: {
           'GET /health': 'Estado del servicio (sin autenticación)',
           'GET /panel': 'Centro de control del equipo (interfaz)',
-          'GET /movil': 'Cómo usar SharIA desde el celular (QR e instalación en pantalla de inicio)',
+          'GET /red': 'Cómo abrir SharIA desde otro PC de tu red',
           'GET /descargar': 'Descarga la app completa en un ZIP (solo desde este equipo)',
           'GET /update/check': 'Comprueba si hay una versión nueva (solo desde este equipo)',
           'POST /update/apply': 'Descarga, verifica e instala la versión nueva (solo desde este equipo)',
@@ -2303,7 +2252,7 @@ server.listen(config.port, config.host, () => {
   console.log(`  Interfaz web: http://${config.host}:${config.port}/`);
   if (config.host === '0.0.0.0') {
     const address = lanAddress();
-    console.log(`  Celular:      http://${address}:${config.port}/movil`);
+    console.log(`  Otros PCs:    http://${address}:${config.port}`);
     console.log(`  Dominio:      http://sharia.${address}.sslip.io:${config.port}`);
   }
   console.log(`  Modelo:       ${defaultModel}`);

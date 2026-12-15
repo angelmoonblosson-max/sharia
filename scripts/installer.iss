@@ -4,7 +4,7 @@
 
 #define AppName "SharIA"
 #ifndef AppVersion
-  #define AppVersion "1.9.0"
+  #define AppVersion "2.0.0"
 #endif
 #define AppPublisher "angelmoonblosson-max"
 #define AppURL "https://angelmoonblosson-max.github.io/sharia/"
@@ -68,7 +68,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LEEME PRIMERO.txt"; Flags
 [Icons]
 Name: "{autoprograms}\SharIA\SharIA"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Ver mi clave"; Filename: "{app}\{#AppExe}"; Parameters: "--key"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
-Name: "{autoprograms}\SharIA\Usar en el móvil"; Filename: "{app}\{#AppExe}"; Parameters: "--mobile"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
+Name: "{autoprograms}\SharIA\Abrir en otro PC"; Filename: "{app}\{#AppExe}"; Parameters: "--lan"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Modo solo PC"; Filename: "{app}\{#AppExe}"; Parameters: "--local"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Acceso remoto"; Filename: "{app}\{#AppExe}"; Parameters: "--remote"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Detener SharIA"; Filename: "{app}\{#AppExe}"; Parameters: "--stop"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
@@ -80,7 +80,7 @@ Name: "{userstartup}\SharIA"; Filename: "{app}\{#AppExe}"; Parameters: "--startu
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Abrir SharIA ahora"; Flags: nowait postinstall skipifsilent
 ; Actualización automática: el instalador se ejecuta en silencio y, al terminar,
-; vuelve a arrancar SharIA en segundo plano respetando el modo móvil recordado.
+; vuelve a arrancar SharIA en segundo plano respetando el modo red local recordado.
 Filename: "{app}\{#AppExe}"; Parameters: "--startup"; Flags: nowait runhidden; Check: WizardSilent
 
 [UninstallRun]
