@@ -736,8 +736,27 @@ static class MiIA
 
     static bool LanPreferred()
     {
-        try { return File.Exists(LanMarkerPath()); }
+        try
+        {
+            string file = LanMarkerPath();
+            if (File.Exists(file)) return true;
+            // Las versiones 1.9.0 y anteriores guardaban el modo móvil aquí.
+            // Era el mismo acceso desde la red local, así que se conserva.
+            string legacy = LegacyMobileMarkerPath();
+            if (!File.Exists(legacy)) return false;
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllText(file, "1");
+            File.Delete(legacy);
+            return true;
+        }
         catch { return false; }
+    }
+
+    static string LegacyMobileMarkerPath()
+    {
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SharIA", "mobile-mode");
     }
 
     static void SaveLanPreferred(bool active)
@@ -750,9 +769,11 @@ static class MiIA
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
                 File.WriteAllText(file, "1");
             }
-            else if (File.Exists(file))
+            else
             {
-                File.Delete(file);
+                if (File.Exists(file)) File.Delete(file);
+                string legacy = LegacyMobileMarkerPath();
+                if (File.Exists(legacy)) File.Delete(legacy);
             }
         }
         catch { }

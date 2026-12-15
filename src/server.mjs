@@ -31,6 +31,25 @@ import { designSystemPrompt, mergeUiPatch, parseDesignReply } from './ui-design.
 
 ensureEnvFile();
 
+/**
+ * Restos de la versión con móvil. Una actualización pequeña solo escribe los
+ * archivos nuevos, así que al arrancar se borran los que ya no existen.
+ */
+for (const legacy of [
+  'public/movil.html',
+  'public/vendor',
+  'public/apple-touch-icon.png',
+  'scripts/mobile-on.bat',
+  'assets/phone.webp',
+  'assets/apple-touch-icon.png',
+]) {
+  try {
+    fs.rmSync(path.join(config.rootDir, legacy), { recursive: true, force: true });
+  } catch {
+    // Sin permisos de escritura no es grave: el servidor ya no los usa.
+  }
+}
+
 if (!config.accessKey) {
   console.error('\n[ERROR] Falta API_ACCESS_KEY en el archivo .env\n');
   process.exit(1);
@@ -1857,6 +1876,20 @@ async function route(req, res) {
 
   if (req.method === 'GET' && pathname === '/red') {
     serveFile(res, redPath, 'text/html; charset=utf-8', 'no-cache');
+    return;
+  }
+
+  // Alias heredado: las versiones anteriores abrían aquí el modo móvil. Ahora
+  // esta dirección lleva a la página para abrir SharIA desde otro ordenador.
+  if (req.method === 'GET' && (pathname === '/movil' || pathname === '/mobile')) {
+    res.writeHead(302, { location: '/red', 'cache-control': 'no-store' });
+    res.end();
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/movil/info') {
+    res.writeHead(302, { location: '/network/info', 'cache-control': 'no-store' });
+    res.end();
     return;
   }
 

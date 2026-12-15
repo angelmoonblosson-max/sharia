@@ -65,6 +65,16 @@ Name: "startup"; Description: "Iniciar SharIA con Windows (conexión automática
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LEEME PRIMERO.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; Limpieza al actualizar desde 1.9.0 o anterior: el acceso del móvil y los
+; archivos que ya no existen en la versión solo para ordenadores.
+[InstallDelete]
+Type: files; Name: "{autoprograms}\SharIA\Usar en el móvil.lnk"
+Type: files; Name: "{app}\public\movil.html"
+Type: filesandordirs; Name: "{app}\public\vendor"
+Type: files; Name: "{app}\scripts\mobile-on.bat"
+Type: files; Name: "{app}\assets\phone.webp"
+Type: files; Name: "{app}\assets\apple-touch-icon.png"
+
 [Icons]
 Name: "{autoprograms}\SharIA\SharIA"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autoprograms}\SharIA\Ver mi clave"; Filename: "{app}\{#AppExe}"; Parameters: "--key"; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExe}"
@@ -82,6 +92,8 @@ Filename: "{app}\{#AppExe}"; Description: "Abrir SharIA ahora"; Flags: nowait po
 ; Actualización automática: el instalador se ejecuta en silencio y, al terminar,
 ; vuelve a arrancar SharIA en segundo plano respetando el modo red local recordado.
 Filename: "{app}\{#AppExe}"; Parameters: "--startup"; Flags: nowait runhidden; Check: WizardSilent
+; Quita la regla de firewall del modo móvil que creaban las versiones antiguas.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SharIA (celular)"""; Flags: runhidden
 
 [UninstallRun]
 Filename: "{app}\{#AppExe}"; Parameters: "--stop"; Flags: runhidden; RunOnceId: "SharIAStop"

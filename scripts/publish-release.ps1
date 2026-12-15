@@ -149,18 +149,10 @@ if ($release) {
   Write-Output "Release creada: $($release.html_url)"
 }
 
-# --- Reemplazar assets con el mismo nombre ------------------------------
-$assets = Invoke-RestMethod -Uri "https://api.github.com/repos/$slug/releases/$($release.id)/assets" -Headers $headers -TimeoutSec 30
-foreach ($asset in $assets) {
-  if ($asset.name -eq 'SharIA-Setup.exe' -or $asset.name -eq 'SharIA.zip' -or
-      $asset.name -eq 'SharIA-Linux-x86_64.tar.gz' -or $asset.name -eq 'SharIA-Linux-aarch64.tar.gz' -or
-      $asset.name -eq 'SHA256SUMS.txt' -or
-      $asset.name -eq 'update-manifest.json' -or $asset.name -eq 'update-manifest.json.sig' -or
-      $asset.name -like 'SharIA-app-*.tar.gz') {
-    Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$slug/releases/assets/$($asset.id)" -Headers $headers -TimeoutSec 30
-    Write-Output "asset anterior borrado: $($asset.name)"
-  }
-}
+# --- Subir assets: solo lo que cambió, con reintentos --------------------
+$existing = @{}
+$listed = Invoke-RestMethod -Uri "https://api.github.com/repos/$slug/releases/$($release.id)/assets?per_page=100" -Headers $headers -TimeoutSec 30
+foreach ($asset in $listed) { $existing[$asset.name] = $asset }
 
 $uploads = @(
   @{ Path = $setup; Name = 'SharIA-Setup.exe'; Type = 'application/vnd.microsoft.portable-executable' },
@@ -177,22 +169,46 @@ $uploads += @(
   @{ Path = $checksums; Name = 'SHA256SUMS.txt'; Type = 'text/plain' }
 )
 
+$failed = @()
 foreach ($item in $uploads) {
-  $size = [math]::Round((Get-Item $item.Path).Length / 1MB, 1)
-  Write-Output "Subiendo $($item.Name) ($size MB)..."
+  $file = Get-Item $item.Path
+  $size = [math]::Round($file.Length / 1MB, 1)
+  $localSha = (Get-FileHash $item.Path -Algorithm SHA256).Hash.ToLower()
+  $current = $existing[$item.Name]
+  if ($current) {
+    $remoteSha = ([string]$current.digest) -replace '^sha256:', ''
+    if ($remoteSha -eq $localSha) {
+      Write-Output "sin cambios: $($item.Name)"
+      continue
+    }
+    Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$slug/releases/assets/$($current.id)" -Headers $headers -TimeoutSec 30
+    Write-Output "asset anterior borrado: $($item.Name)"
+  }
+
   $url = "https://uploads.github.com/repos/$slug/releases/$($release.id)/assets?name=$($item.Name)"
-  try {
-    Invoke-RestMethod -Method Post -Uri $url -Headers $headers -InFile $item.Path -ContentType $item.Type -TimeoutSec 1200 | Out-Null
-    Write-Output "  subido"
-  } catch {
-    # Si otro proceso (CI, otra ejecución) ya subió ese asset, se conserva y se sigue.
-    $ex = "$($_.Exception.Message) $($_.ErrorDetails.Message)"
-    if ($ex -match 'already_exists') {
-      Write-Output "  ya existía (se conserva): $($item.Name)"
-    } else {
-      throw
+  $done = $false
+  for ($attempt = 1; $attempt -le 3 -and -not $done; $attempt++) {
+    Write-Output "Subiendo $($item.Name) ($size MB, intento $attempt)..."
+    try {
+      Invoke-RestMethod -Method Post -Uri $url -Headers $headers -InFile $item.Path -ContentType $item.Type -TimeoutSec 1200 | Out-Null
+      $done = $true
+      Write-Output '  subido'
+    } catch {
+      $ex = "$($_.Exception.Message) $($_.ErrorDetails.Message)"
+      if ($ex -match 'already_exists') {
+        # Si otro proceso (CI, otra ejecución) ya subió ese asset, se conserva.
+        Write-Output "  ya existía (se conserva): $($item.Name)"
+        $done = $true
+      } else {
+        Write-Output "  fallo: $($_.Exception.Message)"
+        if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
+      }
     }
   }
+  if (-not $done) { $failed += $item.Name }
+}
+if ($failed.Count) {
+  throw "No se pudieron subir: $($failed -join ', '). Vuelve a ejecutar el script: los assets que ya están bien se conservan."
 }
 
 Write-Output ''

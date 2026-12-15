@@ -41,6 +41,9 @@ function New-Shortcut([string]$path, [string]$arguments, [string]$description) {
 }
 
 Write-Output 'Instalando SharIA...'
+# Quita el acceso del móvil que creaban las versiones 1.9.0 y anteriores.
+Remove-Item -Force (Join-Path $startMenu 'Usar en el móvil.lnk') -ErrorAction SilentlyContinue
+Remove-Item -Force (Join-Path $desktop 'Usar en el móvil.lnk') -ErrorAction SilentlyContinue
 New-Shortcut (Join-Path $desktop 'SharIA.lnk') '' 'Abrir SharIA (agente local)'
 New-Shortcut (Join-Path $desktop 'Detener SharIA.lnk') '--stop' 'Detener el servidor de SharIA'
 New-Shortcut (Join-Path $startMenu 'SharIA.lnk') '' 'Abrir SharIA (agente local)'
