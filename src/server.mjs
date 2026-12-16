@@ -37,18 +37,22 @@ ensureEnvFile();
  */
 for (const legacy of [
   'public/movil.html',
-  'public/vendor',
+  'public/vendor/qrcode.js',
   'public/apple-touch-icon.png',
   'scripts/mobile-on.bat',
   'assets/phone.webp',
   'assets/apple-touch-icon.png',
 ]) {
   try {
-    fs.rmSync(path.join(config.rootDir, legacy), { recursive: true, force: true });
+    fs.unlinkSync(path.join(config.rootDir, legacy));
   } catch {
-    // Sin permisos de escritura no es grave: el servidor ya no los usa.
+    // Sin el archivo o sin permisos: no es grave, el servidor ya no lo usa.
   }
 }
+try {
+  // Solo si quedó vacía; nunca se borra nada más de vendor.
+  fs.rmdirSync(path.join(config.rootDir, 'public', 'vendor'));
+} catch { /* sigue habiendo archivos o no existe */ }
 
 if (!config.accessKey) {
   console.error('\n[ERROR] Falta API_ACCESS_KEY en el archivo .env\n');
