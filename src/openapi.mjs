@@ -135,6 +135,12 @@ export function openApiDocument(version = '0.0.0', { defaultModel = 'gemini-3.5-
           responses: { 200: { description: 'Eventos del agente' } },
         },
       },
+      '/v1/audit': {
+        get: {
+          summary: 'Últimas acciones ejecutadas en modo Sin límites',
+          responses: { 200: { description: 'Registro de auditoría', content: jsonContent({ type: 'object' }) } },
+        },
+      },
       '/v1/agent/approve': {
         post: {
           summary: 'Autorizar o denegar una acción pendiente',

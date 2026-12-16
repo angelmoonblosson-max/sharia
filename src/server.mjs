@@ -2139,6 +2139,7 @@ async function route(req, res) {
           'GET /v1/agent': 'Estado del agente local y sus herramientas',
           'POST /v1/agent': 'Agente con control del PC (streaming SSE)',
           'POST /v1/agent/approve': 'Autorizar o denegar una acción pendiente',
+      'GET /v1/audit': 'Últimas acciones ejecutadas en modo Sin límites',
           'POST /v1/files': 'Subir un archivo a la carpeta de trabajo',
           'POST /v1/chat': 'Chat con memoria de sesión y streaming SSE',
           'POST /v1/chat/completions': 'Chat compatible con el SDK de OpenAI',

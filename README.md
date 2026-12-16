@@ -556,7 +556,22 @@ data: {"type":"done","steps":2,"usage":{...},"activity":[...]}
 data: [DONE]
 ```
 
-Campo `mode`: `auto` (sin permisos) o `confirm` (pide autorización). Campo `attachments`: `[{ "path": "uploads/…" }]` con archivos subidos previamente.
+Campo `mode`: `auto` (sin permisos), `confirm` (pide autorización) o `unlimited` (sin aprobaciones, sin bloqueos y con acceso a todo el equipo). Campo `attachments`: `[{ "path": "uploads/…" }]` con archivos subidos previamente.
+
+### `GET /v1/audit`
+Últimas 100 herramientas ejecutadas en modo `unlimited`, leídas de `audit-unlimited.log`.
+
+```json
+{
+  "ok": true,
+  "file": "C:\\…\\audit-unlimited.log",
+  "entries": [
+    { "t": "2026-12-16T02:10:00.000Z", "tool": "write_file", "args": { "path": "notas.txt" }, "ok": true, "ms": 12 }
+  ]
+}
+```
+
+El registro se escribe aunque la app se cierre y no incluye el contenido completo de los archivos: solo los argumentos recortados a 240 caracteres.
 
 ### `POST /v1/agent/approve`
 Responde a una tarjeta de permiso mientras el stream sigue abierto.
