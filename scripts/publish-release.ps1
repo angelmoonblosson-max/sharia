@@ -215,4 +215,3 @@ Write-Output "Descarga instalador: https://github.com/$slug/releases/latest/down
 Write-Output "Descarga Linux:      https://github.com/$slug/releases/latest/download/SharIA-Linux-x86_64.tar.gz"
 Write-Output "Descarga ZIP:        https://github.com/$slug/releases/latest/download/SharIA.zip"
 Write-Output "Huellas SHA-256:     https://github.com/$slug/releases/latest/download/SHA256SUMS.txt"
-Write-Output "Web:                 https://$owner.github.io/$repo/"
