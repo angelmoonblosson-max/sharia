@@ -73,4 +73,4 @@ Si Windows muestra un aviso de SmartScreen, pulsa:
 No es un virus: el instalador todavía no tiene firma digital de editor.
 Cuando la tenga, Windows mostrará el nombre del editor sin ese aviso.
 
-Más información: https://angelmoonblosson-max.github.io/sharia/
+Más información: https://github.com/angelmoonblosson-max/sharia

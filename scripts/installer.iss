@@ -7,7 +7,7 @@
   #define AppVersion "2.1.0"
 #endif
 #define AppPublisher "angelmoonblosson-max"
-#define AppURL "https://angelmoonblosson-max.github.io/sharia/"
+#define AppURL "https://github.com/angelmoonblosson-max/sharia"
 #define AppExe "SharIA.exe"
 #define SourceDir "..\dist\public\SharIA"
 

@@ -2,8 +2,7 @@
   "name": "sharia",
   "version": "2.1.0",
   "private": true,
-  "description": "Asistente de IA local para Windows y Linux: chat, control del PC, imágenes, vídeo, voz y música",
-  "homepage": "https://angelmoonblosson-max.github.io/sharia/",
+  "description": "Proyecto personal: asistente de IA local para Windows y Linux",
   "repository": {
     "type": "git",
     "url": "https://github.com/angelmoonblosson-max/sharia.git"

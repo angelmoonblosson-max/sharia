@@ -4,7 +4,7 @@ Asistente de inteligencia artificial propio, construido **desde cero** sobre Nod
 
 ## Descargar
 
-**[⬇ Descargar SharIA-Setup.exe](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Setup.exe)** · **[Linux x86_64 (.tar.gz)](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-x86_64.tar.gz)** · **[Linux ARM64 (.tar.gz)](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-aarch64.tar.gz)** · **[ZIP portátil](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip)** · **[Huellas SHA-256](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SHA256SUMS.txt)** · **[Privacidad](docs/PRIVACIDAD.md)** · **[Página web](https://angelmoonblosson-max.github.io/sharia/)**
+**[⬇ Descargar SharIA-Setup.exe](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Setup.exe)** · **[Linux x86_64 (.tar.gz)](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-x86_64.tar.gz)** · **[Linux ARM64 (.tar.gz)](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA-Linux-aarch64.tar.gz)** · **[ZIP portátil](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SharIA.zip)** · **[Huellas SHA-256](https://github.com/angelmoonblosson-max/sharia/releases/latest/download/SHA256SUMS.txt)** · **[Privacidad](docs/PRIVACIDAD.md)**
 
 El instalador de Windows es un único `.exe` e incluye la app, Node.js y ffmpeg. No hace falta instalar nada más:
 
