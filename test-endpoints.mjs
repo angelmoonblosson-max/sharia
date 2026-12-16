@@ -254,8 +254,34 @@ async function main() {
       const response = await fetch(`${BASE}/sw.js`);
       const js = await response.text();
       assert.equal(response.status, 200);
-      assert.match(js, /sharia-shell-v5/);
+      assert.match(js, /sharia-shell-v6/);
       assert.match(js, /Sin conexión con el PC/);
+    });
+
+    await test('la interfaz sirve estilos y scripts separados', async () => {
+      const cases = [
+        ['/styles.css', /text\/css/, '--bg:'],
+        ['/app.js', /javascript/, 'unlimitedDialog'],
+        ['/sw-register.js', /javascript/, 'serviceWorker'],
+      ];
+      for (const [pathname, type, token] of cases) {
+        const response = await fetch(`${BASE}${pathname}`);
+        const text = await response.text();
+        assert.equal(response.status, 200);
+        assert.match(response.headers.get('content-type') ?? '', type);
+        assert.ok(text.includes(token), `${pathname} no contiene ${token}`);
+      }
+    });
+
+    await test('la auditoría exige autenticación', async () => {
+      const response = await request('/v1/audit', { key: '' });
+      assert.equal(response.status, 401);
+    });
+
+    await test('la auditoría devuelve una lista de acciones', async () => {
+      const response = await request('/v1/audit');
+      assert.equal(response.status, 200);
+      assert.ok(Array.isArray(response.data.entries));
     });
 
     await test('la personalización exige autenticación', async () => {

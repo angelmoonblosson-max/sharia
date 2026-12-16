@@ -12,7 +12,7 @@ El instalador de Windows es un único `.exe` e incluye la app, Node.js y ffmpeg.
 2. Sigue el asistente (no pide administrador).
 3. Al terminar, se abre una ventana para pegar tu clave de [Google AI Studio](https://aistudio.google.com/apikey). La clave local de acceso ya no hay que escribirla: en el PC se conecta sola.
 
-En **Linux** hay un paquete `.tar.gz` que también incluye Node.js y ffmpeg:
+En **Linux** hay un paquete `.tar.gz` que también incluye Node.js y ffmpeg. Es **experimental**: está compilado, pero no se ha probado en un equipo Linux real.
 
 ```bash
 tar -xzf SharIA-Linux-x86_64.tar.gz
@@ -48,6 +48,9 @@ sharia/
 │   └── config.mjs        # Lectura de .env y configuración
 ├── public/
 │   ├── index.html        # Interfaz web de chat
+│   ├── styles.css        # Estilos de la app
+│   ├── app.js            # Lógica de la interfaz
+│   ├── sw-register.js    # Registro del trabajador de servicio
 │   └── panel.html        # Centro de control del PC
 ├── assets/
 │   └── ia.ico            # Icono de la app (generado)
@@ -437,7 +440,9 @@ Hay un tercer nivel que no se pregunta: **bloqueado**. Formatear discos (`format
 
 - No hay tarjetas de permiso, ni `CONFIRMO`, ni lista de acciones bloqueadas.
 - Las herramientas de archivos aceptan **cualquier ruta** del equipo, no solo `AGENT_WORKDIR`.
-- La IA puede reescribir su propio código (`self_edit`, incluidas `src`, `public`, `scripts` y `.env`) y reiniciarse para aplicarlo.
+- La IA puede reescribir su propio código (`self_edit`, incluidas `src`, `public`, `scripts` y `.env`) y reiniciarse para aplicarlo. Antes de sobrescribir guarda una copia en `.backups`.
+- Cada herramienta ejecutada se anota en `audit-unlimited.log` (en la carpeta de datos) y puedes ver las últimas 100 desde el botón **Auditoría**, que aparece solo mientras el modo está activo.
+- Se apaga solo tras **15 minutos sin enviar mensajes**, además de al recargar, cerrar la app o volver a pulsar «Sin límites».
 - Todo lo que ordenes se ejecuta, aunque sea catastrófico. Si algo se rompe, no hay deshacer.
 
 No se guarda: al recargar la página o cerrar la app vuelve el modo **Preguntar**. Úsalo solo si sabes exactamente lo que estás pidiendo. No lo dejes activo mientras otra persona usa el equipo y no lo combines con el servidor expuesto a Internet.
@@ -887,7 +892,7 @@ Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fall
 - **El agente puede modificar archivos y ejecutar comandos.** Las herramientas de archivos están confinadas a `AGENT_WORKDIR`, pero la terminal puede llegar al resto del equipo. Usa `Preguntar` (por defecto) si quieres revisar cada acción. `AGENT_AUTO_APPROVE=true` o el botón *Permitir siempre* agilizan lo normal, nunca lo muy peligroso.
 - **También controla el ratón y el teclado de verdad.** Con `AGENT_ALLOW_INPUT=true` puede hacer clic y escribir en cualquier ventana abierta, exactamente como tú: no existe sandbox posible para eso. Si prefieres que solo mire, pon `AGENT_ALLOW_INPUT=false`: mantendrá las capturas de pantalla pero no podrá mover el ratón ni pulsar teclas.
 - **Tres niveles de protección**: lo normal fluye; lo peligroso (apagar, borrar, matar procesos) pide permiso; lo muy peligroso (Windows, registro, cuentas, procesos vitales) exige escribir `CONFIRMO`. Formatear, reparticionar, cambiar el arranque o desactivar Defender/firewall se bloquea siempre.
-- **Modo Sin límites**: desactiva los tres niveles, el `CONFIRMO` y el confinamiento de rutas. Se activa con tres confirmaciones, no se guarda y permite que la IA modifique su propio código. Es tan peligroso como suena: úsalo solo bajo tu responsabilidad y nunca con el servidor expuesto a Internet.
+- **Modo Sin límites**: desactiva los tres niveles, el `CONFIRMO` y el confinamiento de rutas. Se activa con tres confirmaciones, no se guarda, se apaga solo tras 15 minutos sin mensajes, deja un registro en `audit-unlimited.log` visible desde **Auditoría**, guarda copia en `.backups` antes de autoeditar y permite que la IA modifique su propio código. Es tan peligroso como suena: úsalo solo bajo tu responsabilidad y nunca con el servidor expuesto a Internet.
 - No expongas el servidor a Internet con el agente activo: cualquiera con la clave podría ejecutar comandos en tu PC. Si lo necesitas, usa `Preguntar` y una clave larga detrás de un túnel privado.
 
 ---

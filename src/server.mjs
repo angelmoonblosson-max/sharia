@@ -217,6 +217,50 @@ const unlimitedTools = config.agentEnabled
     })
   : null;
 
+/**
+ * Registro de auditoría del modo Sin límites. Cada herramienta que se ejecuta
+ * sin restricciones deja una línea JSON en el disco, aunque la app se cierre.
+ */
+const unlimitedAuditPath = path.join(config.dataDir, 'audit-unlimited.log');
+
+function auditArgs(args) {
+  const out = {};
+  if (!args || typeof args !== 'object') return out;
+  for (const [key, value] of Object.entries(args)) {
+    if (typeof value === 'string') out[key] = value.length > 240 ? `${value.slice(0, 240)}…` : value;
+    else if (typeof value === 'number' || typeof value === 'boolean' || value === null) out[key] = value;
+    else if (Array.isArray(value)) out[key] = `[${value.length} elementos]`;
+    else out[key] = '[objeto]';
+  }
+  return out;
+}
+
+function recordUnlimitedAudit(name, args, result, ms) {
+  try {
+    fs.mkdirSync(config.dataDir, { recursive: true });
+    const line = JSON.stringify({
+      t: new Date().toISOString(),
+      tool: String(name ?? 'desconocida'),
+      args: auditArgs(args),
+      ok: result?.ok !== false,
+      ms: Number(ms) || 0,
+    });
+    fs.appendFileSync(unlimitedAuditPath, `${line}\n`, 'utf8');
+  } catch (error) {
+    log(`No pude guardar la auditoría de Sin límites: ${error.message}`);
+  }
+}
+
+if (unlimitedTools) {
+  const runUnlimited = unlimitedTools.run.bind(unlimitedTools);
+  unlimitedTools.run = async (name, args = {}) => {
+    const started = Date.now();
+    const result = await runUnlimited(name, args);
+    recordUnlimitedAudit(name, args, result, Date.now() - started);
+    return result;
+  };
+}
+
 jobStore.start();
 
 const indexPath = path.join(config.rootDir, 'public', 'index.html');
@@ -1130,8 +1174,29 @@ function attachFilesToLastUser(contents, { notes, inline }) {
   for (const part of inline) target.parts.push(part);
 }
 
-async function handleAgentInfo(req, res) {
-  sendJson(
+async function handleAudit(req, res) {
+  let text = '';
+  try {
+    text = fs.readFileSync(unlimitedAuditPath, 'utf8');
+  } catch {
+    text = '';
+  }
+  const entries = text
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .slice(-100)
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+  sendJson(res, 200, { ok: true, entries, file: unlimitedAuditPath }, corsHeaders(req));
+}
+
+async function handleAgentInfo(req, res) {  sendJson(
     res,
     200,
     {
@@ -1945,6 +2010,21 @@ async function route(req, res) {
     return;
   }
 
+  if (req.method === 'GET' && pathname === '/styles.css') {
+    serveFile(res, path.join(config.rootDir, 'public', 'styles.css'), 'text/css; charset=utf-8', 'no-cache');
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/app.js') {
+    serveFile(res, path.join(config.rootDir, 'public', 'app.js'), 'text/javascript; charset=utf-8', 'no-cache');
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/sw-register.js') {
+    serveFile(res, path.join(config.rootDir, 'public', 'sw-register.js'), 'text/javascript; charset=utf-8', 'no-cache');
+    return;
+  }
+
   if (req.method === 'GET' && pathname === '/icon-180.png') {
     serveFile(res, path.join(config.rootDir, 'public', 'icon-180.png'), 'image/png');
     return;
@@ -2224,6 +2304,10 @@ async function route(req, res) {
     }
     if (pathname === '/v1/agent' && req.method === 'GET') {
       await handleAgentInfo(req, res);
+      return;
+    }
+    if (pathname === '/v1/audit' && req.method === 'GET') {
+      await handleAudit(req, res);
       return;
     }
     if (pathname === '/v1/agent' && req.method === 'POST') {

@@ -101,13 +101,16 @@ Linux ARM64: SharIA-Linux-aarch64.tar.gz
 "@ })
 
 Novedades de esta versión
-  - SharIA se queda como proyecto personal: sin firma digital, sin SignPath y sin página web oficial.
-  - El instalador ya no enlaza a la web cerrada; ahora apunta al repositorio.
+  - SharIA se queda como proyecto personal: sin firma digital y sin página web oficial.
+  - La interfaz queda separada en index.html, styles.css y app.js. Más fácil de mantener y de actualizar.
+  - Sin límites gana una auditoría visible en la propia app, apagado automático tras 15 minutos sin
+    mensajes y copia de seguridad antes de reescribir su código.
+  - Linux se marca como experimental: el paquete existe, pero no se ha probado en un equipo real.
   - Se mantiene todo lo de la 2.1.0: modo «Sin límites» con triple confirmación, sin Android, APK,
     QR ni página para teléfonos, acceso desde otro PC por Wi-Fi o Tailscale, personalización total,
     agente con niveles de seguridad y CONFIRMO, y actualización pequeña firmada con rollback.
-  - 180 pruebas automáticas (saneado, fondo, preferencias de la IA, diseñador, persistencia,
-    reinicio, menú y Sin límites) y CI en Windows y Linux.
+  - 183 pruebas automáticas (saneado, fondo, preferencias de la IA, diseñador, persistencia,
+    reinicio, menú, Sin límites, auditoría y recursos de la interfaz) y CI en Windows y Linux.
 
   Windows puede avisar de «Editor desconocido» al abrir el instalador: es normal al no estar
   firmado. Pulsa «Más información» → «Ejecutar de todos modos».
