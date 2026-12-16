@@ -459,6 +459,15 @@ El chat elige el camino más corto según el mensaje, sin que tengas que tocar n
 
 Hay un tercer nivel que no se pregunta: **bloqueado**. Formatear discos (`format`, `diskpart`), cambiar el arranque (`bcdedit`), borrar copias de seguridad (`vssadmin delete`) o desactivar Defender/firewall se rechazan siempre, también en modo peligroso. SharIA no ejecuta acciones que puedan dejar el equipo inservible o sin protección.
 
+**Sin límites** (abajo, junto a *Modo peligroso*) es otra cosa: hay que pulsar **Seguro** tres veces, con tres avisos cada vez más claros (*¿Seguro?* → *¿De verdad estás seguro?* → *¿En serio estás seguro?*). Al activarlo:
+
+- No hay tarjetas de permiso, ni `CONFIRMO`, ni lista de acciones bloqueadas.
+- Las herramientas de archivos aceptan **cualquier ruta** del equipo, no solo `AGENT_WORKDIR`.
+- La IA puede reescribir su propio código (`self_edit`, incluidas `src`, `public`, `scripts` y `.env`) y reiniciarse para aplicarlo.
+- Todo lo que ordenes se ejecuta, aunque sea catastrófico. Si algo se rompe, no hay deshacer.
+
+No se guarda: al recargar la página o cerrar la app vuelve el modo **Preguntar**. Úsalo solo si sabes exactamente lo que estás pidiendo. No lo dejes activo mientras otra persona usa el equipo y no lo combines con el servidor expuesto a Internet.
+
 ---
 
 ## 2. Autenticación
@@ -904,6 +913,7 @@ Levanta el servidor si hace falta y verifica autenticación, modelos, chat, fall
 - **El agente puede modificar archivos y ejecutar comandos.** Las herramientas de archivos están confinadas a `AGENT_WORKDIR`, pero la terminal puede llegar al resto del equipo. Usa `Preguntar` (por defecto) si quieres revisar cada acción. `AGENT_AUTO_APPROVE=true` o el botón *Permitir siempre* agilizan lo normal, nunca lo muy peligroso.
 - **También controla el ratón y el teclado de verdad.** Con `AGENT_ALLOW_INPUT=true` puede hacer clic y escribir en cualquier ventana abierta, exactamente como tú: no existe sandbox posible para eso. Si prefieres que solo mire, pon `AGENT_ALLOW_INPUT=false`: mantendrá las capturas de pantalla pero no podrá mover el ratón ni pulsar teclas.
 - **Tres niveles de protección**: lo normal fluye; lo peligroso (apagar, borrar, matar procesos) pide permiso; lo muy peligroso (Windows, registro, cuentas, procesos vitales) exige escribir `CONFIRMO`. Formatear, reparticionar, cambiar el arranque o desactivar Defender/firewall se bloquea siempre.
+- **Modo Sin límites**: desactiva los tres niveles, el `CONFIRMO` y el confinamiento de rutas. Se activa con tres confirmaciones, no se guarda y permite que la IA modifique su propio código. Es tan peligroso como suena: úsalo solo bajo tu responsabilidad y nunca con el servidor expuesto a Internet.
 - No expongas el servidor a Internet con el agente activo: cualquiera con la clave podría ejecutar comandos en tu PC. Si lo necesitas, usa `Preguntar` y una clave larga detrás de un túnel privado.
 
 ---

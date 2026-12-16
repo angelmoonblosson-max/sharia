@@ -1542,6 +1542,14 @@
   .danger-toggle:hover { color: #ff9d9d; border-color: #5a2b2b; background: #140909; }
   .danger-toggle:focus-visible { outline: 2px solid #ff5a5a; outline-offset: 2px; }
   .danger-toggle.on { background: #2a0e0e; border-color: #7a2a2a; color: #ff9d9d; }
+  .danger-toggle.unlimited { margin-left: 0; }
+  .danger-toggle.unlimited:hover { color: #ffd0d0; border-color: #8a3030; background: #1a0606; }
+  .danger-toggle.unlimited.on {
+    background: #3d0808;
+    border-color: #c03030;
+    color: #ffc9c9;
+    box-shadow: 0 0 0 1px rgba(255, 60, 60, 0.28), 0 0 16px rgba(255, 40, 40, 0.22);
+  }
   .danger-dot {
     width: 6px;
     height: 6px;
@@ -1571,7 +1579,27 @@
     box-shadow: 0 0 6px #ff5a5a;
   }
 
+  body.unlimited-mode .composer {
+    border-color: #8a1f1f;
+    box-shadow: 0 0 0 1px rgba(255, 60, 60, 0.24), 0 18px 50px rgba(80, 0, 0, 0.35);
+  }
+  body.unlimited-mode .composer:focus-within {
+    border-color: #c03030;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(255, 60, 60, 0.28);
+  }
+  body.unlimited-mode .mode-toggle.auto {
+    background: #3d0808;
+    border-color: #c03030;
+    color: #ffd0d0;
+  }
+  body.unlimited-mode .mode-toggle.auto .mode-dot {
+    background: #ff4a4a;
+    box-shadow: 0 0 9px #ff4a4a;
+    animation: dotblink 0.7s infinite;
+  }
+
   dialog#dangerDialog { width: min(520px, 94vw); }
+  dialog#unlimitedDialog { width: min(560px, 94vw); }
   .danger-body { padding: 26px 26px 22px; }
   .danger-icon {
     width: 40px;
@@ -2525,6 +2553,10 @@
           <span class="danger-dot" aria-hidden="true"></span>
           <span id="dangerLabel">Modo peligroso</span>
         </button>
+        <button class="danger-toggle unlimited" id="unlimitedBtn" type="button" aria-pressed="false" title="Sin límites: la IA podrá hacer absolutamente todo, incluido reescribir su propio código, sin pedir permiso">
+          <span class="danger-dot" aria-hidden="true"></span>
+          <span id="unlimitedLabel">Sin límites</span>
+        </button>
       </div>
     </div>
   </main>
@@ -2544,6 +2576,20 @@
     <div class="danger-actions">
       <button class="btn" id="dangerCancel" type="button">Cancelar</button>
       <button class="btn danger" id="dangerConfirm" type="button">Activar sin preguntas</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="unlimitedDialog" aria-labelledby="unlimitedTitle">
+  <div class="danger-body">
+    <div class="danger-icon" aria-hidden="true">!!</div>
+    <h2 id="unlimitedTitle">Sin límites</h2>
+    <p id="unlimitedText">La IA podrá hacer <b>absolutamente todo</b> en este equipo sin pedirte permiso: leer, modificar y borrar cualquier archivo, ejecutar cualquier comando, tocar Windows o el registro y <b>reescribir su propio código</b>.</p>
+    <code class="danger-path">Todo el equipo, sin restricciones</code>
+    <p class="danger-note" id="unlimitedNote">No hay botón de deshacer. Si algo se rompe, tendrás que arreglarlo tú. Puedes desactivarlo cerrando la app o volviendo a pulsar «Sin límites».</p>
+    <div class="danger-actions">
+      <button class="btn" id="unlimitedCancel" type="button">Cancelar</button>
+      <button class="btn danger" id="unlimitedConfirm" type="button">Seguro</button>
     </div>
   </div>
 </dialog>
@@ -3096,6 +3142,12 @@
   const dangerDialog = $('dangerDialog');
   const dangerLabel = $('dangerLabel');
   const dangerPath = $('dangerPath');
+  const unlimitedBtn = $('unlimitedBtn');
+  const unlimitedDialog = $('unlimitedDialog');
+  const unlimitedLabel = $('unlimitedLabel');
+  const unlimitedText = $('unlimitedText');
+  const unlimitedNote = $('unlimitedNote');
+  const unlimitedConfirm = $('unlimitedConfirm');
   const dataDialog = $('dataDialog');
   const memoryListEl = $('memoryList');
   const taskListEl = $('taskList');
@@ -3802,26 +3854,39 @@
 
   function updateModeUi() {
     const auto = state.mode === 'auto';
-    modeToggle.classList.toggle('auto', auto);
-    $('modeLabel').textContent = auto ? 'Auto' : 'Preguntar';
-    modeToggle.title = auto
-      ? 'Modo peligroso activo: ejecuta sin pedir permiso dentro de su carpeta'
-      : 'Modo seguro: la IA te pide permiso antes de cada acción';
-    modeToggle.setAttribute('aria-pressed', auto ? 'true' : 'false');
+    const unlimited = state.mode === 'unlimited';
+    const danger = auto || unlimited;
+    modeToggle.classList.toggle('auto', danger);
+    $('modeLabel').textContent = unlimited ? 'Sin límites' : auto ? 'Auto' : 'Preguntar';
+    modeToggle.title = unlimited
+      ? 'Sin límites activo: hace absolutamente todo sin pedir permiso'
+      : auto
+        ? 'Modo peligroso activo: ejecuta sin pedir permiso dentro de su carpeta'
+        : 'Modo seguro: la IA te pide permiso antes de cada acción';
+    modeToggle.setAttribute('aria-pressed', danger ? 'true' : 'false');
 
     dangerBtn.classList.toggle('on', auto);
     dangerBtn.setAttribute('aria-pressed', auto ? 'true' : 'false');
     dangerLabel.textContent = auto ? 'Peligroso · ON' : 'Modo peligroso';
     dangerBtn.title = auto
       ? 'Modo peligroso activo: ejecuta sin preguntar. Pulsa para volver a pedir permiso.'
-      : 'Activar modo peligroso: ejecuta sin pedir permiso';
-    document.body.classList.toggle('danger-mode', auto);
+      : 'Activar modo peligroso: ejecuta sin pedir permiso dentro de su carpeta';
+
+    unlimitedBtn.classList.toggle('on', unlimited);
+    unlimitedBtn.setAttribute('aria-pressed', unlimited ? 'true' : 'false');
+    unlimitedLabel.textContent = unlimited ? 'SIN LÍMITES · ON' : 'Sin límites';
+    unlimitedBtn.title = unlimited
+      ? 'Sin límites activo: puede hacer absolutamente todo. Pulsa para volver al modo seguro.'
+      : 'Activar Sin límites: tres confirmaciones y la IA podrá hacer absolutamente todo, incluido reescribir su código';
+
+    document.body.classList.toggle('danger-mode', danger);
+    document.body.classList.toggle('unlimited-mode', unlimited);
   }
 
   let dangerAccepted = false;
 
   function requestDanger() {
-    if (state.mode === 'auto') {
+    if (state.mode !== 'confirm') {
       setMode('confirm');
       return;
     }
@@ -3833,15 +3898,71 @@
     dangerDialog.showModal();
   }
 
+  /* Sin límites: tres confirmaciones seguidas, cada una más explícita. */
+  const UNLIMITED_STEPS = [
+    {
+      title: 'Sin límites',
+      text: 'La IA podrá hacer <b>absolutamente todo</b> en este equipo sin pedirte permiso: leer, modificar y borrar cualquier archivo, ejecutar cualquier comando, tocar Windows o el registro y <b>reescribir su propio código</b>.',
+      note: 'No hay botón de deshacer. Si algo se rompe, tendrás que arreglarlo tú. ¿Seguro?',
+      button: 'Seguro',
+    },
+    {
+      title: '¿De verdad estás seguro?',
+      text: 'Esto <b>anula todas las protecciones</b>: ni avisos, ni bloqueos, ni confirmaciones. La IA podrá apagar el equipo, borrar carpetas del sistema o cambiar su propio código cuando se lo ordenes.',
+      note: 'Una orden mal entendida puede dejar el PC sin arrancar. Esta vez va en serio.',
+      button: 'Sí, seguro',
+    },
+    {
+      title: '¿En serio estás seguro?',
+      text: 'Última confirmación. Al pulsar el botón, el modo <b>Sin límites</b> se activa y la IA obedecerá <b>todo</b> lo que le pidas, sin importar el riesgo.',
+      note: 'Puedes desactivarlo en cualquier momento volviendo a pulsar «Sin límites», cerrando la app o recargando la página.',
+      button: 'Sí, en serio',
+    },
+  ];
+
+  let unlimitedStep = 0;
+
+  function paintUnlimitedStep() {
+    const step = UNLIMITED_STEPS[unlimitedStep];
+    $('unlimitedTitle').textContent = step.title;
+    unlimitedText.innerHTML = step.text;
+    unlimitedNote.textContent = step.note;
+    unlimitedConfirm.textContent = step.button;
+  }
+
+  function requestUnlimited() {
+    if (state.mode === 'unlimited') {
+      setMode('confirm');
+      return;
+    }
+    unlimitedStep = 0;
+    paintUnlimitedStep();
+    unlimitedDialog.showModal();
+  }
+
+  function advanceUnlimited() {
+    if (unlimitedStep < UNLIMITED_STEPS.length - 1) {
+      unlimitedStep += 1;
+      paintUnlimitedStep();
+      return;
+    }
+    unlimitedDialog.close();
+    setMode('unlimited');
+  }
+
   function setMode(mode, { notify = true } = {}) {
-    state.mode = mode === 'auto' ? 'auto' : 'confirm';
-    storage.set('mi-api-mode', state.mode);
+    const next = mode === 'auto' || mode === 'unlimited' ? mode : 'confirm';
+    state.mode = next;
+    // Sin límites no se guarda: al recargar o reiniciar vuelve el modo seguro.
+    storage.set('mi-api-mode', next === 'unlimited' ? 'confirm' : next);
     updateModeUi();
     if (!notify) return;
     toast(
-      state.mode === 'auto'
-        ? 'Modo peligroso: ejecutará sin pedir permiso'
-        : 'Modo seguro: te pedirá permiso en cada acción',
+      next === 'unlimited'
+        ? 'Sin límites activo: hará todo sin pedir permiso'
+        : next === 'auto'
+          ? 'Modo peligroso: ejecutará sin pedir permiso'
+          : 'Modo seguro: te pedirá permiso en cada acción',
     );
   }
 
@@ -6177,6 +6298,14 @@
     });
     dangerDialog.addEventListener('click', (event) => {
       if (event.target === dangerDialog) dangerDialog.close();
+    });
+
+    unlimitedBtn.addEventListener('click', requestUnlimited);
+    $('unlimitedCancel').addEventListener('click', () => unlimitedDialog.close());
+    unlimitedConfirm.addEventListener('click', advanceUnlimited);
+    unlimitedDialog.addEventListener('close', () => { unlimitedStep = 0; });
+    unlimitedDialog.addEventListener('click', (event) => {
+      if (event.target === unlimitedDialog) unlimitedDialog.close();
     });
 
     const shotDialog = $('shotDialog');

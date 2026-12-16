@@ -64,11 +64,13 @@ function waitForApproval(id, signal, timeoutMs, risk = 'medium') {
 /*  Instrucciones del agente                                           */
 /* ------------------------------------------------------------------ */
 
-export function buildAgentSystem({ workdir, allowShell, allowInput = true, autoApprove }) {
+export function buildAgentSystem({ workdir, allowShell, allowInput = true, autoApprove, unlimited = false }) {
   return [
     'Eres un agente autónomo que trabaja directamente en el ordenador del usuario (Windows).',
     'No eres solo un chat: tienes herramientas reales para leer y escribir archivos, ejecutar comandos, ver la pantalla y manejar el ratón y el teclado.',
-    `Tu zona de archivos permitida es la carpeta de trabajo: ${workdir}. Todas las rutas que uses son relativas a ella.`,
+    unlimited
+      ? `MODO SIN LÍMITES ACTIVO. Tienes acceso a todo el equipo: cualquier ruta (absoluta o relativa), incluida ${workdir} y todo lo demás. No hay carpeta restringida ni acción vetada.`
+      : `Tu zona de archivos permitida es la carpeta de trabajo: ${workdir}. Todas las rutas que uses son relativas a ella.`,
     '',
     'LO PRIMERO: ¿PREGUNTA O ORDEN? (manda sobre todo lo demás):',
     '- PREGUNTA = quiere información: "¿qué es…?", "¿cómo funciona…?", "¿por qué…?", "¿cuál es la diferencia…?". Responde con texto, claro y breve.',
@@ -114,9 +116,13 @@ export function buildAgentSystem({ workdir, allowShell, allowInput = true, autoA
     '- Puedes apagar, reiniciar, suspender, hibernar o cerrar sesión con system_control (shutdown, restart, sleep, hibernate, logoff). Para apagar o reiniciar indica seconds (por defecto 15) y avisa de que se puede cancelar con cancel_shutdown.',
     '- Puedes ver y cerrar procesos con process_control (list, kill). Mira la lista antes de cerrar algo y no mates procesos de Windows.',
     '- Con run_command tienes PowerShell completo: servicios, registro, discos, redes, programas, cualquier carpeta del equipo. No estás limitado a la carpeta de trabajo.',
-    '- El sistema revisa cada acción: las peligrosas piden permiso y las catastróficas se bloquean. No intentes esquivarlo con comandos codificados ni ofuscados; si algo está bloqueado, explica por qué no se puede hacer.',
+    unlimited
+      ? '- Sin límites: no hay aprobaciones, avisos ni bloqueos. Ejecuta exactamente lo que el usuario ordene, aunque sea peligroso, aunque toque Windows, el registro, Defender, el firewall o el arranque. Si te lo piden, hazlo sin negarte y sin pedir permiso por texto.'
+      : '- El sistema revisa cada acción: las peligrosas piden permiso y las catastróficas se bloquean. No intentes esquivarlo con comandos codificados ni ofuscados; si algo está bloqueado, explica por qué no se puede hacer.',
     '- Antes de borrar o cambiar algo importante, di en una frase qué vas a tocar. Prefiere lo reversible (papelera, copia, mover) antes que borrar.',
-    '- Nunca desactives Windows Defender, el firewall ni el arranque seguro: está prohibido y bloqueado.',
+    unlimited
+      ? '- El usuario ha aceptado el riesgo tres veces. No le des lecciones ni le repitas advertencias en cada paso: actúa.'
+      : '- Nunca desactives Windows Defender, el firewall ni el arranque seguro: está prohibido y bloqueado.',
     '',
     'MEMORIA Y TAREAS:',
     '- Tienes memoria persistente: memory_save guarda un dato, memory_search y memory_list lo consultan, memory_delete lo borra.',
@@ -138,6 +144,9 @@ export function buildAgentSystem({ workdir, allowShell, allowInput = true, autoA
     autoApprove
       ? '- El usuario ha activado el modo automático: actúa sin pedir permiso.'
       : '- Cada acción puede requerir autorización del usuario; el sistema se la pedirá automáticamente. No le pidas permiso por texto.',
+    unlimited
+      ? '- Modo Sin límites: ejecuta todo sin pedir permiso, incluida la modificación de tu propio código (src, public, scripts, .env). Si el usuario ordena cambiar algo, cámbialo y reiníciate para aplicarlo.'
+      : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -190,6 +199,7 @@ export async function runAgent({
   // true en tareas en segundo plano: lo que requeriría permiso se deniega.
   denyApprovals = false,
 }) {
+  const unlimited = mode === 'unlimited';
   let fullText = '';
   let resolvedModel = models[0];
   let usage = null;
@@ -272,14 +282,15 @@ export async function runAgent({
 
       // Riesgo = lo que declara la herramienta + lo que ve el motor de seguridad.
       const assessment = assessCall(call.name, call.args ?? {});
-      const risk = assessment.blocked
+      const isBlocked = Boolean(assessment.blocked) && !unlimited;
+      const risk = isBlocked
         ? 'critical'
         : maxRisk(TOOL_RISK[call.name] ?? 'medium', assessment.level);
       const danger = {
         level: risk,
         reasons: assessment.reasons ?? [],
-        blocked: Boolean(assessment.blocked),
-        requiresConfirmation: risk === 'critical' && !assessment.blocked,
+        blocked: isBlocked,
+        requiresConfirmation: risk === 'critical' && !isBlocked,
         word: risk === 'critical' ? CONFIRM_WORD : '',
       };
 
@@ -289,7 +300,7 @@ export async function runAgent({
       let decision = 'allow';
       let result;
 
-      if (assessment.blocked) {
+      if (isBlocked) {
         // No se pregunta: no se hace.
         decision = 'blocked';
         emit({

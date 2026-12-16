@@ -4,7 +4,7 @@
  * instante y siga disponible con mala cobertura. Las respuestas de la IA y los
  * archivos NUNCA se guardan: siempre van a la red y a tu propio PC.
  */
-const CACHE = 'sharia-shell-v4';
+const CACHE = 'sharia-shell-v5';
 const SHELL = ['/', '/red', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
 
 // Página mínima cuando no hay red ni caché: nunca una pantalla en blanco.

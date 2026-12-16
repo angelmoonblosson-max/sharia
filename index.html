@@ -35,7 +35,7 @@
   "name": "SharIA",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "Windows 10, Windows 11, Linux",
-  "softwareVersion": "2.0.0",
+  "softwareVersion": "2.1.0",
   "datePublished": "2026-12-14",
   "license": "https://opensource.org/licenses/MIT",
   "isAccessibleForFree": true,
@@ -418,7 +418,7 @@
 <main id="main">
   <div class="wrap hero">
     <div class="hero-copy">
-      <p class="eyebrow"><span class="dot"></span> v2.0.0 · Windows y Linux</p>
+      <p class="eyebrow"><span class="dot"></span> v2.1.0 · Windows y Linux</p>
       <h1>Tu PC.<br />Tu IA.<br /><em>Sin límites.</em></h1>
       <p class="lede">
         SharIA vive en tu ordenador: chatea, controla el equipo, crea imágenes y vídeo
@@ -455,7 +455,7 @@
 
   <div class="proof">
     <div class="wrap proof-inner">
-      <div class="proof-item"><strong>174/174</strong><span>pruebas automáticas</span></div>
+      <div class="proof-item"><strong>180/180</strong><span>pruebas automáticas</span></div>
       <div class="proof-item"><strong>0</strong><span>registros en SharIA</span></div>
       <div class="proof-item"><strong>78 MB</strong><span>con Node y ffmpeg</span></div>
       <div class="proof-item"><strong>MIT</strong><span>código abierto</span></div>
@@ -479,7 +479,7 @@
         <article class="card">
           <span class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
           <h3>Controla tu PC</h3>
-          <p>Abre apps, ordena carpetas y ejecuta comandos. Con permiso o en modo automático.</p>
+          <p>Abre apps, ordena carpetas y ejecuta comandos. Con permiso, en automático o en modo Sin límites con triple confirmación.</p>
         </article>
         <article class="card">
           <span class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg></span>
@@ -734,7 +734,7 @@
         </details>
         <details>
           <summary>¿Puede controlar mi PC sin permiso?</summary>
-          <p>No por defecto. Pide permiso para lo sensible. El modo automático existe, pero se activa a mano y avisa de lo que va a hacer.</p>
+          <p>No por defecto. Pide permiso para lo sensible. Hay un modo automático y un modo <b>Sin límites</b> que solo se activa tras confirmar tres veces; entonces puede hacer absolutamente todo, incluido reescribir su propio código. Se desactiva al recargar o cerrar la app.</p>
         </details>
         <details>
           <summary>¿Necesito saber programar?</summary>
@@ -759,7 +759,7 @@
           Ver en GitHub
         </a>
       </div>
-      <p class="fineprint">Windows 10/11 · Linux x86_64 y ARM64 · v2.0.0</p>
+      <p class="fineprint">Windows 10/11 · Linux x86_64 y ARM64 · v2.1.0</p>
     </div>
   </section>
 </main>
@@ -803,14 +803,14 @@
   </div>
   <div class="wrap foot-bottom">
     <span>© 2026 SharIA · Hecho para ejecutarse en tu PC.</span>
-    <span>v2.0.0 · 15 dic 2026</span>
+    <span>v2.1.0 · 15 dic 2026</span>
   </div>
 </footer>
 
 <script>
   (() => {
     const ua = navigator.userAgent || "";
-    const isLinux = /Linux/i.test(ua) && !/Android/i.test(ua);
+    const isLinux = /Linux/i.test(ua);
     const link = document.querySelector("[data-primary-dl]");
     const label = document.querySelector("[data-primary-label]");
     const icon = document.querySelector("[data-primary-icon]");

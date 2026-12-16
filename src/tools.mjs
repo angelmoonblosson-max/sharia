@@ -682,7 +682,7 @@ export function describeCall(name, args = {}) {
 /*  Herramientas                                                       */
 /* ------------------------------------------------------------------ */
 
-export function createTools({ workdir, allowShell = true, allowInput = true, apiKey = '', baseUrl = '', extraHandlers = {} }) {
+export function createTools({ workdir, allowShell = true, allowInput = true, apiKey = '', baseUrl = '', extraHandlers = {}, unrestricted = false }) {
   const root = path.resolve(workdir);
   fs.mkdirSync(root, { recursive: true });
   fs.mkdirSync(path.join(root, 'uploads'), { recursive: true });
@@ -693,6 +693,10 @@ export function createTools({ workdir, allowShell = true, allowInput = true, api
   function resolve(input) {
     const raw = String(input ?? '').trim() || '.';
     if (raw.includes('\0')) throw new Error('Ruta no válida.');
+    // Sin límites: cualquier ruta del equipo, absoluta o relativa al trabajo.
+    if (unrestricted) {
+      return path.isAbsolute(raw) ? path.normalize(raw) : path.resolve(root, raw);
+    }
     const target = path.resolve(root, raw);
     const relative = path.relative(root, target);
     if (relative.startsWith('..') || path.isAbsolute(relative)) {
@@ -703,7 +707,10 @@ export function createTools({ workdir, allowShell = true, allowInput = true, api
 
   function relative(target) {
     const rel = path.relative(root, target).split(path.sep).join('/');
-    return rel || '.';
+    if (!rel) return '.';
+    // Fuera de la carpeta de trabajo se muestra la ruta completa.
+    if (rel.startsWith('..') || path.isAbsolute(rel)) return target.split(path.sep).join('/');
+    return rel;
   }
 
   async function listFiles({ path: input = '.', recursive = false } = {}) {
@@ -1540,6 +1547,7 @@ export function createTools({ workdir, allowShell = true, allowInput = true, api
     escapePs,
     runPowerShell,
     PS_HEADER,
+    unrestricted,
   });
   Object.assign(handlers, capabilities.handlers);
   Object.assign(handlers, extraHandlers);

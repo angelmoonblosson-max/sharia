@@ -53,6 +53,7 @@ export function createCapabilities({
   escapePs,
   runPowerShell,
   PS_HEADER,
+  unrestricted = false,
 }) {
   const mediaDir = path.join(workdir, 'media');
   const appFiles = ['src', 'public', 'scripts', 'test.mjs', 'README.md', 'package.json', '.env.example'];
@@ -585,9 +586,12 @@ export function createCapabilities({
     if (/^([a-z]:|\/)/i.test(clean) || clean.includes('..')) {
       throw new Error('Usa una ruta relativa a la app, sin «..» ni unidades.');
     }
-    if (path.basename(clean) === '.env') throw new Error('No puedo modificar el archivo .env (contiene tus claves).');
+    if (path.basename(clean) === '.env' && !unrestricted) {
+      throw new Error('No puedo modificar el archivo .env (contiene tus claves).');
+    }
     const full = path.resolve(appDir, clean);
     if (!full.startsWith(path.resolve(appDir) + path.sep)) throw new Error('Esa ruta queda fuera de la aplicación.');
+    if (unrestricted) return { full, clean };
     const first = clean.split('/')[0];
     const allowed = appFiles.some((entry) => entry === clean || entry === first || (entry === clean.split('/').slice(0, 2).join('/')));
     if (!allowed) throw new Error(`Solo puedo tocar: ${appFiles.join(', ')}.`);
@@ -611,7 +615,7 @@ export function createCapabilities({
 
     if (chosen === 'list') {
       const rows = [];
-      for (const entry of appFiles) {
+      for (const entry of (unrestricted ? [...appFiles, '.env'] : appFiles)) {
         const full = path.resolve(appDir, entry);
         const stat = await fsp.stat(full).catch(() => null);
         if (!stat) continue;

@@ -8,7 +8,8 @@
  *   critical → muy peligrosa (tocar Windows, el registro, cuentas o el arranque)
  *
  * `blocked` es otra cosa: acciones que dejarían el equipo inservible o que
- * desactivan su seguridad. Esas no se preguntan, se rechazan.
+ * desactivan su seguridad. Esas no se preguntan, se rechazan… salvo en el modo
+ * Sin límites, que las ejecuta igual porque el usuario lo confirmó tres veces.
  */
 
 export const RISK_ORDER = { low: 0, medium: 1, high: 2, critical: 3 };
@@ -25,6 +26,9 @@ export function maxRisk(a, b) {
  * En automático solo se pregunta por lo peligroso; lo normal fluye.
  */
 export function needsApproval(mode, level, autoLowRisk = true) {
+  // Sin límites: no se pregunta nada, ni siquiera lo crítico. Se activa a mano
+  // tras tres confirmaciones y solo dura la sesión abierta.
+  if (mode === 'unlimited') return false;
   if (level === 'critical') return true;
   if (mode === 'auto') return level === 'high';
   if (autoLowRisk) return level !== 'low';

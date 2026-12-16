@@ -101,18 +101,22 @@ Linux ARM64: SharIA-Linux-aarch64.tar.gz
 "@ })
 
 Novedades de esta versión
-  - SharIA pasa a ser exclusivamente para ordenadores. Se eliminan la app Android, el APK,
-    la página /movil, el código QR y el modo móvil. La web ya no ofrece descargas para teléfonos.
-  - Abrir desde otro PC: "Abrir en otro PC" (o SharIA.exe --lan) muestra la dirección de tu red
-    local. Los dos equipos deben estar en la misma Wi-Fi o por cable y usan la misma clave de acceso.
-  - Fuera de casa: Tailscale entre ordenadores, con una dirección HTTPS privada y sin abrir puertos.
-  - Se mantienen el fondo propio, el diseñador con IA, la sección «La IA», la personalización total,
-    el agente con niveles de seguridad y CONFIRMO, y la actualización pequeña firmada con rollback.
-  - 174 pruebas automáticas (saneado, fondo, preferencias de la IA, diseñador, persistencia,
-    reinicio y menú), CI en Windows y Linux, paquetes reproducibles y privacidad publicada.
+  - Nuevo modo «Sin límites», abajo junto a «Modo peligroso»: hay que pulsar «Seguro» tres veces
+    (¿Seguro? → ¿De verdad estás seguro? → ¿En serio estás seguro?). Después la IA puede hacer
+    absolutamente todo sin pedir permiso: cualquier archivo o ruta del equipo, cualquier comando,
+    Windows, el registro y también reescribir su propio código para aplicarlo al reiniciarse.
+  - El modo Sin límites no se guarda: al recargar la página o cerrar la app vuelve el modo Preguntar.
+  - Se mantiene todo lo de la 2.0.0: SharIA es solo para ordenadores Windows y Linux, sin Android,
+    APK, QR ni página para teléfonos. Abrir desde otro PC sigue disponible con «Abrir en otro PC»
+    (--lan), Wi-Fi o Tailscale.
+  - Se mantienen el fondo propio, el diseñador con IA, la personalización total, el agente con
+    niveles de seguridad y CONFIRMO, la actualización pequeña firmada con rollback y la limpieza
+    automática de restos móviles al arrancar.
+  - 180 pruebas automáticas (saneado, fondo, preferencias de la IA, diseñador, persistencia,
+    reinicio, menú y Sin límites), CI en Windows y Linux, paquetes reproducibles y privacidad publicada.
 
-  Si vienes de la 1.9.0 o anterior, esta versión se instala sola desde el panel. Si usabas el móvil,
-  deja de estar disponible: SharIA sigue funcionando en tu PC con todo lo demás.
+  Si vienes de la 1.9.0 o anterior, esta versión se instala sola desde el panel. SharIA es solo
+  para ordenadores: el móvil ya no forma parte del producto.
 
 Web: https://$owner.github.io/$repo/
 

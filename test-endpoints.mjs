@@ -254,7 +254,7 @@ async function main() {
       const response = await fetch(`${BASE}/sw.js`);
       const js = await response.text();
       assert.equal(response.status, 200);
-      assert.match(js, /sharia-shell-v4/);
+      assert.match(js, /sharia-shell-v5/);
       assert.match(js, /Sin conexión con el PC/);
     });
 

@@ -204,6 +204,19 @@ const agentTools = config.agentEnabled
     })
   : null;
 
+/** Juego de herramientas sin carpeta restringida para el modo Sin límites. */
+const unlimitedTools = config.agentEnabled
+  ? createTools({
+      workdir: config.agentWorkdir,
+      allowShell: config.agentAllowShell,
+      allowInput: config.agentAllowInput,
+      apiKey: config.geminiApiKey,
+      baseUrl: config.geminiBaseUrl,
+      extraHandlers: { ...createMemoryHandlers(memoryStore), ...jobHandlers },
+      unrestricted: true,
+    })
+  : null;
+
 jobStore.start();
 
 const indexPath = path.join(config.rootDir, 'public', 'index.html');
@@ -892,15 +905,16 @@ function handleDiagnostics(req, res) {
 /*  Agente local: archivos, terminal y autorizaciones                  */
 /* ------------------------------------------------------------------ */
 
-function requireAgent() {
-  if (!agentTools) {
+function requireAgent(mode = 'confirm') {
+  const tools = mode === 'unlimited' ? unlimitedTools : agentTools;
+  if (!tools) {
     throw new ApiError(
       403,
       'El agente local está desactivado. Actívalo con AGENT_ENABLED=true en .env.',
       'agent_disabled',
     );
   }
-  return agentTools;
+  return tools;
 }
 
 /**
@@ -1124,6 +1138,8 @@ async function handleAgentInfo(req, res) {
       enabled: Boolean(agentTools),
       workdir: config.agentWorkdir,
       autoApprove: config.agentAutoApprove,
+      modes: ['confirm', 'auto', 'unlimited'],
+      unlimited: Boolean(unlimitedTools),
       allowShell: config.agentAllowShell,
       allowInput: config.agentAllowInput,
       maxSteps: config.agentMaxSteps,
@@ -1166,7 +1182,6 @@ async function handleApproval(req, res) {
 }
 
 async function handleAgent(req, res) {
-  const tools = requireAgent();
   requireRateLimit(req);
   requireDailyBudget();
   const body = await readJson(req);
@@ -1174,9 +1189,15 @@ async function handleAgent(req, res) {
   const model = parseModel(body.model);
   const mode = body.mode === 'auto'
     ? 'auto'
-    : body.mode === 'confirm'
-      ? 'confirm'
-      : (config.agentAutoApprove ? 'auto' : 'confirm');
+    : body.mode === 'unlimited'
+      ? 'unlimited'
+      : body.mode === 'confirm'
+        ? 'confirm'
+        : (config.agentAutoApprove ? 'auto' : 'confirm');
+  const tools = requireAgent(mode);
+  if (mode === 'unlimited') {
+    log('Agente en modo Sin límites: sin aprobaciones, sin bloqueos y con acceso a todo el equipo.');
+  }
   const temperature = optionalNumber(body.temperature, { min: 0, max: 2, name: 'temperature' });
   const topP = optionalNumber(body.topP, { min: 0, max: 1, name: 'topP' });
   const maxTokens = optionalInt(body.maxTokens, { min: 1, max: 65_536, name: 'maxTokens' });
@@ -1196,6 +1217,7 @@ async function handleAgent(req, res) {
       allowShell: config.agentAllowShell,
       allowInput: config.agentAllowInput,
       autoApprove: mode === 'auto',
+      unlimited: mode === 'unlimited',
     }),
   ];
 

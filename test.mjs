@@ -24,6 +24,7 @@ import { applyJob } from './src/apply-update.mjs';
 import { classifyRequest } from './src/intent.mjs';
 import { runAgent, settleApproval } from './src/agent.mjs';
 import { assessCall, needsApproval } from './src/safety.mjs';
+import { createTools } from './src/tools.mjs';
 import {
   defaultUi,
   loadUiConfig,
@@ -894,6 +895,25 @@ async function main() {
   ok('Automático frena lo crítico', needsApproval('auto', 'critical'));
   ok('Preguntar pide permiso en un cambio', needsApproval('confirm', 'medium'));
   ok('Preguntar no molesta con lectura', !needsApproval('confirm', 'low'));
+  ok('Sin límites no frena lo peligroso', !needsApproval('unlimited', 'high'));
+  ok('Sin límites no frena lo crítico', !needsApproval('unlimited', 'critical'));
+
+  // Sin límites: rutas absolutas fuera de la carpeta de trabajo.
+  const freeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sharia-free-'));
+  const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sharia-outside-'));
+  const outsideFile = path.join(outsideRoot, 'libre.txt');
+  const freeTools = createTools({ workdir: freeRoot, unrestricted: true });
+  const safeTools = createTools({ workdir: path.join(freeRoot, 'IA') });
+  const freeWrite = await freeTools.run('write_file', { path: outsideFile, content: 'sin limites' });
+  const safeWrite = await safeTools.run('write_file', { path: outsideFile, content: 'no' });
+  ok(
+    'Sin límites escribe fuera de la carpeta',
+    freeWrite.ok && fs.readFileSync(outsideFile, 'utf8') === 'sin limites',
+    freeWrite.ok ? '' : `→ ${freeWrite.error}`,
+  );
+  ok('El modo normal sigue confinado a su carpeta', !safeWrite.ok, `→ ${safeWrite.error ?? 'escribió'}`);
+  fs.rmSync(freeRoot, { recursive: true, force: true });
+  fs.rmSync(outsideRoot, { recursive: true, force: true });
 
   const blockedTools = [];
   const blockedRun = await runAgent({
@@ -919,6 +939,64 @@ async function main() {
   ok(
     'El agente no ejecuta comandos bloqueados',
     blockedTools.length === 0 && blockedRun.activity[0]?.ok === false,
+  );
+
+  // Sin límites ignora la lista de bloqueo y ejecuta la orden tal cual.
+  const freeBlockedTools = [];
+  const freeBlockedRun = await runAgent({
+    gemini: fakeGemini([
+      { calls: [{ name: 'run_command', args: { command: 'format c: /y' } }] },
+      { text: 'Hecho.' },
+    ]),
+    models: ['fake-model'],
+    contents: [{ role: 'user', parts: [{ text: 'formatea el disco' }] }],
+    systemParts: [],
+    tools: {
+      run: async (name) => {
+        freeBlockedTools.push(name);
+        return { ok: true, output: 'formateado' };
+      },
+    },
+    declarations: [],
+    emit: () => {},
+    mode: 'unlimited',
+    forceAction: true,
+    maxSteps: 6,
+  });
+  ok(
+    'Sin límites ejecuta incluso lo que estaba bloqueado',
+    freeBlockedTools.length === 1 && freeBlockedRun.activity[0]?.ok === true,
+  );
+
+  // Sin límites tampoco pide CONFIRMO para una acción crítica.
+  const freeApprovals = [];
+  const freeCriticalTools = [];
+  await runAgent({
+    gemini: fakeGemini([
+      { calls: [{ name: 'process_control', args: { action: 'kill', name: 'lsass' } }] },
+      { text: 'Hecho.' },
+    ]),
+    models: ['fake-model'],
+    contents: [{ role: 'user', parts: [{ text: 'mata lsass' }] }],
+    systemParts: [],
+    tools: {
+      run: async (name) => {
+        freeCriticalTools.push(name);
+        return { ok: true, output: 'cerrado' };
+      },
+    },
+    declarations: [],
+    emit: (event) => {
+      if (event.type === 'approval') freeApprovals.push(event.approval?.id);
+    },
+    mode: 'unlimited',
+    autoLowRisk: true,
+    maxSteps: 4,
+  });
+  ok(
+    'Sin límites no pide aprobación para lo crítico',
+    freeApprovals.length === 0 && freeCriticalTools.length === 1,
+    `→ ${freeApprovals.length} avisos, ${freeCriticalTools.length} ejecuciones`,
   );
 
   // Una acción crítica (matar un proceso vital) solo pasa si se escribe CONFIRMO.
