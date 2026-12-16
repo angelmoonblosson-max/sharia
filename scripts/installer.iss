@@ -4,7 +4,7 @@
 
 #define AppName "SharIA"
 #ifndef AppVersion
-  #define AppVersion "2.1.0"
+  #define AppVersion "2.1.1"
 #endif
 #define AppPublisher "angelmoonblosson-max"
 #define AppURL "https://github.com/angelmoonblosson-max/sharia"
@@ -20,7 +20,7 @@ AppPublisher={#AppPublisher}
 AppPublisherURL={#AppURL}
 AppSupportURL=https://github.com/angelmoonblosson-max/sharia/issues
 AppUpdatesURL=https://github.com/angelmoonblosson-max/sharia/releases
-AppCopyright=© 2026 {#AppPublisher}
+AppCopyright=Â© 2026 {#AppPublisher}
 VersionInfoVersion={#AppVersion}.0
 VersionInfoDescription=Instalador de SharIA
 VersionInfoProductName={#AppName}
@@ -60,15 +60,15 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear un acceso directo en el Escritorio"; GroupDescription: "Accesos directos:"
-Name: "startup"; Description: "Iniciar SharIA con Windows (conexión automática, sin ventanas)"; GroupDescription: "Inicio automático:"
+Name: "startup"; Description: "Iniciar SharIA con Windows (conexiÃ³n automÃ¡tica, sin ventanas)"; GroupDescription: "Inicio automÃ¡tico:"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "LEEME PRIMERO.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-; Limpieza al actualizar desde 1.9.0 o anterior: el acceso del móvil y los
-; archivos que ya no existen en la versión solo para ordenadores.
+; Limpieza al actualizar desde 1.9.0 o anterior: el acceso del mÃ³vil y los
+; archivos que ya no existen en la versiÃ³n solo para ordenadores.
 [InstallDelete]
-Type: files; Name: "{autoprograms}\SharIA\Usar en el móvil.lnk"
+Type: files; Name: "{autoprograms}\SharIA\Usar en el mÃ³vil.lnk"
 Type: files; Name: "{app}\public\movil.html"
 Type: filesandordirs; Name: "{app}\public\vendor"
 Type: files; Name: "{app}\scripts\mobile-on.bat"
@@ -89,10 +89,10 @@ Name: "{userstartup}\SharIA"; Filename: "{app}\{#AppExe}"; Parameters: "--startu
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Abrir SharIA ahora"; Flags: nowait postinstall skipifsilent
-; Actualización automática: el instalador se ejecuta en silencio y, al terminar,
+; ActualizaciÃ³n automÃ¡tica: el instalador se ejecuta en silencio y, al terminar,
 ; vuelve a arrancar SharIA en segundo plano respetando el modo red local recordado.
 Filename: "{app}\{#AppExe}"; Parameters: "--startup"; Flags: nowait runhidden; Check: WizardSilent
-; Quita la regla de firewall del modo móvil que creaban las versiones antiguas.
+; Quita la regla de firewall del modo mÃ³vil que creaban las versiones antiguas.
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SharIA (celular)"""; Flags: runhidden
 
 [UninstallRun]

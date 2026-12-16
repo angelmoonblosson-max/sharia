@@ -53,69 +53,7 @@ publicar algo sin firmar.
 
 ---
 
-## Opción A — SignPath Foundation (gratis, recomendada)
-
-Firma en la nube desde GitHub Actions. El certificado es de la fundación, ya
-tiene reputación y no hay que comprar ni guardar ninguna clave privada.
-
-### Requisitos (SharIA ya los cumple)
-
-- Licencia open source aprobada por la OSI: **MIT** ✔
-- Proyecto público y ya publicado: **github.com/angelmoonblosson-max/sharia** ✔
-- Mantenido y documentado (README, releases, web) ✔
-- Sin código propietario (Node.js y ffmpeg cuentan como librerías del sistema) ✔
-
-### Qué tienes que hacer tú
-
-1. Entra en **https://signpath.org/apply** y rellena el formulario.
-2. Crea una cuenta en **https://signpath.io** con el mismo correo.
-3. Cuando te aprueben, avísame: yo configuro el proyecto en SignPath y el
-   workflow de GitHub Actions que compila y firma el instalador.
-
-### Texto para el formulario (cópialo tal cual)
-
-```text
-Project name: SharIA
-Repository: https://github.com/angelmoonblosson-max/sharia
-License: MIT
-Website: https://angelmoonblosson-max.github.io/sharia/
-Latest release: https://github.com/angelmoonblosson-max/sharia/releases/latest
-
-Description:
-SharIA is a local AI assistant for Windows and Linux. It runs on the user's
-own computer and can be opened from another computer over the local network or
-Tailscale. It includes chat, PC control with approval, image/video/audio
-tools, a local API and a desktop web interface.
-
-The Windows installer (SharIA-Setup.exe) bundles Node.js and ffmpeg so users
-do not need to install anything else. The Linux package is a .tar.gz with the
-same contents. All the source code is in the repository above under the MIT
-license.
-
-Why we need signing:
-Windows SmartScreen currently shows "Unknown publisher" / "Windows protected
-your PC" for our unsigned installer, which scares users away. We want to sign
-SharIA.exe and SharIA-Setup.exe so users can verify the binaries come from
-this repository.
-
-Build system:
-GitHub Actions (Windows runner). We can build and sign in CI.
-```
-
-### Después de la aprobación (lo hago yo)
-
-El workflow y las configuraciones ya están preparados:
-
-- `.github/workflows/signpath.yml` — compila, firma en dos fases y verifica.
-- `docs/signpath/sharia-exe.xml` — configuración para `SharIA.exe`.
-- `docs/signpath/sharia-setup.xml` — configuración para `SharIA-Setup.exe`.
-- `docs/SIGNPATH.md` — pasos exactos, variables y secretos.
-
-Solo hay que rellenar el token y las variables en GitHub y lanzar el workflow.
-
----
-
-## Opción B — Certum Open Source (49 €/año, rápido)
+## Opción A — Certum Open Source (49 €/año, rápido)
 
 Certificado propio emitido a tu nombre como “Open Source Developer”. Se firma
 en tu PC con SimplySign (tarjeta virtual en la nube, sin lector USB).
@@ -161,7 +99,7 @@ de la release.
 
 ---
 
-## Opción C — Ya tengo un certificado
+## Opción B — Ya tengo un certificado
 
 Si tienes un `.pfx` (o `.p12`):
 
@@ -198,8 +136,7 @@ Debe salir `Status: Valid` y el nombre del editor. También puedes usar:
 
 ## Qué cambia al firmar
 
-- **Windows** deja de decir “Editor desconocido” y muestra tu nombre o el de
-  la fundación.
+- **Windows** deja de decir “Editor desconocido” y muestra tu nombre.
 - **El SHA-256 de los binarios cambia**: hay que regenerar `SHA256SUMS.txt` y
   volver a subir los assets. `publish-release.ps1` lo hace solo.
 - **La actualización automática no se ve afectada**: el parche pequeño se firma

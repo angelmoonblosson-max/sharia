@@ -101,24 +101,19 @@ Linux ARM64: SharIA-Linux-aarch64.tar.gz
 "@ })
 
 Novedades de esta versión
-  - Nuevo modo «Sin límites», abajo junto a «Modo peligroso»: hay que pulsar «Seguro» tres veces
-    (¿Seguro? → ¿De verdad estás seguro? → ¿En serio estás seguro?). Después la IA puede hacer
-    absolutamente todo sin pedir permiso: cualquier archivo o ruta del equipo, cualquier comando,
-    Windows, el registro y también reescribir su propio código para aplicarlo al reiniciarse.
-  - El modo Sin límites no se guarda: al recargar la página o cerrar la app vuelve el modo Preguntar.
-  - Se mantiene todo lo de la 2.0.0: SharIA es solo para ordenadores Windows y Linux, sin Android,
-    APK, QR ni página para teléfonos. Abrir desde otro PC sigue disponible con «Abrir en otro PC»
-    (--lan), Wi-Fi o Tailscale.
-  - Se mantienen el fondo propio, el diseñador con IA, la personalización total, el agente con
-    niveles de seguridad y CONFIRMO, la actualización pequeña firmada con rollback y la limpieza
-    automática de restos móviles al arrancar.
+  - SharIA se queda como proyecto personal: sin firma digital, sin SignPath y sin página web oficial.
+  - El instalador ya no enlaza a la web cerrada; ahora apunta al repositorio.
+  - Se mantiene todo lo de la 2.1.0: modo «Sin límites» con triple confirmación, sin Android, APK,
+    QR ni página para teléfonos, acceso desde otro PC por Wi-Fi o Tailscale, personalización total,
+    agente con niveles de seguridad y CONFIRMO, y actualización pequeña firmada con rollback.
   - 180 pruebas automáticas (saneado, fondo, preferencias de la IA, diseñador, persistencia,
-    reinicio, menú y Sin límites), CI en Windows y Linux, paquetes reproducibles y privacidad publicada.
+    reinicio, menú y Sin límites) y CI en Windows y Linux.
+
+  Windows puede avisar de «Editor desconocido» al abrir el instalador: es normal al no estar
+  firmado. Pulsa «Más información» → «Ejecutar de todos modos».
 
   Si vienes de la 1.9.0 o anterior, esta versión se instala sola desde el panel. SharIA es solo
   para ordenadores: el móvil ya no forma parte del producto.
-
-Web: https://$owner.github.io/$repo/
 
 SHA-256 instalador: $shaSetup
 SHA-256 ZIP: $shaZip

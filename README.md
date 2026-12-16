@@ -159,37 +159,11 @@ npm run publish:release
 
 Sube los dos archivos y actualiza las notas con sus SHA-256.
 
-### Quitar el aviso de SmartScreen (firma digital)
+### Aviso de SmartScreen
 
-Windows muestra **“Windows protegió tu PC”** cuando el `.exe` no tiene una firma digital reconocida. Eso **no se puede desactivar desde el código**: se resuelve firmando `SharIA.exe` y `SharIA-Setup.exe` con un certificado de firma de código.
+SharIA es un proyecto personal y los ejecutables no llevan firma digital. Windows puede mostrar **“Windows protegió tu PC”** o **“Editor desconocido”**; para abrirlo, pulsa **Más información → Ejecutar de todos modos**.
 
-El proyecto ya está preparado para firmar automáticamente. Solo hay que darle un certificado:
-
-```powershell
-# Opción A: archivo .pfx
-$env:SHARIA_SIGN_PFX = 'C:\ruta\sharia.pfx'
-$env:SHARIA_SIGN_PFX_PASSWORD = 'tu-contraseña'
-
-# Opción B: certificado instalado en el almacén del usuario
-$env:SHARIA_SIGN_THUMBPRINT = 'ABCDEF012345...'
-```
-
-Después, cualquier `npm run build:setup` firma los ejecutables y comprueba la firma. Si no hay certificado, el build sigue funcionando y solo omite la firma.
-
-Opciones para conseguir el certificado:
-
-- **SignPath Foundation** (gratis para proyectos open source): hay que solicitarlo y conectar el repositorio. La integración ya está preparada en [`docs/SIGNPATH.md`](docs/SIGNPATH.md).
-- **Certum Open Source Code Signing** (muy económico, también para open source).
-- **Azure Trusted Signing** (unos 10 USD/mes; pide antigüedad de empresa y no está disponible para todos).
-- **Certificado OV/EV normal** (unos 200–400 USD/año).
-
-Aun firmado, SmartScreen puede tardar en ganar reputación con las primeras descargas; lo que desaparece es el “editor desconocido”. Se puede comprobar con:
-
-```powershell
-Get-AuthenticodeSignature dist\SharIA-Setup.exe
-```
-
-Guía paso a paso, requisitos y texto listo para la solicitud de **SignPath Foundation** (gratis): [`docs/FIRMA-DIGITAL.md`](docs/FIRMA-DIGITAL.md).
+No se ha configurado ningún certificado de firma. El build funciona igual y simplemente omite la firma. Si algún día quieres firmarlo, `scripts/sign.ps1` sigue disponible, pero no es necesario para usar la app.
 
 ---
 
